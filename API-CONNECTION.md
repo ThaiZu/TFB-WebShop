@@ -36,6 +36,14 @@ przekazać tę zmienną; brak lub nieprawidłowy adres zatrzyma start/build.
 Adres jest publiczny i nie może zawierać sekretów. Musi być pełnym adresem
 HTTP(S) zakończonym `/api/v1`, bez danych logowania, parametrów i fragmentu.
 
+### GitHub Pages (opcjonalnie)
+
+Workflow Pages uruchamia build, gdy GitHub Pages jest włączone dla repozytorium.
+Dla Pages ustaw publiczny adres API w zmiennej repozytorium `VITE_API_BASE_URL`
+w **Settings → Secrets and variables → Actions → Variables**. Adres musi
+obejmować `/api/v1`. Workflows `Deploy Webshop TEST` i `Deploy Webshop PRODUCTION`
+mają własne adresy API.
+
 ### Reverse proxy wymagany w produkcji
 
 `webshop.atelierby.be/api/v1/*` musi być przekazywane przez Traefik do usługi
