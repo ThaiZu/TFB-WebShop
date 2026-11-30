@@ -1,6 +1,7 @@
 # Paiement Stripe en mode « form » — partie webshop prête, partie API à faire
 
-Branche : `claude/stripe-checkout-form`. À fusionner **après** la mise en ligne de la partie API.
+Le webshop demande actuellement `ui_mode: "embedded"` pour ouvrir le modal avec l’API actuelle.
+Activez le mode `form` après le déploiement de sa prise en charge dans l’API.
 
 ## Pourquoi
 
@@ -9,9 +10,9 @@ iframe, que le webshop ne peut pas habiller. En mode `form`, Stripe fournit touj
 sécurité des cartes), mais il accepte l'apparence du design system : police Gotham, bordeaux `#8D1D2C`,
 champs beiges `#F4EFE8`, coins de 10 px. Maquette validée le 27/11/2026.
 
-## Ce que fait le webshop (cette branche)
+## Fonctionnement prévu en mode `form`
 
-- `POST {orders}/{orderRef}/stripe-checkout` envoie désormais `ui_mode: "form"` (au lieu de `"embedded"`).
+- `POST {orders}/{orderRef}/stripe-checkout` enverra `ui_mode: "form"` après activation.
   Corps complet : `{ "return_url": "...", "locale": "fr|nl|pl|en", "ui_mode": "form" }`.
 - La réponse attendue garde **la même forme qu'aujourd'hui**, seul `uiMode` change :
 
@@ -21,8 +22,7 @@ champs beiges `#F4EFE8`, coins de 10 px. Maquette validée le 27/11/2026.
   ```
 
   Les contrôles existants s'appliquent toujours (`pk_test|live_…`, `acct_…`, `cs_…_secret_…`).
-- Le webshop accepte encore `uiMode: "embedded"` : tant que l'API répond comme avant, le paiement
-  fonctionne comme avant (page Stripe non habillée). Rien ne casse si le webshop part en premier.
+- Une réponse `uiMode: "embedded"` affiche la page Stripe intégrée dans le même modal.
 - Côté navigateur : `Stripe(publishableKey, { stripeAccount })`, puis
   `stripe.initCheckoutFormSdk({ clientSecret, appearance, fonts })`, `createForm({ layout: 'expanded' })`,
   `form.mount(…)`, `checkout.loadActions()` et, sur l'événement `confirm` du formulaire,
@@ -62,4 +62,4 @@ en-tête, le formulaire s'affiche quand même, mais en police système.
 
 1. API : accepter `ui_mode=form` et répondre `uiMode: "form"`.
 2. Serveur : en-tête CORS sur les polices.
-3. Webshop : fusionner cette branche dans `main`.
+3. Webshop : passer `STRIPE_UI_MODE` à `form` dans `webshop-orders-api.jsx`.

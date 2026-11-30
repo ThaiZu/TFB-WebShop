@@ -29,7 +29,7 @@ const ga4Id=process.env.GA4_TEST_ID||'';
    else if(u.pathname.endsWith('/payment-methods'))data=[{method:'stripe',family:'stripe',label:'Online'}];
    else if(u.pathname.endsWith('/webshop/orders')&&req.method()==='POST'){orders++;data={orderId:44,orderRef:ref,total:10,paymentType:'stripe'};}
    else if(u.pathname.endsWith('/stripe-checkout')){
-    payments++;assert.equal(req.postDataJSON().ui_mode,'form');
+    payments++;assert.equal(req.postDataJSON().ui_mode,'embedded');
     data={status:'open',uiMode:mode,orderRef:ref,clientSecret:'cs_test_fixture_secret_fixture',publishableKey:'pk_test_fixture',stripeAccount:'acct_fixture'};
    }
    else if(u.pathname.endsWith('/stripe-status')){statusCalls++;data={status,orderRef:ref,amountMinor:1000,currency:'eur'};}
