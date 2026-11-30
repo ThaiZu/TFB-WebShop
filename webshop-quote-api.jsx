@@ -47,6 +47,7 @@ import { basketShoppingContext, normaliseShoppingContext } from './webshop-offic
         const message = typeof body.error === 'string' ? body.error : (body.error && body.error.message) || `Cart quote failed (HTTP ${response.status}).`;
         const error = new Error(body?.code || body?.error?.code || body?.description || message);
         error.code = body?.error?.code || body?.code || body?.description;
+        error.details = body?.errors || body?.error?.errors;
         throw error;
       }
       const money = value => (typeof value === 'string' && value.trim() !== '' || typeof value === 'number') && Number.isFinite(Number(value)) && Number(value) >= 0;

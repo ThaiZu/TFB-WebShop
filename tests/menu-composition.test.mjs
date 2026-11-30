@@ -23,3 +23,24 @@ test('menu read is scoped to shop date and language',async()=>{
  context.window.WSAuth={authenticatedFetch:(...a)=>context.fetch(...a)};vm.runInNewContext(source('webshop-catalog-api.jsx'),context);const api=context.window.WSCatalog;api.shopsEndpoint='https://example.test/api/v1/shops';
  await api.listBundles({shopId:2,productId:10,date:'2026-10-01',lang:'nl'});assert.equal(urls[0].pathname,'/api/v1/webshop/shops/2/products/10/menus');assert.equal(urls[0].searchParams.get('lang_code'),'nl');assert.equal(urls[0].searchParams.get('date'),'2026-10-01');
 });
+
+test('quote preserves unavailable menu details for basket recovery', async () => {
+  const context = {
+    window: { WSAuth: {
+      authHeaders: () => ({}),
+      authenticatedFetch: async () => ({
+        ok: false,
+        status: 409,
+        json: async () => ({ description: 'product_menu_unavailable', errors: { date: '2026-10-01', line_key: 'web-1' } }),
+      }),
+    } },
+    basketShoppingContext,
+    normaliseShoppingContext,
+  };
+  vm.runInNewContext(source('webshop-quote-api.jsx'), context);
+  context.window.WSQuote.endpoint = 'https://example.test/api/v1/quote';
+  await assert.rejects(
+    context.window.WSQuote.quote({ shopId: 2, basket: [{ line: 1, productId: 10, qty: 1 }] }),
+    error => error.code === 'product_menu_unavailable' && error.details.line_key === 'web-1',
+  );
+});
