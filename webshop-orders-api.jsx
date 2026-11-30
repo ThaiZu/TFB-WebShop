@@ -44,11 +44,9 @@
   }
 
 
-  /* Paiement Stripe dans la page. Le webshop demande le mode « form » : le
-     formulaire Stripe prend l'apparence du design system (police, couleurs,
-     arrondis). L'API peut encore répondre « embedded » (page Stripe intégrée,
-     non stylable) : les deux s'affichent dans la même fenêtre de paiement. */
-  const STRIPE_UI_MODE = 'form';
+  /* Demander le mode « embedded » tant que l'API ne prend pas en charge
+     la création de sessions « form ». Les deux modes s'affichent dans le modal. */
+  const STRIPE_UI_MODE = 'embedded';
   const ON_PAGE_MODES = ['form', 'embedded'];
   const isOnPageCheckout = session => ON_PAGE_MODES.includes(session?.uiMode);
 

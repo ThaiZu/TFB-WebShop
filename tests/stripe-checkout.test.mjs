@@ -19,7 +19,7 @@ test('checkout uses saved order reference, owner credentials and safe return URL
  assert.equal(calls[0].url,'https://api.test/webshop/orders/WEB-2-20260914-ABCDEF/stripe-checkout');
  assert.equal(calls[0].options.headers['X-Webshop-Order-Token'],'guest-token');
  assert.equal(calls[0].options.headers.Authorization,'Bearer user-token');
- assert.deepEqual(JSON.parse(calls[0].options.body),{return_url:'https://shop.test/',locale:'pl',ui_mode:'form'});
+ assert.deepEqual(JSON.parse(calls[0].options.body),{return_url:'https://shop.test/',locale:'pl',ui_mode:'embedded'});
 });
 test('on-page checkout (form, or embedded from an older API) returns only validated Stripe initialization data, without redirect',async()=>{
  for(const uiMode of ['form','embedded']){
