@@ -85,6 +85,8 @@ export function adaptShopCatalogue(rows, { mode } = {}) {
       groupIds: groups.map((group) => String(group.id)),
       seasons: periods.map((period) => String(period.id)),
       description: null, img: row.webshop_image?.url || localCatalogueImage('product_pictures', [row.id]),
+      information_1: row.information_1 ?? null,
+      information_2: row.information_2 ?? null,
       ingredients: row.webshop.ingredients,
       allergens: row.webshop.allergen_codes,
       vat_rate: number(row.tax_value_percent),

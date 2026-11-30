@@ -22,6 +22,16 @@ test('one response provides product groups as parents, categories as children, s
   assert.equal(result.products[0].portionOptions[1].price,7);
   assert.equal(result.products[0].portionOptions[1].id_product_portion,101);
 });
+test('product information survives catalogue adaptation, including empty fields and older responses', () => {
+  const { products } = adaptShopCatalogue([
+    product({ information_1: 'First < note', information_2: null }),
+    product({ id: 12 }),
+  ]);
+  assert.equal(products[0].information_1, 'First < note');
+  assert.equal(products[0].information_2, null);
+  assert.equal(products[1].information_1, null);
+  assert.equal(products[1].information_2, null);
+});
 test('category image supplied by the webshop API takes priority over local icon guesses', () => {
   const result = adaptShopCatalogue([product({category: {id: 3, name: 'Bread', webshop_image: {url: 'https://images.example/categories/3.webp'}, groups: []}})], {mode:'collect'});
   assert.equal(result.categories[0].img, 'https://images.example/categories/3.webp');
