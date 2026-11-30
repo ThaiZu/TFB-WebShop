@@ -1069,6 +1069,8 @@
   "promotion.inline.validUntil": "Jusqu’au {to}",
   "menu.noDiscount": "Les composants du menu sont exclus des promotions et des bons. Les autres produits du panier restent éligibles.",
   "menu.loadError": "Impossible de charger les menus. Fermez puis rouvrez ce produit pour réessayer.",
+  "menu.dateUnavailable": "Un menu n’est pas disponible à la date choisie. Choisissez une autre date ou retirez le menu du panier.",
+  "menu.dateUnavailableLine": "Menu indisponible à cette date",
   "menu.unavailable": "Ce menu ou un composant n’est plus disponible. Retirez le menu et choisissez une nouvelle composition.",
   "menu.changed": "La composition du menu a changé. Retirez-le du panier et ajoutez-le à nouveau.",
   "menu.selection": "Vérifiez les choix obligatoires et leurs limites.",

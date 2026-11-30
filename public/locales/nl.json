@@ -1069,6 +1069,8 @@
   "promotion.inline.validUntil": "Tot {to}",
   "menu.noDiscount": "Menuonderdelen zijn uitgesloten van promoties en vouchers. Andere producten in het winkelmandje blijven in aanmerking komen.",
   "menu.loadError": "Menu’s laden is mislukt. Sluit en open dit product opnieuw.",
+  "menu.dateUnavailable": "Een menu is niet beschikbaar op de gekozen datum. Kies een andere datum of verwijder het menu uit het winkelmandje.",
+  "menu.dateUnavailableLine": "Menu niet beschikbaar op deze datum",
   "menu.unavailable": "Dit menu of een onderdeel is niet meer beschikbaar. Verwijder het menu en kies opnieuw.",
   "menu.changed": "Het menu is gewijzigd. Verwijder het uit het winkelmandje en voeg het opnieuw toe.",
   "menu.selection": "Controleer de verplichte keuzes en keuzelimieten.",

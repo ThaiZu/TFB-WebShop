@@ -1,3 +1,4 @@
+import { isMenuUnavailable } from '../webshop-menu-availability.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -138,7 +139,7 @@ test('product sheet waits for promotions and menu options before exposing config
   assert.match(source, /detailOptionsState/);
   assert.match(source, /optionsLoading=\{Number\(detailOptionsState\.productId\)/);
   assert.match(source, /markDetailOptionReady\(productId, 'promotionsReady'\)/);
-  assert.match(source, /markDetailOptionReady\(p\.id, 'menuReady'\)/);
+  assert.match(source, /canLoadDetailMenus && !currentDetailMenus/);
   assert.match(source, /pdm-options-loading/);
 });
 function render(status, voucher) {
@@ -300,7 +301,7 @@ test('item-count promotions keep their existing description', () => {
   assert.equal(promotionSummaryContext.wsFractionalPromotionRule({ ...fractionalOffer, trigger: { quantity: 1, quantity_unit: 'ITEM' } }, fractionalProduct, promotionTranslate), null);
 });
 
-const basketContext = { ...context, ICONS: { back: null, pin: null }, wsTap: () => ({}) };
+const basketContext = { ...context, isMenuUnavailable, ICONS: { back: null, pin: null }, wsTap: () => ({}) };
 vm.runInNewContext(transformSync(extract('Basket'), { loader: 'jsx' }).code, basketContext);
 function renderBasketPricing(status) {
   const old = { items: [{ line_key: 'web-1', total_gross_value_after_discount: '59.60' }], totals: { gross_before_discount: '59.60', gross_after_discount: '59.60', discount: '0.00' } };

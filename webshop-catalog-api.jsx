@@ -21,12 +21,12 @@ import { adaptShopCatalogue } from './webshop-catalog-adapter.js';
     return api.endpoint;
   }
 
-  async function getJson(url, label) {
+  async function getJson(url, label, signal) {
     // Le jeton client accompagne le catalogue : c'est lui qui dit au serveur
     // si le client est rattaché à un bureau à assortiment réduit (0113).
     let hdr = {};
     try { const t = window.WSSessionStorage.getItem('ws_auth_token'); if (t) hdr = { 'Authorization': 'Bearer ' + t }; } catch (_) {}
-    const r = await window.WSAuth.authenticatedFetch(url, { credentials: 'include', headers: hdr });
+    const r = await window.WSAuth.authenticatedFetch(url, { credentials: 'include', headers: hdr, signal });
     if (!r.ok) throw new Error(label + ' unavailable (HTTP ' + r.status + ').');
     return await r.json();
   }
@@ -84,13 +84,13 @@ import { adaptShopCatalogue } from './webshop-catalog-adapter.js';
       return getJson(`${base}/webshop/shops/${encodeURIComponent(shopId)}/products/${encodeURIComponent(productId)}/personalization?${query}`, 'Personalization');
     },
 
-    async listBundles({ productId, shopId, date, lang, mode } = {}) {
+    async listBundles({ productId, shopId, date, lang, mode, signal } = {}) {
       if (!api.shopsEndpoint || !/^\d+$/.test(String(shopId))) throw new Error('MENU_NOT_AVAILABLE');
       const base = api.shopsEndpoint.replace(/\/shops\/?$/, '');
       const query = new URLSearchParams({lang_code: lang || window.WSI18n?.getLang?.() || 'fr'});
       if (date) query.set('date', toIso(date));
       if (mode) query.set('mode', mode);
-      return await getJson(`${base}/webshop/shops/${encodeURIComponent(shopId)}/products/${encodeURIComponent(productId)}/menus?${query}`, 'Formules');
+      return await getJson(`${base}/webshop/shops/${encodeURIComponent(shopId)}/products/${encodeURIComponent(productId)}/menus?${query}`, 'Formules', signal);
     },
 
     async listAssortments(options = {}) { return (await api.loadCatalogue(options)).assortments; },

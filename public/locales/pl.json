@@ -1069,6 +1069,8 @@
   "promotion.inline.validUntil": "Do {to}",
   "menu.noDiscount": "Składniki menu nie uczestniczą w promocjach ani voucherach. Pozostałe produkty w koszyku nadal mogą z nich korzystać.",
   "menu.loadError": "Nie udało się pobrać menu. Zamknij i ponownie otwórz produkt, aby spróbować jeszcze raz.",
+  "menu.dateUnavailable": "Menu jest niedostępne w wybranym dniu. Wybierz inną datę lub usuń menu z koszyka.",
+  "menu.dateUnavailableLine": "Menu niedostępne w tym dniu",
   "menu.unavailable": "Menu lub jego składnik nie jest już dostępny. Usuń menu i wybierz skład ponownie.",
   "menu.changed": "Definicja menu została zmieniona. Usuń je z koszyka i dodaj ponownie.",
   "menu.selection": "Sprawdź wymagane wybory i ich limity.",

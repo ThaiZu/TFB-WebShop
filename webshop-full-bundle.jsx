@@ -27,6 +27,7 @@ import { createPortal } from 'react-dom';
 import { availablePortions, basketProductUnits, stockMessageKey } from './webshop-stock.js';
 import linkedOfficeIcon from './assets/icons/linked_office.svg';
 import noLinkedOfficeIcon from './assets/icons/no_linked_office.svg';
+import { isMenuUnavailable, menuAvailabilityKey } from './webshop-menu-availability.js';
 import { PwaInstallPrompt } from './webshop-pwa-install.jsx';
 
 const wsNumber = (value) => new Intl.NumberFormat(window.WSI18n.getLang(), { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(Number(value));
@@ -2223,6 +2224,8 @@ function Basket({ hidePrices, contextLabel, officeName, shop, mode, basket, quot
               {groupedPromotion
                 ? row.lines.map((line) => <div key={line.line} className="ws-line__opt" hidden>×{line.qty} {line.portion_label || (line.options || []).map(option => option.label).join(', ')} {line.name}</div>)
                 : l.options.map((o, i) => (<div key={i} className="ws-line__opt">{o.label}</div>))}
+              {isMenuUnavailable(quoteState.error) && quoteState.unavailableMenuLineKey === wsQuoteLineKey(l, basket.indexOf(l)) &&
+                <div className="ws-line__offer">{t('menu.dateUnavailableLine')}</div>}
               {promotionNote && <div className="ws-line__offer">{promotionNote}</div>}
               {groupedPromotion && pricesReady && row.promotionDiscount > 0 && <div className="ws-line__offer">{t('cart.promotionDiscount', { amount: wsCurrency(row.promotionDiscount) })}</div>}
               {row.weekdayDiscount > 0 && (
@@ -4317,6 +4320,7 @@ function CheckoutWizard({ open, onClose, shop, mode, basket, quoteState, user, o
     <div className="ws-checkout__body"><p role={quoteState.status === 'error' ? 'alert' : 'status'}>{quoteState.status === 'error' ? wsMessage(quoteState.error) : t('ui.updatingPrices')}</p></div>
     <footer className="ws-checkout__foot"><button type="button" className="ws-btn-ghost" onClick={onClose}>{t('common.close2')}</button></footer>
   </aside>;
+  const unavailableMenu = isMenuUnavailable(quoteState.error);
   const voucherDiscount = T.bon;
   const subtotal = T.sousTotal;
   const total = T.total;
@@ -4406,6 +4410,10 @@ function CheckoutWizard({ open, onClose, shop, mode, basket, quoteState, user, o
     } catch (ex) {
       if (ex.code === 'WEBSHOP_QUOTE_CHANGED' && ex.quote) {
         onQuoteChanged?.(ex.quote); setPayErr(t('officeAccess.priceChanged'));
+      } else if (isMenuUnavailable(ex.code)) {
+        onQuoteChanged?.();
+        setStep(2);
+        setPayErr(t('menu.dateUnavailable'));
       } else setPayErr(ex.code?.startsWith("BILLING_") ? billingError(new Error(ex.code)) : (ex.message || wsText("error.payment")));
     } finally {
       setPaying(false);
@@ -4421,9 +4429,14 @@ function CheckoutWizard({ open, onClose, shop, mode, basket, quoteState, user, o
       setPendingOrder(null);
       await finishOrder(attempt, result);
     } catch (error) {
-      // A rejection now cannot disprove the earlier uncertain attempt.
-      // Keep its key and payload until the server confirms the existing order.
-      setPayErr(error.message || wsText('error.payment'));
+      // Menu rejection follows the idempotency lookup for this exact order key.
+      if (isMenuUnavailable(error.code)) {
+        setPendingOrder(null);
+        setPayKey(newPayKey());
+        onQuoteChanged?.();
+        setStep(2);
+        setPayErr(t('menu.dateUnavailable'));
+      } else setPayErr(error.message || wsText('error.payment'));
     } finally { setPaying(false); }
   }
 
@@ -4523,7 +4536,7 @@ function CheckoutWizard({ open, onClose, shop, mode, basket, quoteState, user, o
           />
         )}
         {step === 2 && (
-          <CheckoutStep2 minLeadDays={Math.max(0, ...basket.map(line => Number(line.lead_time) || 0))} basket={basket} mode={mode} shop={shop} office={office} tour={tour} slot={slot} setSlot={setSlot} date={date} onDate={onDate} selectedSiteId={selectedSiteId}/>
+          <CheckoutStep2 minLeadDays={Math.max(0, ...basket.map(line => Number(line.lead_time) || 0))} basket={basket} mode={mode} shop={shop} office={office} tour={tour} slot={slot} setSlot={setSlot} date={date} onDate={nextDate => { setPayErr(null); onDate(nextDate); }} selectedSiteId={selectedSiteId}/>
         )}
         {step === 3 && (
           <>
@@ -4556,11 +4569,11 @@ function CheckoutWizard({ open, onClose, shop, mode, basket, quoteState, user, o
       </div>
 
       <footer className="ws-checkout__foot">
-        {payErr && <div className="ws-checkout__pay-err" role="alert">{wsMessage(payErr)}</div>}
+        {(unavailableMenu || payErr) && <div className="ws-checkout__pay-err" role="alert">{unavailableMenu ? t('menu.dateUnavailable') : wsMessage(payErr)}</div>}
         {step === 3 && paymentMethods.length === 0 && <div className="ws-checkout__pay-err" role="alert">{t('error.noPayments')}</div>}
         <div className="ws-checkout__foot-total">
           <span className="ws-checkout__foot-k">{t('sum.total')}</span>
-          <span className="ws-checkout__foot-v">{wsCurrency(total)}</span>
+          <span className="ws-checkout__foot-v">{unavailableMenu ? '—' : wsCurrency(total)}</span>
         </div>
         {!!user && step === 2 && !step2Valid() && <p className="ws-checkout__hint" role="status">{t('co.slot.pickToContinue')}</p>}
         <div className="ws-checkout__foot-actions">
@@ -5206,7 +5219,7 @@ function ShopFrame({ variant }) {
   // this state is used to decide a product price in the browser.
   const [quoteResult, setQuoteState] = useState({ status: 'idle', quote: null, error: '' });
   const [detailPromotionPreview, setDetailPromotionPreview] = useState({ key: null, productId: null, suggestions: [], upcomingSuggestions: [] });
-  const [detailOptionsState, setDetailOptionsState] = useState({ productId: null, menuReady: true, promotionsReady: true });
+  const [detailOptionsState, setDetailOptionsState] = useState({ productId: null, promotionsReady: true });
   const detailPromotionRequest = React.useRef(0);
   const [cartDrawerOpen, setCartDrawerOpen] = useState(false);
   // Voucher state : may be pre-filled by deep link
@@ -5242,7 +5255,7 @@ function ShopFrame({ variant }) {
   const quoteKey = JSON.stringify([cartShopId, mode, basket, date, user?.id, loyaltyEnabled, quoteRevision, voucherApplied?.ok ? voucherApplied.voucher?.code : '']);
   // Invalidate synchronously: effects run after rendering, so a previous ready
   // quote must not enable checkout for a basket which has just changed.
-  const quoteState = quoteResult.status === 'ready' && quoteResult.key !== quoteKey
+  const quoteState = (quoteResult.status === 'ready' || isMenuUnavailable(quoteResult.error)) && quoteResult.key !== quoteKey
     ? { ...quoteResult, status: 'loading' } : quoteResult;
   const markDetailOptionReady = React.useCallback((productId, option) => {
     setDetailOptionsState((current) => Number(current.productId) === Number(productId)
@@ -5321,7 +5334,7 @@ function ShopFrame({ variant }) {
       })
       .catch((error) => {
         if (controller.signal.aborted) return;
-        setQuoteState((current) => ({ status: 'error', quote: current.quote, error: error?.message || wsText("error.quote"), key: quoteKey }));
+        setQuoteState((current) => ({ status: 'error', quote: current.quote, error: isMenuUnavailable(error?.code) ? error.code : (error?.message || wsText("error.quote")), unavailableMenuLineKey: error?.details?.line_key, key: quoteKey }));
       });
     return () => controller.abort();
   }, [cartShopId, mode, basket, date, user?.id, loyaltyEnabled, quoteRevision, voucherApplied?.ok ? voucherApplied.voucher?.code : '']);
@@ -6081,12 +6094,12 @@ function ShopFrame({ variant }) {
     if (!p) return;
     analyticsEvent('view_item', [{ productId: p.id, qty: 1, price: p.price }]);
     const request = ++menuRequest.current;
-    const menuRequired = p.has_menu_options && browseContext.mode === 'standard' && !!window.WSCatalog?.listBundles;
+    setDetailMenus(null);
     const standardCart = basket.length === 0 || (cartContext.mode === 'standard' && Number(cartShopId) === Number(shopId));
     const promotionsRequired = !p.is_weighted && browseContext.mode === 'standard' && !voucherApplied?.ok
       && standardCart && !!window.WSQuote?.quote;
     const personalRequired = p.has_personalization && browseContext.mode==='standard' && !p.is_weighted;
-    setDetailOptionsState({ productId: Number(p.id), menuReady: !menuRequired, promotionsReady: !promotionsRequired, personalizationReady: !personalRequired });
+    setDetailOptionsState({ productId: Number(p.id), promotionsReady: !promotionsRequired, personalizationReady: !personalRequired });
     setDetailProduct({...p,personalization:null});
     if (personalRequired) {
       window.WSCatalog.personalization({productId:p.id,shopId:shop?.id,date,lang,mode})
@@ -6094,20 +6107,34 @@ function ShopFrame({ variant }) {
         .catch(()=>{if(request===menuRequest.current) setDetailProduct(cur=>cur?.id===p.id?{...cur,personalization_error:true}:cur);})
         .finally(()=>{if(request===menuRequest.current) markDetailOptionReady(p.id,'personalizationReady');});
     }
-    if (menuRequired) {
-      window.WSCatalog.listBundles({ productId: p.id, shopId: shop?.id, date, lang, mode })
-        .then(bundles => {
-          if (request !== menuRequest.current) return;
-          setDetailProduct(cur => cur && cur.id === p.id ? {...cur, available_bundles: Array.isArray(bundles) ? bundles : []} : cur);
-          markDetailOptionReady(p.id, 'menuReady');
-        })
-        .catch(() => {
-          if (request !== menuRequest.current) return;
-          setDetailProduct(cur => cur && cur.id === p.id ? {...cur, menu_load_error:true} : cur);
-          markDetailOptionReady(p.id, 'menuReady');
-        });
-    }
   }, [shop?.id, date, lang, mode, browseContext.mode, basket, cartContext.mode, cartShopId, shopId, voucherApplied?.ok, markDetailOptionReady]);
+
+  const detailProductId = detailProduct?.id;
+  const menuContextKey = menuAvailabilityKey(shop?.id, detailProductId, date, lang, mode);
+  const hasDetailMenuHint = !!detailProduct?.has_menu_options
+    || allProducts.some(product => product.id === detailProductId && product.has_menu_options);
+  const canLoadDetailMenus = hasDetailMenuHint && !!shop?.id && browseContext.mode === 'standard'
+    && !!window.WSCatalog?.listBundles;
+  const [detailMenus, setDetailMenus] = useState(null);
+  useEffect(() => {
+    if (!canLoadDetailMenus) return;
+    const controller = new AbortController();
+    window.WSCatalog.listBundles({ productId: detailProductId, shopId: shop.id, date, lang, mode, signal: controller.signal })
+      .then(bundles => {
+        if (!controller.signal.aborted) setDetailMenus({ key: menuContextKey, bundles: Array.isArray(bundles) ? bundles : [] });
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setDetailMenus({ key: menuContextKey, bundles: [], error: true });
+      });
+    return () => controller.abort();
+  }, [menuContextKey, canLoadDetailMenus]);
+  const currentDetailMenus = canLoadDetailMenus && detailMenus?.key === menuContextKey ? detailMenus : null;
+  const detailWithMenus = React.useMemo(() => detailProduct && ({
+    ...detailProduct,
+    has_menu_options: Boolean(currentDetailMenus?.bundles.length),
+    available_bundles: currentDetailMenus?.bundles || [],
+    menu_load_error: Boolean(currentDetailMenus?.error),
+  }), [detailProduct, currentDetailMenus]);
 
   function promotionAdditionLines(suggestion, createdAt, promotionGroup, promotionDisplay) {
     return (suggestion?.items || []).flatMap((item, index) => {
@@ -6247,11 +6274,10 @@ function ShopFrame({ variant }) {
     const a = date instanceof Date ? date.toDateString() : String(date);
     const b = next instanceof Date ? next.toDateString() : String(next);
     if (a === b) return;
-    const avait = basket.length > 0;
     setDate(next);
+    if (basket.some(line => line.menu_selection)) return;
     setBasket([]);
-    if (avait) {
-      // Règle du design : changer de date vide le panier. Encore faut-il le dire.
+    if (basket.length) {
       setNotice({
         titre: wsText("ui.basketCleared"),
         texte: wsText("ui.dateClearsBasket"),
@@ -6668,12 +6694,12 @@ function ShopFrame({ variant }) {
           }}>{wsShopConfirmText('shopConfirm.clearBasketConfirm')}</button>
         </div>
       </section></div>}
-      <ProductDetail open={!!detailProduct} product={detailProduct} mode={mode} activeVoucher={browseContext.mode==='standard'?activeVoucher:null} onClose={closeProductDetail} onAdd={handleAddConfigured}
+      <ProductDetail open={!!detailProduct} product={detailWithMenus} mode={mode} activeVoucher={browseContext.mode==='standard'?activeVoucher:null} onClose={closeProductDetail} onAdd={handleAddConfigured}
         onPromotionPreview={previewPromotionsForDetail} promotionSuggestions={Number(detailPromotionPreview.productId) === Number(detailProduct?.id) ? detailPromotionPreview.suggestions : []}
         upcomingPromotionSuggestions={Number(detailPromotionPreview.productId) === Number(detailProduct?.id) ? detailPromotionPreview.upcomingSuggestions : []}
         promotionProducts={allProducts}
         promotionPreviewPending={Number(detailPromotionPreview.productId) === Number(detailProduct?.id) && detailPromotionPreview.status === 'loading'}
-        optionsLoading={Number(detailOptionsState.productId) === Number(detailProduct?.id) && (!detailOptionsState.menuReady || !detailOptionsState.promotionsReady || detailOptionsState.personalizationReady===false)}
+        optionsLoading={Number(detailOptionsState.productId) === Number(detailProduct?.id) && ((canLoadDetailMenus && !currentDetailMenus) || !detailOptionsState.promotionsReady || detailOptionsState.personalizationReady===false)}
         stock={detailProduct ? allProducts.find(p => p.id === detailProduct.id)?.availability : null} basketUnits={detailProduct && Number(cartShopId) === Number(shopId) && sameShoppingContext(cartContext, browseContext) ? basketProductUnits(basket, detailProduct.id) : 0}/>
       {window.AllergensModal && <window.AllergensModal open={allergensOpen} onClose={() => setAllergensOpen(false)}/>}
       <CheckoutWizard open={checkoutOpen} onClose={() => setCheckoutOpen(false)} shop={cartShop} mode={mode} basket={basket} quoteState={quoteState} user={user} onLogin={() => setAuthOpen(true)} onPlaced={handlePlaced} onQuoteChanged={() => setQuoteRevision(value => value + 1)}

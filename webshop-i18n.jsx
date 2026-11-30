@@ -181,6 +181,8 @@
   "PERSONALIZATION_RECIPE_CHANGED": "personalization.changed",
   "PERSONALIZATION_CONTEXT_UNSUPPORTED": "personalization.exclusive",
   "PERSONALIZATION_UNAVAILABLE": "personalization.unavailable",
+  "product_menu_unavailable": "menu.dateUnavailable",
+  "PRODUCT_MENU_UNAVAILABLE": "menu.dateUnavailable",
   "MENU_NOT_AVAILABLE": "menu.unavailable",
   "MENU_COMPONENT_UNAVAILABLE": "menu.unavailable",
   "MENU_VERSION_CONFLICT": "menu.changed",

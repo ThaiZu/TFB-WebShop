@@ -1,3 +1,4 @@
+import { isMenuUnavailable } from '../webshop-menu-availability.js';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -23,7 +24,7 @@ function setup({method='shop',rejectFirst=true}={}) {
  const window={WSI18n:{getLang:()=> 'pl'},WSQuote:{quote:async()=>{quotes++;return quote;}},WSOrders:{
   place:async payload=>{calls.push(JSON.parse(JSON.stringify(payload)));if(failure){const error=failure;failure=null;throw error;}return {orderRef:'WEB-TEST',total:method==='shop'?0:1,paymentType:method};},
   pay:async ref=>{payments.push(ref);return {status:'paid'};}}};
- const context={React,useState,useEffect:()=>{},window,basketShoppingContext,normaliseShoppingContext,
+ const context={isMenuUnavailable,React,useState,useEffect:()=>{},window,basketShoppingContext,normaliseShoppingContext,
   wsUseT:()=>({t:key=>key}),wsText:key=>key,wsMessage:v=>v,wsCurrency:String,wsNumber:String,
   wsQuoteTotals:q=>q?{bon:0,sousTotal:Number(q.totals.gross_after_discount),total:Number(q.totals.gross_after_discount)}:null,
   wsQuoteLineKey:line=>'web-'+line.line,wsCheckoutQuoteComparable:q=>q,wsSelectedAutomaticPromotionId:()=>null,wsTap:fn=>({onClick:fn}),usePaymentMethods:()=>[{id:'stripe',method:'stripe',family:'stripe',label:'Card'}],
@@ -89,4 +90,26 @@ test('invoice buyer stays separate from the checkout payer and survives a retry'
  assert.equal(h.calls[0].onAccount,false);
  await h.find(n=>n.children.includes('loyaltyUse.retryOrder')).props.onClick();
  assert.deepEqual(h.calls[0],h.calls[1]);
+});
+
+test('scheduled menu order rejection returns to date selection without payment', async () => {
+  const h = setup({ method: 'stripe', rejectFirst: false });
+  h.props.basket[0].menu_selection = { menu_id: 1 };
+  h.setFailure(Object.assign(new Error('Unavailable'), { code: 'product_menu_unavailable', orderRejected: true }));
+  await h.submit();
+  assert.equal(h.calls.length, 1);
+  assert.ok(h.find(n => n.type === 'CheckoutStep2'));
+  assert.ok(h.find(n => n.children.includes('menu.dateUnavailable')));
+  assert.deepEqual(h.payments, []);
+});
+
+test('scheduled menu rejection on idempotent retry releases the pending checkout for date recovery', async () => {
+  const h = setup({ method: 'stripe' });
+  h.props.basket[0].menu_selection = { menu_id: 1 };
+  await h.submit();
+  h.setFailure(Object.assign(new Error('Unavailable'), { code: 'product_menu_unavailable', orderRejected: true }));
+  await h.find(n => n.children.includes('loyaltyUse.retryOrder')).props.onClick();
+  assert.deepEqual(h.calls[1], h.calls[0]);
+  assert.ok(h.find(n => n.type === 'CheckoutStep2'));
+  assert.deepEqual(h.payments, []);
 });
