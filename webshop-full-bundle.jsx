@@ -2579,6 +2579,14 @@ function ProductSearchField({ query, onChange, mobile = false, disabled = false 
   </label>;
 }
 
+// Header chip: the logo already reads « L'Atelier », so the chip drops the
+// « (L')Atelier by » prefix: « Atelier by Max & Sandra - Gosselies » → « Max & Sandra - Gosselies ».
+function wsShopShortName(name) {
+  const full = String(name || '').trim();
+  const short = full.replace(/^(?:l['’]\s*)?(?:atelier\s+)?by\b[\s\-–—·:]*/i, '').trim();
+  return short || full;
+}
+
 function NavbarA({ shop, mode, onMode, onSwitchShop, cartCount, date, onDate, user, onAccount, onAllergens, loyaltyEnabled, onLoyalty, activeVoucher, newVouchers,
                    collectCutoffPassed, collectCutoffLabel, deliveryCutoffPassed, deliveryCutoffLabel, minLeadDays, officeMenus, productSearch, searchToggle }) {
   const { t } = wsUseT();
@@ -2587,9 +2595,9 @@ function NavbarA({ shop, mode, onMode, onSwitchShop, cartCount, date, onDate, us
       <div className="ws-nav__left">
         <div className="ws-nav__brandblock">
           <img className="ws-nav__logo" src={import.meta.env.BASE_URL + 'logo.png'} alt="L'Atelier By"/>
-          <button className="ws-nav__shopchip" onClick={onSwitchShop}>
+          <button className="ws-nav__shopchip" onClick={onSwitchShop} title={shop.name}>
             <span className="ws-nav__shopchip-dot"/>
-            <span>{shop.name}</span>
+            <span>{wsShopShortName(shop.name)}</span>
             <Pict d={ICONS.chev} s={10}/>
           </button>
         </div>
