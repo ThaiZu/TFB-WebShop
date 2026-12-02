@@ -86,6 +86,13 @@ const assert = require('node:assert/strict');
     assert.equal(receiptReads, 0);
     await receiptButton.click();
     await page.getByText('Potwierdzenie płatności jest niedostępne.', { exact: false }).waitFor();
+    for (const [language, label] of [['fr', 'Confirmation de paiement'], ['nl', 'Betalingsbewijs'], ['pl', 'Potwierdzenie płatności']]) {
+      await page.evaluate(lang => window.WSI18n.setLang(lang), language);
+      await page.getByRole('button', { name: label, exact: true }).first().waitFor();
+      assert.equal(await page.locator('.ws-purchase-details').getByRole('button', {
+        name: /^(Confirmation de paiement|Betalingsbewijs|Potwierdzenie płatności)$/,
+      }).count(), 1, 'Re-rendering the order must keep exactly one Stripe receipt button.');
+    }
     await Promise.all([page.waitForURL(hostedReceipt), receiptButton.click()]);
     assert.equal(receiptReads, 2);
     assert.deepEqual(statusChecks, ['/api/v1/webshop/orders/' + ordinaryRef + '/stripe-status']);
