@@ -117,15 +117,23 @@ body { background: var(--color-bg); }
     display: flex; flex-direction: column; align-items: flex-start; gap: 6px;
   }
   .ws .ws-nav.ws-nav--A .ws-nav__logo { display: block; height: 30px; width: auto; max-width: none; }
+  /* Shop name on one line under the logo, never wider than the logo: width 0
+     keeps the name out of the block's width (the logo sets it), min-width 100%
+     then fills it. NavbarA shrinks a long name until it fits. */
   .ws .ws-nav.ws-nav--A .ws-nav__shopchip {
-    height: auto; min-height: 0; padding: 2px 0; gap: 7px;
+    height: auto; min-height: 0; padding: 2px 0; gap: 5px;
     background: none; border: 0; border-radius: 0;
-    font-size: 11px; font-weight: 500; line-height: 1;
-    letter-spacing: 0.08em; text-transform: uppercase;
+    font-size: 9.5px; font-weight: 500; line-height: 1.2;
+    letter-spacing: 0.04em; text-transform: uppercase;
     color: var(--color-text-muted);
-    max-width: 220px;
+    width: 0; min-width: 100%; max-width: none;
+    justify-content: center;
   }
-  .ws .ws-nav.ws-nav--A .ws-nav__shopchip > span:not(.ws-nav__shopchip-dot) { overflow: hidden; text-overflow: ellipsis; }
+  .ws .ws-nav.ws-nav--A .ws-nav__shopchip > span:not(.ws-nav__shopchip-dot) {
+    flex: 0 1 auto; min-width: 0;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .ws .ws-nav.ws-nav--A .ws-nav__shopchip > svg:last-child { flex: none; }
   .ws .ws-nav.ws-nav--A .ws-nav__shopchip-dot { width: 7px; height: 7px; flex: none; animation: dsPulse 2.2s infinite; }
 
   /* Mode switch + date share one capsule */
@@ -2078,13 +2086,13 @@ body { background: var(--color-bg); }
 .ws-acc2__main .ws-vouchers__filter { padding-right: 52px; min-height: 40px; align-items: center; }
 
 /* 19 · Product card in one block under the photo: name and price on the left,
-   « + » on the right; a 4:3 photo. About twice as many products per screen.
+   « + » on the right; a square (1:1) photo, the format of the product pictures.
    On phones the « i » goes: tapping the card opens the same sheet. */
 .ws-grid .ws-card:not(.ws-category-card) {
   display: grid; grid-template-columns: minmax(0, 1fr) auto;
   grid-template-areas: "photo photo" "body icons" "allerg allerg";
 }
-.ws-grid .ws-card:not(.ws-category-card) > .ws-card__photo { grid-area: photo; aspect-ratio: 4 / 3; }
+.ws-grid .ws-card:not(.ws-category-card) > .ws-card__photo { grid-area: photo; aspect-ratio: 1 / 1; }
 .ws-grid .ws-card:not(.ws-category-card) > .ws-card__metaStrip { display: contents; }
 .ws-grid .ws-card:not(.ws-category-card) .ws-card__metaStrip > .al-row { grid-area: allerg; padding: 0 12px 10px; }
 .ws-grid .ws-card:not(.ws-category-card) .ws-card__icons { grid-area: icons; align-self: end; margin: 0; padding: 0 10px 12px 4px; }
