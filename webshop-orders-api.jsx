@@ -188,6 +188,16 @@
       return accountJson('/transactions/me' + query, { signal });
     },
 
+    async getPaymentReceipt(orderRef) {
+      const result = await accountJson('/orders/' + encodeURIComponent(orderRef) + '/payment-receipt');
+      const url = new URL(result?.url);
+      if (url.protocol !== 'https:' || url.hostname !== 'pay.stripe.com' || url.username || url.password
+        || (url.port && url.port !== '443') || !url.pathname.startsWith('/receipts/')) {
+        throw new Error('Stripe payment receipt URL is invalid.');
+      }
+      return url.href;
+    },
+
     getTransaction(id) {
       return accountJson('/transactions/me/' + encodeURIComponent(id));
     },

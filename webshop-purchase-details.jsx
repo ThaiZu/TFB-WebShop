@@ -3,6 +3,31 @@ import { StripePaymentStatus } from './webshop-stripe-return.jsx';
 import { useEffect, useState } from 'react';
 import { PurchaseInvoice } from './webshop-billing.jsx';
 
+function StripeReceiptButton({ orderRef, t }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(false);
+
+  async function openReceipt() {
+    setBusy(true);
+    setError(false);
+    try {
+      const url = await window.WSOrders.getPaymentReceipt(orderRef);
+      window.location.assign(url);
+    } catch (_) {
+      setError(true);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return <div>
+    <button type="button" className="ws-cta ws-payment-refresh" onClick={openReceipt} disabled={busy}>
+      {t(busy ? 'common.loading2' : 'acc.orders.paymentReceipt')}
+    </button>
+    {error && <p role="alert">{t('acc.orders.paymentReceiptUnavailable')}</p>}
+  </div>;
+}
+
 // Read saved order lines, never reconstruct historical prices from today's catalogue.
 export function PurchaseDetails({ order, onBack }) {
   const t = window.WSI18n.t;
@@ -24,6 +49,7 @@ export function PurchaseDetails({ order, onBack }) {
     }).catch(() => { if (alive) setError(true); }).finally(() => { if (alive) setLoading(false); });
     return () => { alive = false; };
   }, [order.orderRef, revision]);
+  const stripeReceiptEligible = detail?.payment?.stripeReceiptEligible === true;
   return <section className="ws-acc__section ws-purchase-details">
     <button type="button" className="ws-linkbtn" onClick={onBack}>← {t('acc.orders.back')}</button>
     <h3>{t('acc.orders.details')} · {order.orderRef}</h3>
@@ -54,7 +80,9 @@ export function PurchaseDetails({ order, onBack }) {
         <span>−{money(promotion.discount_value ?? promotion.discount_amount ?? promotion.discount_total)}</span>
       </div>)}
       {detail.pricing?.voucher?.code && <p>{t('sum.code')}: {detail.pricing.voucher.code}</p>}
-      {orderStatusName(detail.status) !== 'cancelled' && detail.payment?.method === 'stripe' && <StripePaymentStatus orderRef={order.orderRef} onUpdated={setDetail}/>}
+      {stripeReceiptEligible && <StripeReceiptButton key={order.orderRef} orderRef={order.orderRef} t={t}/>}
+      {!stripeReceiptEligible && orderStatusName(detail.status) !== 'cancelled' && detail.payment?.method === 'stripe' &&
+        <StripePaymentStatus orderRef={order.orderRef} onUpdated={setDetail}/>}
       <div className="ws-acc__card-row"><strong>{t('acc.orders.total')}</strong><strong>{money(detail.pricing?.totals?.gross_after_discount ?? order.total)}</strong></div>
       <PurchaseInvoice key={order.orderRef} orderRef={order.orderRef} refreshKey={String(detail.status)+':'+String(detail.payment?.status)}/>
     </>}
