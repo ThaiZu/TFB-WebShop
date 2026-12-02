@@ -2587,17 +2587,51 @@ function wsShopShortName(name) {
   return short || full;
 }
 
+// Desktop header: the shop name sits on one line, no wider than the logo above
+// it. A name that does not fit at the stylesheet size is made smaller, step by
+// step, down to 7 px. Refits when the logo changes size (image loaded, the
+// logo is smaller below 1500 px). Phones hide the logo: the stylesheet decides.
+function wsUseFitUnderLogo(logoRef, labelRef, text) {
+  React.useLayoutEffect(() => {
+    const logo = logoRef.current, label = labelRef.current;
+    if (!logo || !label) return undefined;
+    // Exact widths: scrollWidth is rounded and lets a « … » through.
+    const range = document.createRange();
+    const overflows = () => {
+      range.selectNodeContents(label);
+      return range.getBoundingClientRect().width > label.getBoundingClientRect().width;
+    };
+    const fit = () => {
+      label.style.fontSize = '';
+      if (!logo.offsetWidth) return;
+      let size = parseFloat(getComputedStyle(label).fontSize) || 9.5;
+      while (overflows() && size > 7) {
+        size = Math.max(7, size - 0.25);
+        label.style.fontSize = size + 'px';
+      }
+    };
+    fit();
+    const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(fit) : null;
+    if (observer) observer.observe(logo); else window.addEventListener('resize', fit);
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(fit);
+    return () => { if (observer) observer.disconnect(); else window.removeEventListener('resize', fit); };
+  }, [text]);
+}
+
 function NavbarA({ shop, mode, onMode, onSwitchShop, cartCount, date, onDate, user, onAccount, onAllergens, loyaltyEnabled, onLoyalty, activeVoucher, newVouchers,
                    collectCutoffPassed, collectCutoffLabel, deliveryCutoffPassed, deliveryCutoffLabel, minLeadDays, officeMenus, productSearch, searchToggle }) {
   const { t } = wsUseT();
+  const shopShortName = wsShopShortName(shop.name);
+  const logoRef = React.useRef(null), shopNameRef = React.useRef(null);
+  wsUseFitUnderLogo(logoRef, shopNameRef, shopShortName);
   return (
     <header className="ws-nav ws-nav--A">
       <div className="ws-nav__left">
         <div className="ws-nav__brandblock">
-          <img className="ws-nav__logo" src={import.meta.env.BASE_URL + 'logo.png'} alt="L'Atelier By"/>
+          <img ref={logoRef} className="ws-nav__logo" src={import.meta.env.BASE_URL + 'logo.png'} alt="L'Atelier By"/>
           <button className="ws-nav__shopchip" onClick={onSwitchShop} title={shop.name}>
             <span className="ws-nav__shopchip-dot"/>
-            <span>{wsShopShortName(shop.name)}</span>
+            <span ref={shopNameRef}>{shopShortName}</span>
             <Pict d={ICONS.chev} s={10}/>
           </button>
         </div>

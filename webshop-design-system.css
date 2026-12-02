@@ -117,16 +117,23 @@ body { background: var(--color-bg); }
     display: flex; flex-direction: column; align-items: flex-start; gap: 6px;
   }
   .ws .ws-nav.ws-nav--A .ws-nav__logo { display: block; height: 30px; width: auto; max-width: none; }
-  /* Shop name in full under the logo: smaller letters, tighter spacing. */
+  /* Shop name on one line under the logo, never wider than the logo: width 0
+     keeps the name out of the block's width (the logo sets it), min-width 100%
+     then fills it. NavbarA shrinks a long name until it fits. */
   .ws .ws-nav.ws-nav--A .ws-nav__shopchip {
-    height: auto; min-height: 0; padding: 2px 0; gap: 6px;
+    height: auto; min-height: 0; padding: 2px 0; gap: 5px;
     background: none; border: 0; border-radius: 0;
-    font-size: 9.5px; font-weight: 500; line-height: 1;
+    font-size: 9.5px; font-weight: 500; line-height: 1.2;
     letter-spacing: 0.04em; text-transform: uppercase;
     color: var(--color-text-muted);
-    max-width: 280px;
+    width: 0; min-width: 100%; max-width: none;
+    justify-content: center;
   }
-  .ws .ws-nav.ws-nav--A .ws-nav__shopchip > span:not(.ws-nav__shopchip-dot) { overflow: hidden; text-overflow: ellipsis; }
+  .ws .ws-nav.ws-nav--A .ws-nav__shopchip > span:not(.ws-nav__shopchip-dot) {
+    flex: 0 1 auto; min-width: 0;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .ws .ws-nav.ws-nav--A .ws-nav__shopchip > svg:last-child { flex: none; }
   .ws .ws-nav.ws-nav--A .ws-nav__shopchip-dot { width: 7px; height: 7px; flex: none; animation: dsPulse 2.2s infinite; }
 
   /* Mode switch + date share one capsule */
