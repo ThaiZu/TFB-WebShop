@@ -184,6 +184,8 @@
   "acc.orders.itemsOne": "1 article",
   "acc.orders.perPiece": "{price} / pc",
   "acc.orders.payment": "Paiement",
+  "acc.orders.paymentReceipt": "Confirmation de paiement",
+  "acc.orders.paymentReceiptUnavailable": "La confirmation de paiement est indisponible. Si le problème persiste, contactez la boutique.",
   "acc.orders.payment.paid": "Payé",
   "acc.orders.payment.pending": "En attente de paiement",
   "acc.orders.pickup": "Retrait",

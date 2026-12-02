@@ -184,6 +184,8 @@
   "acc.orders.itemsOne": "1 szt.",
   "acc.orders.perPiece": "{price} / szt.",
   "acc.orders.payment": "Płatność",
+  "acc.orders.paymentReceipt": "Potwierdzenie płatności",
+  "acc.orders.paymentReceiptUnavailable": "Potwierdzenie płatności jest niedostępne. Jeśli problem się powtarza, skontaktuj się ze sklepem.",
   "acc.orders.payment.paid": "Opłacone",
   "acc.orders.payment.pending": "Oczekuje na zapłatę",
   "acc.orders.pickup": "Odbiór",

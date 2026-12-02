@@ -184,6 +184,8 @@
   "acc.orders.itemsOne": "1 artikel",
   "acc.orders.perPiece": "{price} / st.",
   "acc.orders.payment": "Betaling",
+  "acc.orders.paymentReceipt": "Betalingsbewijs",
+  "acc.orders.paymentReceiptUnavailable": "Het betalingsbewijs is niet beschikbaar. Neem contact op met de winkel als het probleem aanhoudt.",
   "acc.orders.payment.paid": "Betaald",
   "acc.orders.payment.pending": "In afwachting van betaling",
   "acc.orders.pickup": "Afhaling",
