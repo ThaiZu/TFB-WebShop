@@ -80,7 +80,7 @@ export function PurchaseDetails({ order, onBack }) {
         <span>−{money(promotion.discount_value ?? promotion.discount_amount ?? promotion.discount_total)}</span>
       </div>)}
       {detail.pricing?.voucher?.code && <p>{t('sum.code')}: {detail.pricing.voucher.code}</p>}
-      {stripeReceiptEligible && <StripeReceiptButton key={order.orderRef} orderRef={order.orderRef} t={t}/>}
+      {stripeReceiptEligible && <StripeReceiptButton key={`stripe-receipt:${order.orderRef}`} orderRef={order.orderRef} t={t}/>}
       {!stripeReceiptEligible && orderStatusName(detail.status) !== 'cancelled' && detail.payment?.method === 'stripe' &&
         <StripePaymentStatus orderRef={order.orderRef} onUpdated={setDetail}/>}
       <div className="ws-acc__card-row"><strong>{t('acc.orders.total')}</strong><strong>{money(detail.pricing?.totals?.gross_after_discount ?? order.total)}</strong></div>
