@@ -34,7 +34,8 @@ const voucher=(id,status='READY',changes={})=>({id,code:'PERSONAL-'+id,name:'Bag
      if(mode==='error')return route.fulfill({status:503,json:{error:'VOUCHER_UNAVAILABLE'}});
      if(mode==='hold'){held?.();await new Promise(resolve=>release=resolve);}
      data={status:'available',asOf:new Date().toISOString(),items:mode==='empty'?[]:url.searchParams.has('cursor')?[voucher(89,'READY',{source:'PROMOTION'})]:[
-      voucher(100),voucher(99,'RESERVED'),voucher(98,'USED'),voucher(97,'READY',{validTo:'2000-01-01T00:00:00Z'}),voucher(96,'REVOKED'),voucher(95,'READY',{canUse:false})],nextCursor:mode==='empty'||url.searchParams.has('cursor')?null:'90'};
+      voucher(100),voucher(99,'RESERVED'),voucher(98,'USED'),voucher(97,'READY',{validTo:'2000-01-01T00:00:00Z'}),voucher(96,'REVOKED'),voucher(95,'READY',{canUse:false}),
+      voucher(94,'DISABLED',{unavailableReason:'PRODUCT_WITHDRAWN',targets:{products:[{id:15,name:'Bagietka',portion:'WHOLE',portionId:null}],categories:[]}})],nextCursor:mode==='empty'||url.searchParams.has('cursor')?null:'90'};
     }
    }
    try{await route.fulfill({json:data});}catch(error){if(!/closed|handled/i.test(error.message))throw error;}
@@ -51,6 +52,11 @@ const voucher=(id,status='READY',changes={})=>({id,code:'PERSONAL-'+id,name:'Bag
   assert.equal(await panel.getByRole('button',{name:'Wykorzystaj',exact:true}).count(),1,'Expired, reserved, used, revoked and other-shop codes cannot be applied');
   assert.equal(await panel.locator('.ws-vouchers__item').count(),1,'Only active vouchers usable in the current shop are shown');
   assert.equal(await panel.getByText('Wygasły',{exact:true}).count(),0);
+  await panel.getByRole('button',{name:'Pokaż wszystkie',exact:true}).click();
+  const withdrawn=panel.locator('article').filter({hasText:'PERSONAL-94'});
+  await withdrawn.getByText('Produkt przypisany do tego vouchera został wycofany.',{exact:true}).waitFor();
+  assert.equal(await withdrawn.getByRole('button').count(),0,'Withdrawn product cannot be applied or opened');
+  await panel.getByRole('button',{name:'Tylko dostępne',exact:true}).click();
   await panel.getByRole('button',{name:'Pokaż więcej',exact:true}).click();
   await panel.getByText('PERSONAL-89',{exact:true}).waitFor();
   assert.equal(await panel.locator('.ws-vouchers__item').count(),2);
