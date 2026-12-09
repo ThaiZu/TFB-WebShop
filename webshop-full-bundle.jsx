@@ -1,5 +1,6 @@
 import {PersonalLoyalty} from './webshop-personal-loyalty.jsx';
 import { searchProducts } from './webshop-product-search.js';
+import { productInformation } from './webshop-product-information.js';
 import './webshop-product-search.css';
 import {ShopPhoto} from './webshop-shop-photo.jsx';
 import {useVoucherActivation} from './webshop-voucher-activation.js';
@@ -1442,7 +1443,9 @@ function ProductDetail({ open, product, mode, activeVoucher, onClose, onAdd, onP
               <p className="pdm-eyebrow">{product.cat === 'sandwiches' ? t('pd.eyebrow.sandwich') : product.cat === 'plats' ? t('pd.eyebrow.dish') : t('pd.eyebrow.selection')}</p>
               <h2 className="pdm-title">{product.name}</h2>
 
-              {product.description ? <p className="pdm-desc">{product.description}</p> : null}
+              {/* Texte de présentation : information_1 (FR) / information_2 (NL) de TF Buddy, dans la langue choisie. */}
+              {(productInformation(product, lang) || product.description)
+                ? <p className="pdm-desc">{productInformation(product, lang) || product.description}</p> : null}
               {product.is_weighted ? <p className="pdm-desc">{t('pd.weightedUnavailable')}</p> : null}
               {/* Allergènes : 3 états distincts (sécurité alimentaire) :
                   liste = connus · [] = recette évaluée, aucun · null = NON
