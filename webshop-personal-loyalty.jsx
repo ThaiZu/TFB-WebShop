@@ -7,6 +7,25 @@ function dateLabel(value, lang, withTime = false) {
   return new Intl.DateTimeFormat(lang, {dateStyle:'medium', ...(withTime ? {timeStyle:'short'} : {}), timeZone:'Europe/Brussels'}).format(date);
 }
 
+function WeeklyBoard({season, lang, t}) {
+  const money = new Intl.NumberFormat(lang, {style: 'currency', currency: 'EUR'});
+  return <section className="ws-bingo">
+    <header className="ws-bingo__title"><h3>{season.name}</h3>
+      <p>{dateLabel(season.starts_at, lang)} – {dateLabel(season.ends_at, lang)}</p>
+    </header>
+    <ol>{season.weeks.map((week, index) => <li key={week.start} className={week.complete ? 'is-complete' : ''}>
+      <svg width="22" height="22" fill="currentColor" aria-hidden="true">
+        <use href={import.meta.env.BASE_URL + 'bingo-week-icons.svg#' + encodeURIComponent(week.icon)}/>
+      </svg>
+      <strong>{t('loyaltyBingo.week')} {index + 1}</strong>
+      {week.theme && <span>{week.theme}</span>}
+      <small>{dateLabel(week.start, lang)}</small>
+      <span className="ws-bingo__progress">{money.format(week.amount_cents / 100)} / {money.format(season.threshold_cents / 100)}</span>
+      {week.complete && <strong className="ws-bingo__done">✓ {t('personal.complete')}</strong>}
+    </li>)}</ol>
+  </section>;
+}
+
 function Bingo({campaign, t, lang, busy, join}) {
   if (!campaign) return <p>{t('personal.noCampaign')}</p>;
   const money = new Intl.NumberFormat(lang, {style:'currency', currency:'EUR'});
@@ -106,6 +125,9 @@ export function PersonalLoyalty({view = 'all'}) {
           <strong className={`ws-personal-history__pts${entry.points < 0 ? ' is-neg' : ''}`}>{entry.points.toLocaleString(lang, {signDisplay:'exceptZero'})}</strong>
         </li>)}</ul>}
     </section>}
-    {view !== 'programs' && <Bingo campaign={wallet.bingo} t={t} lang={lang} busy={busy} join={load}/>}
+    {view !== 'programs' && <>
+      {wallet.weekly_bingo && <WeeklyBoard season={wallet.weekly_bingo} t={t} lang={lang}/>}
+      {(wallet.bingo || !wallet.weekly_bingo) && <Bingo campaign={wallet.bingo} t={t} lang={lang} busy={busy} join={load}/>}
+    </>}
   </>;
 }
