@@ -1257,5 +1257,13 @@
   "acc.transactions.error": "Nie udało się wczytać transakcji.",
   "acc.transactions.unavailable": "Ten paragon jest niedostępny na tym koncie.",
   "acc.transactions.more": "Pokaż więcej transakcji",
-  "co.slot.pickToContinue": "Wybierz przedział czasowy, aby kontynuować."
+  "co.slot.pickToContinue": "Wybierz przedział czasowy, aby kontynuować.",
+  "personal.catalog": "Produkty za punkty",
+  "personal.redeem": "Odbierz voucher",
+  "personal.issued": "Voucher jest już na Twoim koncie.",
+  "personal.recover": "Sprawdź poprzedni odbiór",
+  "personal.offerChanged": "Saldo lub cena produktu uległy zmianie.",
+  "personal.REDEEM": "Wymiana punktów na voucher",
+  "personal.total.REDEEM": "Wydane",
+  "personal.pointUnit": "pkt"
 }

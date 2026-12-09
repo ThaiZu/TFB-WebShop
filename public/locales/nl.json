@@ -1257,5 +1257,13 @@
   "acc.transactions.error": "De transacties konden niet worden geladen.",
   "acc.transactions.unavailable": "Dit kasticket is niet beschikbaar in dit account.",
   "acc.transactions.more": "Meer transacties bekijken",
-  "co.slot.pickToContinue": "Kies een tijdslot om verder te gaan."
+  "co.slot.pickToContinue": "Kies een tijdslot om verder te gaan.",
+  "personal.catalog": "Producten voor punten",
+  "personal.redeem": "Voucher ophalen",
+  "personal.issued": "De voucher staat in je account.",
+  "personal.recover": "Vorige aanvraag controleren",
+  "personal.offerChanged": "Het saldo of de productprijs is gewijzigd.",
+  "personal.REDEEM": "Punten ingewisseld voor een voucher",
+  "personal.total.REDEEM": "Ingewisseld",
+  "personal.pointUnit": "pt"
 }

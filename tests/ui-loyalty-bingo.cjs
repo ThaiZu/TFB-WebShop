@@ -23,8 +23,19 @@ const {chromium} = require('playwright');
               window.joinRequests++;
               return {response: {ok:true}, data:{}};
             }
+            if (url.endsWith('/personal/redeem')) {
+              const intent = JSON.parse(options.body);
+              const saved = sessionStorage.getItem('mock-issued-voucher');
+              if (!saved) {
+                sessionStorage.setItem('mock-issued-voucher', intent.request_key);
+                throw new Error('Lost response after commit');
+              }
+              if (saved !== intent.request_key) throw new Error('Duplicate redemption');
+              return {response:{ok:true}, data:{voucher_code_id:5}};
+            }
             if (!url.endsWith('/personal/wallet')) throw new Error('Unexpected path');
-            return {response:{ok:true}, data:{balance:12,history:[],
+            return {response:{ok:true}, data:{balance:window.testRewards && sessionStorage.getItem('mock-issued-voucher') ? 0 : 12,history:[],
+              offers:window.testRewards ? [{product_id:7,point_price:12,name:'Bułka'}] : [],
               weekly_bingo:window.withWeeks ? {name:'Sezon zimowy', starts_at:'2027-01-04', ends_at:'2027-04-04',
                 threshold_cents:1000, weeks:[{start:'2027-01-04', theme:'Kawa', icon:'heart', amount_cents:1100, complete:true}]} : null,
               bingo:window.noCampaign ? null : {id:2,name:'Listopad',joined:window.joinRequests > 0,
@@ -75,8 +86,23 @@ const {chromium} = require('playwright');
     await page.getByText('Kawa', {exact:true}).waitFor();
     await page.waitForFunction(() => document.querySelector('use[href="/shop/bingo-week-icons.svg#heart"]')?.getBBox().width > 0);
     assert.equal(await page.getByText('Obecnie nie trwa żadna edycja Bingo.').count(), 0);
+    await page.route('https://wallet.test/', route => route.fulfill({body:'<div id="root"></div>', contentType:'text/html'}));
+    await page.goto('https://wallet.test/');
+    async function openPoints() {
+      await page.evaluate(() => {window.testRewards = true;});
+      await page.addScriptTag({content:bundle.outputFiles.find(file => file.path.endsWith('.js')).text});
+      await page.getByRole('button',{name:'Punkty',exact:true}).click();
+    }
+    await openPoints();
+    await page.getByRole('button',{name:'Odbierz voucher'}).click();
+    await page.getByText('Sprawdź poprzedni odbiór').waitFor();
+    await page.reload();
+    await openPoints();
+    await page.getByRole('button',{name:'Sprawdź poprzedni odbiór'}).click();
+    await page.getByText('Voucher jest już na Twoim koncie.').waitFor();
+    assert.equal(await page.getByRole('button',{name:'Odbierz voucher'}).isDisabled(),true);
     assert.deepEqual(errors, []);
-    console.log('PASS: Fidelity wallet, explicit enrollment, four task types, progress and a gap between editions and a configured weekly icon at 390 px');
+    console.log('PASS: Fidelity wallet, explicit enrollment, four task types, progress and a gap between editions a configured weekly icon and redemption recovery after reload at 390 px');
   } finally {
     await browser.close();
   }
