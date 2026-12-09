@@ -1262,8 +1262,9 @@
   "personal.redeem": "Voucher ophalen",
   "personal.issued": "De voucher staat in je account.",
   "personal.recover": "Vorige aanvraag controleren",
-  "personal.offerChanged": "Het saldo of de productprijs is gewijzigd.",
+  "personal.offerChanged": "De beloning kon niet worden ingewisseld. Controleer het huidige aanbod, de puntenprijs en je saldo.",
   "personal.REDEEM": "Punten ingewisseld voor een voucher",
   "personal.total.REDEEM": "Ingewisseld",
-  "personal.pointUnit": "pt"
+  "personal.pointUnit": "pt",
+  "vouchers.productWithdrawn": "Het product voor deze voucher is uit het assortiment genomen."
 }

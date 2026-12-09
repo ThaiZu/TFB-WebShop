@@ -1262,8 +1262,9 @@
   "personal.redeem": "Obtenir le bon",
   "personal.issued": "Le bon est disponible dans votre compte.",
   "personal.recover": "Vérifier la demande précédente",
-  "personal.offerChanged": "Le solde ou le prix du produit a changé.",
+  "personal.offerChanged": "La récompense n’a pas pu être obtenue. Vérifiez sa disponibilité, son coût en points et votre solde.",
   "personal.REDEEM": "Échange de points contre un bon",
   "personal.total.REDEEM": "Échangés",
-  "personal.pointUnit": "pts"
+  "personal.pointUnit": "pts",
+  "vouchers.productWithdrawn": "Le produit associé à ce bon a été retiré du catalogue."
 }
