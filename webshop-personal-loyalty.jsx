@@ -60,12 +60,44 @@ function Bingo({campaign, t, lang, busy, join}) {
   </section>;
 }
 
-export function PersonalLoyalty({view = 'all'}) {
+export function PersonalLoyalty({view = 'all', clientId}) {
   const {t, lang} = window.useT();
   const [wallet, setWallet] = React.useState(null);
   const [busy, setBusy] = React.useState(false);
   const [failed, setFailed] = React.useState(false);
   const current = React.useRef(null);
+
+  const storageKey = 'loyalty-redemption:' + clientId;
+  const [pending, setPending] = React.useState(() => {
+    try { return JSON.parse(sessionStorage.getItem(storageKey)); } catch { return null; }
+  });
+  const [notice, setNotice] = React.useState(null);
+  const submitting = React.useRef(false);
+
+  async function redeem(offer) {
+    if (submitting.current) return;
+    submitting.current = true;
+    setBusy(true);
+    setNotice(null);
+    try {
+      const intent = pending || {product_id:Number(offer.product_id), point_price:Number(offer.point_price), request_key:crypto.randomUUID()};
+      sessionStorage.setItem(storageKey, JSON.stringify(intent));
+      setPending(intent);
+      const {response} = await window.WSAuth.authenticatedJson(base() + '/redeem', {
+        method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(intent),
+      });
+      if (!response.ok && response.status !== 409) throw new Error('redemption');
+      sessionStorage.removeItem(storageKey);
+      setPending(null);
+      setNotice(response.ok ? 'issued' : 'offerChanged');
+      await load();
+    } catch {
+      setNotice('unavailable');
+    } finally {
+      submitting.current = false;
+      setBusy(false);
+    }
+  }
 
   async function load(campaignId = null) {
     current.current?.abort();
@@ -110,12 +142,24 @@ export function PersonalLoyalty({view = 'all'}) {
         </h3>
         {POINT_SOURCES.every(source => Number.isInteger(wallet.totals?.[source])) &&
           <dl className="ws-personal-totals">
-            {POINT_SOURCES.map(source => <div key={source}>
+            {POINT_SOURCES.concat(wallet.totals.REDEEM ? ['REDEEM'] : []).map(source => <div key={source}>
               <dt>{t('personal.total.' + source)}</dt>
               <dd>{wallet.totals[source].toLocaleString(lang)}</dd>
             </div>)}
           </dl>}
       </div>
+
+      {((wallet.offers || []).length > 0 || pending) && <section>
+        <h4 className="ws-loyalty-subtitle">{t('personal.catalog')}</h4>
+        {pending && <button className="ws-linkbtn" disabled={busy} onClick={() => redeem(null)}>{t('personal.recover')}</button>}
+        <ul className="ws-personal-history">{(wallet.offers || []).map(offer =>
+          <li key={offer.product_id}><div className="ws-personal-history__main"><strong>{offer.name}</strong>
+            <small>{Number(offer.point_price).toLocaleString(lang)} {t('personal.pointUnit')}</small></div>
+            <button type="button" className="ws-btn" disabled={busy || !!pending || wallet.balance < offer.point_price}
+              onClick={() => redeem(offer)}>{t('personal.redeem')}</button>
+          </li>)}</ul>
+      </section>}
+      {notice && <p role="status">{t('personal.' + notice)}</p>}
 
       <h4 className="ws-loyalty-subtitle">{t('personal.history')}</h4>
       {wallet.history.length === 0 ? <p className="ws-loyalty-empty">{t('personal.noEntries')}</p> :

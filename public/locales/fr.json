@@ -1257,5 +1257,13 @@
   "acc.transactions.error": "Impossible de charger les transactions.",
   "acc.transactions.unavailable": "Ce ticket n’est pas disponible dans ce compte.",
   "acc.transactions.more": "Voir plus de transactions",
-  "co.slot.pickToContinue": "Choisissez un créneau pour continuer."
+  "co.slot.pickToContinue": "Choisissez un créneau pour continuer.",
+  "personal.catalog": "Produits contre des points",
+  "personal.redeem": "Obtenir le bon",
+  "personal.issued": "Le bon est disponible dans votre compte.",
+  "personal.recover": "Vérifier la demande précédente",
+  "personal.offerChanged": "Le solde ou le prix du produit a changé.",
+  "personal.REDEEM": "Échange de points contre un bon",
+  "personal.total.REDEEM": "Échangés",
+  "personal.pointUnit": "pts"
 }

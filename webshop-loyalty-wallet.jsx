@@ -108,7 +108,7 @@ export function LoyaltyWallet({identity,shopId,user,onClose,onUseVoucher,activeV
     <section id="ws-wallet-content" className="ws-loyalty-wallet__programs" aria-labelledby={'ws-wallet-' + view}>
       {view === 'vouchers'
         ? <AccountVouchers shopId={shopId} onUse={onUseVoucher} activeCode={activeVoucherCode} onClear={onClearVoucher} onViewed={onVouchersViewed} onBrowse={onBrowseVoucher}/>
-        : <PersonalLoyalty view={view}/>}
+        : <PersonalLoyalty clientId={user.id} view={view}/>}
     </section>
     </>}
   </dialog>;

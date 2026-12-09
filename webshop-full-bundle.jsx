@@ -4080,7 +4080,7 @@ function AccountModal({ open, requestedTab, requestedReceipt, onReceiptHandled, 
       {activeTab === 'transactions' && <AccountTransactions key={user.id} t={t} locale={wsLocale()}
         receiptToken={requestedReceipt} onReceiptHandled={onReceiptHandled} />}
       {activeTab === 'vouchers' && <AccountVouchers key={`${user.id}:${currentShopId}`} shopId={currentShopId} onUse={onUseVoucher} activeCode={activeVoucherCode} onClear={onClearVoucher} onViewed={onVouchersViewed} onBrowse={onBrowseVoucher}/>}
-      {activeTab === 'fidelite' && <PersonalLoyalty key={user.id} />}
+      {activeTab === 'fidelite' && <PersonalLoyalty clientId={user.id} key={user.id} />}
       {activeTab === 'offices' && <ProfileOffices currentShopName={shops?.find(item => String(item.id) === String(currentShopId))?.name} onManage={onManageOffices}/>}
 
 
