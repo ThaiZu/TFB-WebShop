@@ -1265,6 +1265,7 @@
   "personal.offerChanged": "La récompense n’a pas pu être obtenue. Vérifiez sa disponibilité, son coût en points et votre solde.",
   "personal.REDEEM": "Échange de points contre un bon",
   "personal.total.REDEEM": "Échangés",
+  "personal.voucherDays": "Validité en jours après émission : {days}",
   "personal.pointUnit": "pts",
   "vouchers.productWithdrawn": "Le produit associé à ce bon a été retiré du catalogue."
 }

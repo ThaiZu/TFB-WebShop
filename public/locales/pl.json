@@ -1265,6 +1265,7 @@
   "personal.offerChanged": "Nie udało się odebrać nagrody. Sprawdź aktualną ofertę, koszt punktowy i saldo.",
   "personal.REDEEM": "Wymiana punktów na voucher",
   "personal.total.REDEEM": "Wydane",
+  "personal.voucherDays": "Ważność od wydania (dni): {days}",
   "personal.pointUnit": "pkt",
   "vouchers.productWithdrawn": "Produkt przypisany do tego vouchera został wycofany."
 }

@@ -80,7 +80,11 @@ export function PersonalLoyalty({view = 'all', clientId}) {
     setBusy(true);
     setNotice(null);
     try {
-      const intent = pending || {product_id:Number(offer.product_id), point_price:Number(offer.point_price), request_key:crypto.randomUUID()};
+      const intent = pending || {
+        ...(offer.product_id ? {product_id:Number(offer.product_id)} : {campaign_id:Number(offer.campaign_id)}),
+        point_price:Number(offer.point_price),
+        request_key:crypto.randomUUID(),
+      };
       sessionStorage.setItem(storageKey, JSON.stringify(intent));
       setPending(intent);
       const {response} = await window.WSAuth.authenticatedJson(base() + '/redeem', {
@@ -153,7 +157,9 @@ export function PersonalLoyalty({view = 'all', clientId}) {
         <h4 className="ws-loyalty-subtitle">{t('personal.catalog')}</h4>
         {pending && <button className="ws-linkbtn" disabled={busy} onClick={() => redeem(null)}>{t('personal.recover')}</button>}
         <ul className="ws-personal-history">{(wallet.offers || []).map(offer =>
-          <li key={offer.product_id}><div className="ws-personal-history__main"><strong>{offer.name}</strong>
+          <li key={offer.campaign_id ?? offer.product_id}><div className="ws-personal-history__main"><strong>{offer.name}</strong>
+            {offer.product_names?.length > 0 && offer.product_names.join(', ') !== offer.name && <small>{offer.product_names.join(', ')}</small>}
+            {offer.validity_days > 0 && <small>{t('personal.voucherDays', {days:offer.validity_days})}</small>}
             <small>{Number(offer.point_price).toLocaleString(lang)} {t('personal.pointUnit')}</small></div>
             <button type="button" className="ws-btn" disabled={busy || !!pending || wallet.balance < offer.point_price}
               onClick={() => redeem(offer)}>{t('personal.redeem')}</button>
