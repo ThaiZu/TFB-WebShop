@@ -3,7 +3,10 @@ const base = () => __WS_API_BASE_URL__ + '/webshop/loyalty/personal';
 const POINT_SOURCES = ['PURCHASE', 'BINGO', 'RETURN'];
 
 function dateLabel(value, lang, withTime = false) {
-  const date = new Date(value.includes('T') ? value : value.replace(' ', 'T') + 'Z');
+  let timestamp = value;
+  if (value.length === 10) timestamp = value + 'T00:00:00Z';
+  else if (value.includes(' ')) timestamp = value.replace(' ', 'T') + 'Z';
+  const date = new Date(timestamp);
   return new Intl.DateTimeFormat(lang, {dateStyle:'medium', ...(withTime ? {timeStyle:'short'} : {}), timeZone:'Europe/Brussels'}).format(date);
 }
 
@@ -12,6 +15,7 @@ function WeeklyBoard({season, lang, t}) {
   return <section className="ws-bingo">
     <header className="ws-bingo__title"><h3>{season.name}</h3>
       <p>{dateLabel(season.starts_at, lang)} – {dateLabel(season.ends_at, lang)}</p>
+      {season.joined && <p>{t('personal.weeklyParticipation')}</p>}
     </header>
     <ol>{season.weeks.map((week, index) => <li key={week.start} className={week.complete ? 'is-complete' : ''}>
       <svg width="22" height="22" fill="currentColor" aria-hidden="true">
@@ -129,9 +133,10 @@ export function PersonalLoyalty({view = 'all', clientId}) {
   }
 
   React.useEffect(() => {
+    setWallet(null);
     load();
     return () => current.current?.abort();
-  }, []);
+  }, [clientId, view]);
 
   if (failed) return <div role="alert"><p>{t('personal.unavailable')}</p>
     <button type="button" className="ws-linkbtn" onClick={() => load()}>{t('loyalty.retry')}</button></div>;
