@@ -6,6 +6,8 @@
   "billing.error.VIES_BUSY": "VIES is overbelast. Probeer het zo opnieuw.",
   "billing.error.BILLING_BUSY": "De bedrijfsgegevens worden verwerkt. Probeer het zo opnieuw.",
   "billing.error.BILLING_UNAVAILABLE": "Het bedrijf kon niet worden opgeslagen. Neem contact op met de winkel als dit blijft gebeuren.",
+  "personal.shopMultiplier": "Puntenvermenigvuldiger in deze winkel ×{factor}",
+  "personal.pointsBreakdown": "Per volle {amount}: {rate} p. · Basis: {base} + bonus: {bonus}.",
   "personal.estimated": "Verwachte punten",
   "personal.points": "Punten",
   "personal.reward": "+{count} ptn",

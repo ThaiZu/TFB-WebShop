@@ -6,6 +6,8 @@
   "billing.error.VIES_BUSY": "VIES est surchargé. Réessayez dans un instant.",
   "billing.error.BILLING_BUSY": "Les données de cette société sont en cours de traitement. Réessayez dans un instant.",
   "billing.error.BILLING_UNAVAILABLE": "Impossible d’enregistrer la société. Si le problème persiste, contactez le magasin.",
+  "personal.shopMultiplier": "Multiplicateur en magasin ×{factor}",
+  "personal.pointsBreakdown": "{rate} pt(s) par tranche de {amount} · Base : {base} + bonus : {bonus}.",
   "personal.estimated": "Points estimés",
   "personal.points": "Points",
   "personal.reward": "+{count} pts",

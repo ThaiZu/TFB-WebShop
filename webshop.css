@@ -1896,6 +1896,7 @@
   color: var(--color-text);
 }
 .ws-basket__row > span:first-child { color: var(--color-text-muted); }
+.ws-basket__points-detail { display: grid; gap: 2px; margin-block: 4px 8px; padding-inline-start: 10px; border-inline-start: 2px solid var(--color-collection-border); font-size: .8rem; line-height: 1.45; }
 .ws-basket__row--promo { color: var(--color-collection-border); }
 .ws-basket__row--promo > span:last-child { color: var(--color-collection-border); font-weight: 500; }
 .ws-basket__row--free > span:last-child { color: #2d7a4f; font-weight: 500; }

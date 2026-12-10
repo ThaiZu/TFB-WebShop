@@ -2184,6 +2184,8 @@ function Basket({ hidePrices, contextLabel, officeName, shop, mode, basket, quot
   const T = wsQuoteTotals(pricesReady ? quoteState.quote : null, deliveryFee)
     || { sousTotal: 0, croise: 0, remise: 0, bon: 0, frais: 0, total: 0 };
   const displayRows = wsBasketDisplayRows(basket, quoteState.status === 'ready' ? quoteState.quote : null);
+  const preview = pricesReady ? quoteState.quote.loyalty_preview : null;
+  const estimate = preview?.status === 'available' ? preview.points : null;
   const subtotal = T.sousTotal;
   const total = T.total;
   return (
@@ -2296,8 +2298,17 @@ function Basket({ hidePrices, contextLabel, officeName, shop, mode, basket, quot
             <span>−{wsCurrency(T.remise)}</span>
           </div>
         )}
-        {pricesReady && quoteState.quote?.loyalty_preview?.status === 'available' && Number.isInteger(quoteState.quote.loyalty_preview.points?.points) &&
-          <div className="ws-basket__row"><span>{t('personal.estimated')}</span><strong>{quoteState.quote.loyalty_preview.points.points}</strong></div>}
+        {Number.isInteger(estimate?.points) && <>
+          <div className="ws-basket__row"><span>{t('personal.estimated')}</span><strong>{estimate.points}</strong></div>
+          {estimate.multiplier > 1 && estimate.slice_cents > 0 && Number.isInteger(estimate.base_points) &&
+            <div className="ws-basket__points-detail">
+              <strong>{t('personal.shopMultiplier', {factor: wsNumber(estimate.multiplier)})}</strong>
+              <span>{t('personal.pointsBreakdown', {
+                rate: estimate.points_per_slice, amount: wsCurrency(estimate.slice_cents / 100),
+                base: estimate.base_points, bonus: estimate.points - estimate.base_points,
+              })}</span>
+            </div>}
+        </>}
         {T.reward > 0 && <div className="ws-basket__row ws-basket__row--promo"><span>{t('loyaltyUse.title')}</span><span>−{wsCurrency(T.reward)}</span></div>}
         {T.bon > 0 && <div className="ws-basket__row ws-basket__row--promo">
           <span>{t('sum.code')} {quoteState.quote.voucher.code}</span><span>−{wsCurrency(T.bon)}</span>
