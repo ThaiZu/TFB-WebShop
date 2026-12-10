@@ -34,7 +34,9 @@ const voucher=(id,status='READY',changes={})=>({id,code:'PERSONAL-'+id,name:'Bag
      if(mode==='error')return route.fulfill({status:503,json:{error:'VOUCHER_UNAVAILABLE'}});
      if(mode==='hold'){held?.();await new Promise(resolve=>release=resolve);}
      data={status:'available',asOf:new Date().toISOString(),items:mode==='empty'?[]:url.searchParams.has('cursor')?[voucher(89,'READY',{source:'PROMOTION'})]:[
-      voucher(100),voucher(99,'RESERVED'),voucher(98,'USED'),voucher(97,'READY',{validTo:'2000-01-01T00:00:00Z'}),voucher(96,'REVOKED'),voucher(95,'READY',{canUse:false}),
+      voucher(100,'READY',{targets:{products:[
+       {id:1200001,name:'Tarta',portion:'ONE_QUARTER',portionId:14,image_url:'/WebShop/assets/product_pictures/1200001.webp'},
+       {id:1200002,name:'Chleb',portion:'WHOLE',portionId:null,image_url:'/WebShop/assets/product_pictures/1200002.webp'}],categories:[]}}),voucher(99,'RESERVED'),voucher(98,'USED'),voucher(97,'READY',{validTo:'2000-01-01T00:00:00Z'}),voucher(96,'REVOKED'),voucher(95,'READY',{canUse:false}),
       voucher(94,'DISABLED',{unavailableReason:'PRODUCT_WITHDRAWN',targets:{products:[{id:15,name:'Bagietka',portion:'WHOLE',portionId:null}],categories:[]}})],nextCursor:mode==='empty'||url.searchParams.has('cursor')?null:'90'};
     }
    }
@@ -51,6 +53,8 @@ const voucher=(id,status='READY',changes={})=>({id,code:'PERSONAL-'+id,name:'Bag
   await panel.locator('.ws-vouchers__item').first().waitFor();
   assert.equal(await panel.getByRole('button',{name:'Wykorzystaj',exact:true}).count(),1,'Expired, reserved, used, revoked and other-shop codes cannot be applied');
   assert.equal(await panel.locator('.ws-vouchers__item').count(),1,'Only active vouchers usable in the current shop are shown');
+  await panel.getByText('Tarta — 1/4',{exact:true}).waitFor();
+  await page.waitForFunction(()=>{const imgs=document.querySelectorAll('.ws-vouchers__item .ws-reward-products img');return imgs.length===2 && [...imgs].every(img=>img.naturalWidth>0);});
   assert.equal(await panel.getByText('Wygasły',{exact:true}).count(),0);
   await panel.getByRole('button',{name:'Pokaż wszystkie',exact:true}).click();
   const withdrawn=panel.locator('article').filter({hasText:'PERSONAL-94'});

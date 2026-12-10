@@ -106,6 +106,9 @@ const {chromium} = require('playwright');
       await page.getByRole('button',{name:'Punkty',exact:true}).click();
     }
     await openPoints();
+    assert.equal(await page.locator('.ws-points-nav button').first().getAttribute('aria-pressed'),'true');
+    await page.locator('.ws-reward-offer').waitFor();
+    await page.getByRole('button',{name:'Przegląd',exact:true}).click();
     assert.equal(await page.locator('.ws-personal-history li').count(),10);
     await page.getByRole('button',{name:'Dalej',exact:true}).click();
     await page.getByText('+99',{exact:true}).waitFor();
