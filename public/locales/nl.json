@@ -1265,6 +1265,7 @@
   "personal.offerChanged": "De beloning kon niet worden ingewisseld. Controleer het huidige aanbod, de puntenprijs en je saldo.",
   "personal.REDEEM": "Punten ingewisseld voor een voucher",
   "personal.total.REDEEM": "Ingewisseld",
+  "personal.voucherDays": "Aantal dagen geldig na uitgifte: {days}",
   "personal.pointUnit": "pt",
   "vouchers.productWithdrawn": "Het product voor deze voucher is uit het assortiment genomen."
 }

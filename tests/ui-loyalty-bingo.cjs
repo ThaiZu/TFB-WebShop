@@ -25,6 +25,7 @@ const {chromium} = require('playwright');
             }
             if (url.endsWith('/personal/redeem')) {
               const intent = JSON.parse(options.body);
+              if (intent.campaign_id !== 27 || intent.product_id !== undefined) throw new Error('Invalid offer identity');
               const saved = sessionStorage.getItem('mock-issued-voucher');
               if (!saved) {
                 sessionStorage.setItem('mock-issued-voucher', intent.request_key);
@@ -35,7 +36,7 @@ const {chromium} = require('playwright');
             }
             if (!url.endsWith('/personal/wallet')) throw new Error('Unexpected path');
             return {response:{ok:true}, data:{balance:window.testRewards && sessionStorage.getItem('mock-issued-voucher') ? 0 : 12,history:[],
-              offers:window.testRewards ? [{product_id:7,point_price:12,name:'Bułka'}] : [],
+              offers:window.testRewards ? [{campaign_id:27,product_id:null,point_price:12,name:'Bułka'}] : [],
               weekly_bingo:window.withWeeks ? {name:'Sezon zimowy', starts_at:'2027-01-04', ends_at:'2027-04-04',
                 threshold_cents:1000, weeks:[{start:'2027-01-04', theme:'Kawa', icon:'heart', amount_cents:1100, complete:true}]} : null,
               bingo:window.noCampaign ? null : {id:2,name:'Listopad',joined:window.joinRequests > 0,
