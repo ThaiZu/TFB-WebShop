@@ -1,0 +1,40 @@
+.ws-points-nav, .ws-points-pages, .ws-reward-offer > header, .ws-reward-offer > footer,
+.ws-weekly-ticket__heading, .ws-weekly-progress {display:flex;align-items:center;gap:12px;justify-content:space-between}
+.ws-points-nav {justify-content:flex-start;border-bottom:1px solid var(--color-border-secondary);margin:16px 0}
+.ws-points-nav button, .ws-points-pages button {font:inherit;cursor:pointer;background:transparent;color:inherit;border:0;padding:10px 6px}
+.ws-points-nav button {border-bottom:2px solid transparent}
+.ws-points-nav [aria-pressed=true] {border-color:var(--color-primary);color:var(--color-primary);font-weight:600}
+.ws-points-pages {margin-top:8px;font-size:13px}
+.ws-points-pages button:disabled,.ws-reward-offer button:disabled {opacity:.55;cursor:default}
+.ws-reward-offer {margin:12px 0;padding:16px;border:1px solid var(--color-border-secondary);border-radius:14px}
+.ws-reward-offer > header strong {color:var(--color-primary);white-space:nowrap}
+.ws-reward-offer h4 {margin:0;font:1.3rem var(--font-title);overflow-wrap:anywhere}
+.ws-reward-offer ul {list-style:none;padding:0;margin:12px 0}
+.ws-reward-offer li {display:grid;grid-template-columns:58px minmax(0,1fr);align-items:center;gap:12px;padding:5px 0;overflow-wrap:anywhere}
+.ws-reward-offer img,.ws-reward-no-photo {width:58px;height:58px;border-radius:8px;background:#f4efe8}
+.ws-reward-offer img {object-fit:cover}
+.ws-reward-no-photo {display:grid;place-items:center;text-align:center;padding:3px;font-size:10px}
+.ws-reward-offer > footer {flex-wrap:wrap;border-top:1px solid var(--color-border-secondary);padding-top:12px}
+.ws-reward-offer small,.ws-weekly-season header p {color:var(--color-text-muted)}
+.ws-reward-offer button {margin-inline-start:auto;border:0;border-radius:8px;background:var(--color-primary);color:white;padding:10px 14px;font:inherit;cursor:pointer}
+.ws-loyalty-wallet .ws-weekly-season > header {display:block}
+.ws-weekly-season header h3 {margin:0;font:1.5rem var(--font-title)}
+.ws-weekly-season header p {margin:.3rem 0;font-size:13px}
+.ws-weekly-progress {flex-wrap:wrap;margin:15px 0;font-size:14px}
+.ws-weekly-progress progress {width:100%;height:8px;accent-color:var(--color-primary)}
+.ws-weekly-ticket {margin-top:16px;background:#f4efe8;padding:12px;border-radius:10px}
+.ws-weekly-ticket__heading {color:var(--color-primary);font-size:13px;margin-bottom:8px;flex-wrap:wrap}
+.ws-weekly-ticket__heading strong {font:2rem var(--font-title)}
+.ws-weekly-grid {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1px;background:var(--color-primary);border:1px solid var(--color-primary)}
+.ws-weekly-cell,.ws-weekly-reward {display:flex;min-width:0;align-items:center;justify-content:center;flex-direction:column;gap:3px;padding:8px 3px;text-align:center;overflow-wrap:anywhere;font-size:12px}
+.ws-weekly-cell {background:#fffaf4;color:var(--color-text)}
+.ws-weekly-cell svg {color:var(--color-primary)}
+.ws-weekly-cell[aria-current] {box-shadow:inset 0 0 0 2px var(--color-primary);background:#fff}
+.ws-weekly-cell[data-complete=true] {background:#e8f3e8}
+.ws-weekly-reward {background:var(--color-primary);color:white}
+.ws-weekly-reward.is-final {grid-column:span 3}
+@media(max-width:420px) {
+  .ws-weekly-ticket {padding:8px}
+  .ws-weekly-cell,.ws-weekly-reward {font-size:11px}
+  .ws-points-nav {gap:6px}
+}
