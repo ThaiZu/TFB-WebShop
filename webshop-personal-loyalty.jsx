@@ -1,4 +1,4 @@
-import {localCatalogueImage} from './webshop-local-images.js';
+import {RewardProducts} from './webshop-reward-products.jsx';
 import './webshop-loyalty-catalog.css';
 import {PointsIcon, BingoIcon, SourceIcon} from './webshop-loyalty-icons.jsx';
 const base = () => __WS_API_BASE_URL__ + '/webshop/loyalty/personal';
@@ -94,17 +94,6 @@ function Bingo({campaign, t, lang, busy, join}) {
   </section>;
 }
 
-function RewardProduct({product, t}) {
-  const local = localCatalogueImage('product_pictures', [product.id]);
-  const [failed, setFailed] = React.useState([]);
-  const src = [product.image_url, local].find(url => url && !failed.includes(url));
-  return <li>
-    {src ? <img src={src} alt="" width="58" height="58" loading="lazy"
-      onError={() => setFailed(urls => [...urls, src])}/> : <small className="ws-reward-no-photo">{t('personal.noPhoto')}</small>}
-    <span>{product.name}</span>
-  </li>;
-}
-
 function RewardCatalogue({offers, balance, busy, pending, redeem, lang, t}) {
   return <section>
     {pending && <button className="ws-linkbtn" disabled={busy} onClick={() => redeem(null)}>{t('personal.recover')}</button>}
@@ -114,7 +103,7 @@ function RewardCatalogue({offers, balance, busy, pending, redeem, lang, t}) {
         : (offer.product_names?.length ? offer.product_names : [offer.name]).map(name => ({id:offer.product_id, name}));
       return <article className="ws-reward-offer" key={offer.campaign_id ?? offer.product_id}>
         <header><h4>{offer.name}</h4><strong>{Number(offer.point_price).toLocaleString(lang)} {t('personal.pointUnit')}</strong></header>
-        <ul>{products.map(product => <RewardProduct key={product.id + ':' + product.name} product={product} t={t}/>)}</ul>
+        <RewardProducts products={products} t={t}/>
         <footer>
           {offer.validity_days > 0 && <small>{t('personal.voucherDays', {days:offer.validity_days})}</small>}
           <button type="button" className="ws-cta" disabled={busy || !!pending || balance < offer.point_price} onClick={() => redeem(offer)}>
@@ -183,7 +172,7 @@ export function PersonalLoyalty({view = 'all', clientId}) {
   const [pending, setPending] = React.useState(() => {
     try { return JSON.parse(sessionStorage.getItem(storageKey)); } catch { return null; }
   });
-  const [pointsView, setPointsView] = React.useState(pending ? 'catalog' : 'overview');
+  const [pointsView, setPointsView] = React.useState('catalog');
   const [notice, setNotice] = React.useState(null);
   const submitting = React.useRef(false);
 
@@ -268,7 +257,7 @@ export function PersonalLoyalty({view = 'all', clientId}) {
       </div>
 
       <nav className="ws-points-nav" aria-label={t('personal.points')}>
-        {['overview', 'catalog'].map(tab => <button key={tab} type="button" aria-pressed={pointsView === tab}
+        {['catalog', 'overview'].map(tab => <button key={tab} type="button" aria-pressed={pointsView === tab}
           onClick={() => setPointsView(tab)}>{t('personal.' + tab)}</button>)}
       </nav>
       {pointsView === 'catalog' ? <RewardCatalogue offers={wallet.offers || []} balance={wallet.balance} busy={busy}

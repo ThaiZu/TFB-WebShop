@@ -9,10 +9,10 @@
 .ws-reward-offer {margin:12px 0;padding:16px;border:1px solid var(--color-border-secondary);border-radius:14px}
 .ws-reward-offer > header strong {color:var(--color-primary);white-space:nowrap}
 .ws-reward-offer h4 {margin:0;font:1.3rem var(--font-title);overflow-wrap:anywhere}
-.ws-reward-offer ul {list-style:none;padding:0;margin:12px 0}
-.ws-reward-offer li {display:grid;grid-template-columns:58px minmax(0,1fr);align-items:center;gap:12px;padding:5px 0;overflow-wrap:anywhere}
-.ws-reward-offer img,.ws-reward-no-photo {width:58px;height:58px;border-radius:8px;background:#f4efe8}
-.ws-reward-offer img {object-fit:cover}
+.ws-reward-products {list-style:none;padding:0;margin:12px 0}
+.ws-reward-products li {display:grid;grid-template-columns:58px minmax(0,1fr);align-items:center;gap:12px;padding:5px 0;overflow-wrap:anywhere}
+.ws-reward-products img,.ws-reward-no-photo {width:58px;height:58px;border-radius:8px;background:#f4efe8}
+.ws-reward-products img {object-fit:cover}
 .ws-reward-no-photo {display:grid;place-items:center;text-align:center;padding:3px;font-size:10px}
 .ws-reward-offer > footer {flex-wrap:wrap;border-top:1px solid var(--color-border-secondary);padding-top:12px}
 .ws-reward-offer small,.ws-weekly-season header p {color:var(--color-text-muted)}

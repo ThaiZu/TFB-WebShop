@@ -31,6 +31,8 @@ export function OrderSummary({ order, total, shop }) {
       <p>{t('vouchers.awardedInfo')}</p>
       <button type="button" className="ws-linkbtn" onClick={()=>window.dispatchEvent(new Event('ws:open-vouchers'))}>{t('vouchers.open')}</button>
     </section>}
+    {order.payment?.status === 'paid' && Number.isSafeInteger(order.creditedPoints) &&
+      <div className="ws-order-summary__reference"><span>{t('confirmation.creditedPoints')}</span><strong>{order.creditedPoints.toLocaleString(locale)}</strong></div>}
     <h3>{t('acc.orders.details')}</h3>
     <ul className="ws-order-summary__items">{(order.items || []).map((line,index) => <li key={line.id || index}>
       <div><strong>{line.name}</strong>

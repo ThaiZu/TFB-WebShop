@@ -1,5 +1,7 @@
 import {prepareVouchers,readVouchers} from './webshop-vouchers-api.js';
 import './webshop-vouchers.css';
+import {RewardProducts} from './webshop-reward-products.jsx';
+import {voucherProductName} from './webshop-voucher-targets.js';
 import {VoucherIcon} from './webshop-loyalty-icons.jsx';
 
 export function AccountVouchers({shopId,onUse,activeCode,onClear,onViewed,onBrowse}) {
@@ -74,6 +76,7 @@ export function AccountVouchers({shopId,onUse,activeCode,onClear,onViewed,onBrow
       return <article className={`ws-vouchers__item${selected?' is-selected':''}${activeCode&&!selected?' is-locked':''}`} key={voucher.id}>
         <div className="ws-vouchers__main"><span className="ws-loyalty-ico" aria-hidden="true"><VoucherIcon/></span><h4>{voucher.name}</h4>{usable?<button type="button" className="ws-cta" disabled={!!activeCode} onClick={()=>onUse(voucher.code,voucher.name,voucher.targets)}>{t(selected?'vouchers.selected':'vouchers.use')}</button>:<small className="ws-vouchers__status">{t(statusLabel)}</small>}</div>
         <div className="ws-vouchers__meta"><small>{status==='UPCOMING'&&voucher.validFrom&&<>{t('vouchers.starts',{date:formatDate(voucher.validFrom)})}<br/></>}{voucher.validTo?t('vouchers.expires',{date:formatDate(voucher.validTo)}):t('loyalty.noExpiry')}</small><code>{voucher.code}</code></div>
+        <RewardProducts products={voucher.targets?.products.map(product => ({...product, name:voucherProductName(product)}))} t={t}/>
         {!withdrawn&&onBrowse&&browseTargets.length>0&&<div className="ws-vouchers__browse">{browseTargets.map(target=><button type="button" className="ws-linkbtn" key={`${target.kind}:${target.id}`} onClick={()=>onBrowse(target)}>{browseTargets.length===1?t(target.kind==='product'?'vouchers.seeProduct':'vouchers.seeProducts'):target.name}</button>)}</div>}
       </article>;
     })}</div>

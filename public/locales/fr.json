@@ -144,6 +144,7 @@
   "co.slot.noUpcoming": "Aucun créneau disponible dans la période de 30 jours consultée. Choisissez une autre date ou contactez la boutique.",
   "co.slot.nearestDates": "Prochaines dates de retrait disponibles",
   "confirmation.reference": "Numéro de commande",
+  "confirmation.creditedPoints": "Points crédités pour cette commande",
   "confirmation.thanks": "Merci pour votre commande !",
   "confirmation.saved": "Les détails sont enregistrés dans vos achats et restent disponibles dans votre profil.",
   "confirmation.continue": "Retour à la boutique",
