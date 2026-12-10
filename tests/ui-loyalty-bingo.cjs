@@ -37,7 +37,7 @@ const {chromium} = require('playwright');
             if (!url.endsWith('/personal/wallet')) throw new Error('Unexpected path');
             return {response:{ok:true}, data:{balance:window.testRewards && sessionStorage.getItem('mock-issued-voucher') ? 0 : 12,history:[],
               offers:window.testRewards ? [{campaign_id:27,product_id:null,point_price:12,name:'Bułka'}] : [],
-              weekly_bingo:window.withWeeks ? {name:'Sezon zimowy', starts_at:'2027-01-04', ends_at:'2027-04-04',
+              weekly_bingo:window.withWeeks ? {joined:true, name:'Sezon zimowy', starts_at:'2027-01-04', ends_at:'2027-04-04',
                 threshold_cents:1000, weeks:[{start:'2027-01-04', theme:'Kawa', icon:'heart', amount_cents:1100, complete:true}]} : null,
               bingo:window.noCampaign ? null : {id:2,name:'Listopad',joined:window.joinRequests > 0,
                 starts_at:'2026-11-01 00:00:00', ends_at:'2026-12-01 00:00:00',
@@ -81,10 +81,14 @@ const {chromium} = require('playwright');
     }));
     await page.route('http://wallet.test/', route => route.fulfill({body:'<div id="root"></div>', contentType:'text/html'}));
     await page.goto('http://wallet.test/');
-    await page.evaluate(() => {window.withWeeks = true; window.noCampaign = true;});
+    await page.evaluate(() => {window.noCampaign = true;});
     await page.addScriptTag({content: bundle.outputFiles.find(file => file.path.endsWith('.js')).text});
+    await page.locator('.ws-points-hero__balance').waitFor();
+    await page.evaluate(() => {window.withWeeks = true;});
     await page.getByRole('button', {name:'Bingo', exact:true}).click();
     await page.getByText('Kawa', {exact:true}).waitFor();
+    await page.getByText(/Uczestniczysz automatycznie/).waitFor();
+    assert.equal(await page.evaluate(() => window.joinRequests), 0);
     await page.waitForFunction(() => document.querySelector('use[href="/shop/bingo-week-icons.svg#heart"]')?.getBBox().width > 0);
     assert.equal(await page.getByText('Obecnie nie trwa żadna edycja Bingo.').count(), 0);
     await page.route('https://wallet.test/', route => route.fulfill({body:'<div id="root"></div>', contentType:'text/html'}));
