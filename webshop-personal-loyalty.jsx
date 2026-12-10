@@ -254,7 +254,7 @@ export function PersonalLoyalty({view = 'all', clientId}) {
     {view !== 'bingo' && <section className="ws-acc__section ws-loyalty-points">
       <div className="ws-points-hero">
         <span className="ws-loyalty-ico"><PointsIcon size={22}/></span>
-        <h3 className="ws-points-hero__balance">
+        <h3 className="ws-points-hero__balance" aria-label={t('personal.balance') + ': ' + wallet.balance.toLocaleString(lang)}>
           <span className="ws-points-hero__label">{t('personal.balance')}</span><span className="ws-vh">: </span>
           <strong>{wallet.balance.toLocaleString(lang)}</strong>
         </h3>
