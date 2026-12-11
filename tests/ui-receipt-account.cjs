@@ -61,7 +61,7 @@ async function flow(browser, opts) {
         return payload(200, orders);
       case '/webshop/orders/store/12':
         return payload(200, { ...orders[0], items: [{id:2,name:'Pain réservé',quantity:1,unitGrossPrice:6,discountValue:0,totalGross:6}] });
-      case '/shops':
+      case '/public/shops':
         return payload(200, [{id:2,name:'Atelier'}]);
       case '/config':
       case '/brand':

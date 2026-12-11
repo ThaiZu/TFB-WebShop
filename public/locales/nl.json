@@ -761,6 +761,8 @@
   "ui.preferredShopInfo": "Dit is de winkel die in uw account is opgeslagen. U kunt deze bovenaan het scherm wijzigen.",
   "ui.returnCollect": "Terug naar afhalen",
   "ui.deliveryNeedsOffice": "Voor kantoorbezorging is een account met gekoppeld kantoor nodig.",
+  "ui.noActiveShops": "Momenteel neemt geen enkele winkel online bestellingen aan.",
+  "error.shopDisabled": "Deze winkel neemt geen online bestellingen meer aan. Vernieuw de pagina en kies een andere winkel.",
   "ui.shopsUnavailable": "Winkels niet beschikbaar",
   "ui.pickShop": "Kies uw winkel",
   "ui.loadingShop": "Winkel laden…",

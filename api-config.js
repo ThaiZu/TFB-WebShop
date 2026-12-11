@@ -6,7 +6,7 @@
   const BASE_URL = __WS_API_BASE_URL__;
 
   // Existing feature suffixes: connectivity configuration only at this stage.
-  if (window.WSShops)        window.WSShops.endpoint        = BASE_URL + '/shops';
+  if (window.WSShops)        window.WSShops.endpoint        = BASE_URL + '/public/shops?webshop_enabled=1';
   if (window.WSCatalog) {
     window.WSCatalog.endpoint = BASE_URL + '/catalog';
     window.WSCatalog.shopsEndpoint = BASE_URL + '/shops';
