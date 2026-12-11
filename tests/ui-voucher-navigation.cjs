@@ -50,6 +50,12 @@ const vouchers=[{id:1,code:'TART-1',name:'Ćwiartka tarty',targets:{products:[],
   async function openWallet(){await shortcut.click();await wallet.getByRole('button',{name:'Vouchery',exact:true}).click();await wallet.locator('.ws-vouchers__item').first().waitFor();for(const summary of await wallet.locator('summary').all())await summary.click();}
   await openWallet();
   await wallet.locator('.ws-vouchers__item').first().getByRole('button',{name:'Wykorzystaj',exact:true}).click();
+  await wallet.locator('.is-selected').waitFor();
+  await page.reload();
+  await page.waitForFunction(()=>window.WSConsent?.configuration()!==null);
+  await openWallet();
+  await wallet.locator('.is-selected').waitFor();
+  await wallet.locator('summary').first().getByText('1/4 — Tarta A',{exact:true}).waitFor();
   await wallet.getByRole('button',{name:'Zobacz produkty',exact:true}).click();await wallet.waitFor({state:'detached'});
   assert.equal(new URL(page.url()).searchParams.get('category'),'group:7');
   assert.equal(new URL(page.url()).searchParams.get('sub'),'category:70');

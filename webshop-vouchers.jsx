@@ -1,7 +1,7 @@
 import {prepareVouchers,readVouchers} from './webshop-vouchers-api.js';
 import './webshop-vouchers.css';
 import {RewardProducts} from './webshop-reward-products.jsx';
-import {voucherProductName,voucherProductPortions} from './webshop-voucher-targets.js';
+import {voucherProductName,voucherProductPortions,voucherProductSummary} from './webshop-voucher-targets.js';
 import {VoucherIcon} from './webshop-loyalty-icons.jsx';
 
 export function AccountVouchers({shopId,catalogue=[],onUse,activeCode,onClear,onViewed,onBrowse}) {
@@ -99,6 +99,8 @@ export function AccountVouchers({shopId,catalogue=[],onUse,activeCode,onClear,on
           <span className="ws-vouchers__main"><span className="ws-loyalty-ico" aria-hidden="true"><VoucherIcon/></span><strong>{voucher.name}</strong></span>
           <span>{remaining<=0?t('vouchers.status.EXPIRED'):voucher.validTo?t('vouchers.daysLeft',{count:remaining}):t('loyalty.noExpiry')}</span>
           {voucher.validFrom&&<small>{t('vouchers.starts',{date:formatDate(voucher.validFrom)})}</small>}
+          {products.length>0&&<ul className="ws-vouchers__products">{products.map(product=>
+            <li key={product.id+':'+product.portion}>{voucherProductSummary(product)}</li>)}</ul>}
           <span className="ws-vouchers__toggle"><span>{t('vouchers.expand')}</span><span>{t('vouchers.collapse')}</span></span>
         </summary>
         <div className="ws-vouchers__details">
@@ -107,7 +109,7 @@ export function AccountVouchers({shopId,catalogue=[],onUse,activeCode,onClear,on
           <small>{voucher.validTo?t('vouchers.expires',{date:formatDate(voucher.validTo)}):t('loyalty.noExpiry')}</small>
           <RewardProducts products={products.map(product=>({...product,name:voucherProductName(product)}))} t={t}/>
           {usable?<button type="button" className="ws-cta" disabled={!!activeCode} onClick={()=>onUse(voucher.code,voucher.name,voucher.targets)}>{t(selected?'vouchers.selected':'vouchers.use')}</button>:<small>{t(statusLabel)}</small>}
-        {!withdrawn&&onBrowse&&browseTargets.length>0&&<div className="ws-vouchers__browse">{browseTargets.map(target=><button type="button" className="ws-linkbtn" key={`${target.kind}:${target.id}`} onClick={()=>onBrowse(target)}>{browseTargets.length===1?t(target.kind==='product'?'vouchers.seeProduct':'vouchers.seeProducts'):target.name}</button>)}</div>}
+        {!withdrawn&&onBrowse&&browseTargets.length>0&&<div className="ws-vouchers__browse">{browseTargets.map(target=><button type="button" className="ws-linkbtn" key={`${target.kind}:${target.id}`} onClick={()=>onBrowse(target,voucher)}>{browseTargets.length===1?t(target.kind==='product'?'vouchers.seeProduct':'vouchers.seeProducts'):target.name}</button>)}</div>}
         </div></details>
       </article>;
     })}</div>

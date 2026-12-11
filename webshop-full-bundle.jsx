@@ -5305,7 +5305,9 @@ function ShopFrame({ variant }) {
   const [user, setUser] = useState(null);
   const loyaltyEnabled = !!user?.id && !user.isBusiness;
   const activation = useVoucherActivation(user?.id,cartShopId,value=>{
-    setVoucherAppliedLocal(value?.code ? {ok:true,voucher:{code:value.code,name:value.name}} : null);
+    setVoucherAppliedLocal(current => value?.code
+      ? {ok:true,voucher:{...(current?.voucher?.code===value.code ? current.voucher : {}),code:value.code,name:value.name}}
+      : null);
     setVoucherInput(value?.code || '');
   },error=>setNotice({titre:wsText(error.code==='VOUCHER_ACTIVATION_RESERVED'?'vouchers.activationReserved':error.code==='VOUCHER_ACTIVATION_CHANGED'?'vouchers.activationChanged':'vouchers.activationError'),texte:''}));
   const setVoucherApplied = value => {
@@ -6543,7 +6545,14 @@ function ShopFrame({ variant }) {
     setVoucherApplied({ok:true,voucher:{code,name,targets}});
   };
   const clearActiveVoucher = () => {setVoucherApplied(null);setVoucherInput('');};
-  const browseVoucherTarget = target => {
+  const browseVoucherTarget = (target, voucher) => {
+    // Restored activations contain only the code. The wallet supplies the
+    // current redemption targets without changing the server-selected voucher.
+    if (voucher?.code === activeVoucher?.code) {
+      setVoucherAppliedLocal(current => current?.voucher?.code === voucher.code
+        ? {...current,voucher:{...current.voucher,targets:voucher.targets}}
+        : current);
+    }
     const product=target.kind==='product'?allProducts.find(item=>Number(item.id)===Number(target.id)):null;
     const categoryId=target.kind==='category'?target.id:product?.cat_id;
     const root=navCats.find(item=>Number(item.categoryId)===Number(categoryId)||(item.subs||[]).some(sub=>Number(sub.categoryId)===Number(categoryId)));
