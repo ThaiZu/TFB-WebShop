@@ -33,8 +33,8 @@ const voucher=(id,status='READY',changes={})=>({id,code:'PERSONAL-'+id,name:'Bag
     else {
      if(mode==='error')return route.fulfill({status:503,json:{error:'VOUCHER_UNAVAILABLE'}});
      if(mode==='hold'){held?.();await new Promise(resolve=>release=resolve);}
-     data={status:'available',asOf:new Date().toISOString(),items:mode==='empty'?[]:url.searchParams.has('cursor')?[voucher(89,'READY',{source:'PROMOTION'})]:[
-      voucher(100,'READY',{targets:{products:[
+     data={status:'available',asOf:new Date().toISOString(),items:mode==='empty'?[]:url.searchParams.has('cursor')?[voucher(89,'READY',{source:'PROMOTION',validTo:new Date(Date.now()+3*86400000-60000).toISOString()})]:[
+      voucher(100,'READY',{validTo:new Date(Date.now()+10*86400000-60000).toISOString(),targets:{products:[
        {id:1200001,name:'Tarta',portion:'ONE_QUARTER',portionId:14,image_url:'/WebShop/assets/product_pictures/1200001.webp'},
        {id:1200002,name:'Chleb',portion:'WHOLE',portionId:null,image_url:'/WebShop/assets/product_pictures/1200002.webp'}],categories:[]}}),voucher(99,'RESERVED'),voucher(98,'USED'),voucher(97,'READY',{validTo:'2000-01-01T00:00:00Z'}),voucher(96,'REVOKED'),voucher(95,'READY',{canUse:false}),
       voucher(94,'DISABLED',{unavailableReason:'PRODUCT_WITHDRAWN',targets:{products:[{id:15,name:'Bagietka',portion:'WHOLE',portionId:null}],categories:[]}})],nextCursor:mode==='empty'||url.searchParams.has('cursor')?null:'90'};
@@ -51,20 +51,21 @@ const voucher=(id,status='READY',changes={})=>({id,code:'PERSONAL-'+id,name:'Bag
   await page.getByRole('tab',{name:'Moje Vouchery',exact:true}).click();
   const panel=page.getByRole('region',{name:'Moje Vouchery',exact:true});
   await panel.locator('.ws-vouchers__item').first().waitFor();
-  assert.equal(await panel.getByRole('button',{name:'Wykorzystaj',exact:true}).count(),1,'Expired, reserved, used, revoked and other-shop codes cannot be applied');
-  assert.equal(await panel.locator('.ws-vouchers__item').count(),1,'Only active vouchers usable in the current shop are shown');
-  await panel.getByText('Tarta — 1/4',{exact:true}).waitFor();
-  await page.waitForFunction(()=>{const imgs=document.querySelectorAll('.ws-vouchers__item .ws-reward-products img');return imgs.length===2 && [...imgs].every(img=>img.naturalWidth>0);});
-  assert.equal(await panel.getByText('Wygasły',{exact:true}).count(),0);
-  await panel.getByRole('button',{name:'Pokaż wszystkie',exact:true}).click();
+  assert.equal(await panel.locator('article').count(),8);
+  assert.match(await panel.locator('article').first().innerText(),/Dni do końca: 3/);
+  assert.equal(await panel.locator('code:visible').count(),0);
+  const tart=panel.locator('article').filter({hasText:'PERSONAL-100'});
+  await tart.locator('summary').click();
+  await tart.getByText('Tarta — 1/4',{exact:true}).waitFor();
+  await page.waitForFunction(()=>{const imgs=document.querySelectorAll('details[open] .ws-reward-products img');return imgs.length===2 && [...imgs].every(img=>img.naturalWidth>0);});
   const withdrawn=panel.locator('article').filter({hasText:'PERSONAL-94'});
+  await withdrawn.locator('summary').click();
   await withdrawn.getByText('Produkt przypisany do tego vouchera został wycofany.',{exact:true}).waitFor();
-  assert.equal(await withdrawn.getByRole('button').count(),0,'Withdrawn product cannot be applied or opened');
+  assert.equal(await withdrawn.getByRole('button').count(),0);
   await panel.getByRole('button',{name:'Tylko dostępne',exact:true}).click();
-  await panel.getByRole('button',{name:'Pokaż więcej',exact:true}).click();
-  await panel.getByText('PERSONAL-89',{exact:true}).waitFor();
-  assert.equal(await panel.locator('.ws-vouchers__item').count(),2);
-  await panel.locator('.ws-vouchers__item').first().getByRole('button',{name:'Wykorzystaj',exact:true}).click();
+  assert.equal(await panel.locator('article').count(),2);
+  await panel.locator('article').first().locator('summary').click();
+  await tart.getByRole('button',{name:'Wykorzystaj',exact:true}).click();
   assert.equal(await page.locator('.ws-modal:visible').count(),1,'Selecting a voucher keeps the account open');
   await panel.locator('.is-selected').waitFor();
   assert.equal(await panel.locator('.is-selected').count(),1);
@@ -91,12 +92,13 @@ const voucher=(id,status='READY',changes={})=>({id,code:'PERSONAL-'+id,name:'Bag
   const wallet=page.locator('.ws-loyalty-wallet:modal');
   await wallet.getByRole('button',{name:'Vouchery',exact:true}).click();
   await wallet.locator('.is-selected').waitFor();
-  await wallet.getByRole('button',{name:'Pokaż więcej',exact:true}).click();
+  await wallet.getByRole('button',{name:'Tylko dostępne',exact:true}).click();
+  for(const summary of await wallet.locator('summary').all())await summary.click();
   assert.equal(await wallet.locator('.is-locked').getByRole('button').isDisabled(),true);
   await wallet.getByRole('button',{name:'Usuń wybór',exact:true}).click();
   await wallet.locator('.is-selected').waitFor({state:'detached'});
   assert.equal(await wallet.getByRole('button',{name:'Wykorzystaj',exact:true}).count(),2);
-  await wallet.locator('.ws-vouchers__item').last().getByRole('button',{name:'Wykorzystaj',exact:true}).click();
+  await wallet.locator('.ws-vouchers__item').first().getByRole('button',{name:'Wykorzystaj',exact:true}).click();
   assert.equal(await wallet.isVisible(),true,'Selecting a voucher keeps the customer card open');
   assert.equal(await wallet.locator('.is-selected code').textContent(),'PERSONAL-89');
   await wallet.getByRole('button',{name:'Usuń wybór',exact:true}).click();

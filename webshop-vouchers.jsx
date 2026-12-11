@@ -1,17 +1,17 @@
 import {prepareVouchers,readVouchers} from './webshop-vouchers-api.js';
 import './webshop-vouchers.css';
 import {RewardProducts} from './webshop-reward-products.jsx';
-import {voucherProductName} from './webshop-voucher-targets.js';
+import {voucherProductName,voucherProductPortions} from './webshop-voucher-targets.js';
 import {VoucherIcon} from './webshop-loyalty-icons.jsx';
 
-export function AccountVouchers({shopId,onUse,activeCode,onClear,onViewed,onBrowse}) {
+export function AccountVouchers({shopId,catalogue=[],onUse,activeCode,onClear,onViewed,onBrowse}) {
   const {t,lang}=window.useT();
   const [revision,setRevision]=React.useState(0);
   const [state,setState]=React.useState({status:'loading',items:[],nextCursor:null,busy:false});
   const loadRef=React.useRef(null);
   const viewedRef=React.useRef(onViewed);
   viewedRef.current=onViewed;
-  const [showAll,setShowAll]=React.useState(false);
+  const [showAll,setShowAll]=React.useState(true);
   const [now,setNow]=React.useState(Date.now());
   React.useEffect(()=>{const timer=setInterval(()=>setNow(Date.now()),1000);return()=>clearInterval(timer);},[]);
   React.useEffect(()=>{
@@ -19,21 +19,30 @@ export function AccountVouchers({shopId,onUse,activeCode,onClear,onViewed,onBrow
     let alive=true,busy=false;
     const controller=new AbortController();
     setState({status:'loading',items:[],nextCursor:null,busy:false});
-    async function load(cursor=null) {
+    async function load() {
       if(!alive||busy)return;
       busy=true;setState(previous=>({...previous,busy:true,error:false}));
       try {
-        if(!cursor){let result;do{result=await prepareVouchers(controller.signal);}while(alive&&result.hasMore);}
+        let prepared;
+        do { prepared=await prepareVouchers(controller.signal); } while(alive&&prepared.hasMore);
+        const items=[];
+        let cursor=null,clockOffset=0;
+        do {
+          if(!alive)return;
+          const page=await readVouchers(shopId,cursor,controller.signal);
+          if(cursor && page.nextCursor && Number(page.nextCursor)>=Number(cursor))throw new Error('VOUCHER_INVALID_RESPONSE');
+          items.push(...page.items);
+          cursor=page.nextCursor;
+          clockOffset=Date.parse(page.asOf)-Date.now();
+        } while(cursor);
         if(!alive)return;
-        const data=await readVouchers(shopId,cursor,controller.signal);
-        if(!alive)return;
-        setState(previous=>({status:'ready',items:cursor?[...previous.items,...data.items]:data.items,nextCursor:data.nextCursor,
-          busy:false,error:false,clockOffset:Date.parse(data.asOf)-Date.now()}));
+        setNow(Date.now());
+        setState({status:'ready',items,busy:false,error:false,clockOffset});
         viewedRef.current?.();
       } catch(error) {
         if(!alive||error.name==='AbortError')return;
         if(error.status===401||error.code==='SESSION_CHANGED')setState({status:'signedOut',items:[],nextCursor:null,busy:false});
-        else setState(previous=>({...previous,status:cursor?'ready':'error',busy:false,error:true}));
+        else setState(previous=>({...previous,status:'error',busy:false,error:true}));
       } finally {busy=false;}
     }
     const ended=()=>{alive=false;controller.abort();setState({status:'signedOut',items:[],nextCursor:null,busy:false});};
@@ -52,7 +61,10 @@ export function AccountVouchers({shopId,onUse,activeCode,onClear,onViewed,onBrow
   const availableVouchers=state.items.filter(voucher=>voucher.status==='READY'&&voucher.canUse
     &&(!voucher.validFrom||Date.parse(voucher.validFrom)<=currentTime)
     &&(!voucher.validTo||Date.parse(voucher.validTo)>currentTime));
-  const visibleVouchers=showAll?state.items:availableVouchers;
+  const expiry=voucher=>voucher.validTo?Date.parse(voucher.validTo):Infinity;
+  const archived=voucher=>expiry(voucher)<=currentTime||['USED','EXPIRED','REVOKED','DISABLED'].includes(voucher.status);
+  const visibleVouchers=[...(showAll?state.items:availableVouchers)].sort((a,b)=>
+    Number(archived(a))-Number(archived(b)) || expiry(a)-expiry(b));
   const hiddenCount=state.items.length-availableVouchers.length;
   const formatDate=value=>new Intl.DateTimeFormat(lang,{dateStyle:'medium',timeStyle:'short'}).format(new Date(value));
   if(!shopId)return <p>{t('loyalty.chooseShop')}</p>;
@@ -62,24 +74,42 @@ export function AccountVouchers({shopId,onUse,activeCode,onClear,onViewed,onBrow
     {activeCode&&<div className="ws-vouchers__selection" role="status"><span>{t('vouchers.selectedInfo')}</span><button type="button" className="ws-linkbtn" onClick={onClear}>{t('vouchers.clear')}</button></div>}
     {state.status==='loading'&&<p role="status">{t('loyalty.loading')}</p>}
     {state.status==='signedOut'&&<p role="status">{t('loyalty.signIn')}</p>}
-    {state.error&&<div role="alert"><p>{t('vouchers.error')}</p><button type="button" className="ws-linkbtn" disabled={state.busy} onClick={()=>loadRef.current?.(state.items.length?state.nextCursor:null)}>{t('loyalty.retry')}</button></div>}
-    {state.status==='ready'&&!visibleVouchers.length&&!state.nextCursor&&<p>{t(hiddenCount?'vouchers.noAvailable':'vouchers.empty')}</p>}
+    {state.error&&<div role="alert"><p>{t('vouchers.error')}</p><button type="button" className="ws-linkbtn" disabled={state.busy} onClick={()=>loadRef.current?.()}>{t('loyalty.retry')}</button></div>}
+    {state.status==='ready'&&!visibleVouchers.length&&<p>{t(hiddenCount?'vouchers.noAvailable':'vouchers.empty')}</p>}
     <div className="ws-vouchers__list">{visibleVouchers.map(voucher=>{
       const selected=activeCode===voucher.code;
       const usable=availableVouchers.includes(voucher);
-      const status=voucher.validTo&&Date.parse(voucher.validTo)<=currentTime?'EXPIRED':voucher.status;
+      const status=['READY','UPCOMING'].includes(voucher.status)&&expiry(voucher)<=currentTime?'EXPIRED':voucher.status;
       const withdrawn=status==='DISABLED'&&voucher.unavailableReason==='PRODUCT_WITHDRAWN';
       const statusLabel=withdrawn?'vouchers.productWithdrawn':status==='READY'?'vouchers.otherShop':`vouchers.status.${status}`;
       const browseTargets=[...(voucher.targets?.products||[]).map(target=>({...target,kind:'product'})),
         ...(voucher.targets?.categories||[]).map(target=>({...target,kind:'category'}))]
         .filter((target,index,items)=>items.findIndex(item=>item.kind===target.kind&&item.id===target.id)===index);
+      const products=[...(voucher.targets?.products||[])];
+      for(const category of voucher.targets?.categories||[]) {
+        for(const product of catalogue) {
+          if(Number(product.cat_id)!==category.id || !voucherProductPortions({targets:{categories:[category]}},product).length)continue;
+          if(!products.some(item=>item.id===product.id&&item.portion===category.portion))
+            products.push({id:product.id,name:product.name,image_url:product.img,portion:category.portion});
+        }
+      }
+      const remaining=Math.ceil((expiry(voucher)-currentTime)/86400000);
       return <article className={`ws-vouchers__item${selected?' is-selected':''}${activeCode&&!selected?' is-locked':''}`} key={voucher.id}>
-        <div className="ws-vouchers__main"><span className="ws-loyalty-ico" aria-hidden="true"><VoucherIcon/></span><h4>{voucher.name}</h4>{usable?<button type="button" className="ws-cta" disabled={!!activeCode} onClick={()=>onUse(voucher.code,voucher.name,voucher.targets)}>{t(selected?'vouchers.selected':'vouchers.use')}</button>:<small className="ws-vouchers__status">{t(statusLabel)}</small>}</div>
-        <div className="ws-vouchers__meta"><small>{status==='UPCOMING'&&voucher.validFrom&&<>{t('vouchers.starts',{date:formatDate(voucher.validFrom)})}<br/></>}{voucher.validTo?t('vouchers.expires',{date:formatDate(voucher.validTo)}):t('loyalty.noExpiry')}</small><code>{voucher.code}</code></div>
-        <RewardProducts products={voucher.targets?.products.map(product => ({...product, name:voucherProductName(product)}))} t={t}/>
+        <details><summary>
+          <span className="ws-vouchers__main"><span className="ws-loyalty-ico" aria-hidden="true"><VoucherIcon/></span><strong>{voucher.name}</strong></span>
+          <span>{remaining<=0?t('vouchers.status.EXPIRED'):voucher.validTo?t('vouchers.daysLeft',{count:remaining}):t('loyalty.noExpiry')}</span>
+          {voucher.validFrom&&<small>{t('vouchers.starts',{date:formatDate(voucher.validFrom)})}</small>}
+          <span className="ws-vouchers__toggle"><span>{t('vouchers.expand')}</span><span>{t('vouchers.collapse')}</span></span>
+        </summary>
+        <div className="ws-vouchers__details">
+          <div className="ws-vouchers__meta"><span>{t('vouchers.code')}</span><code>{voucher.code}</code></div>
+          {voucher.validFrom&&<small>{t('vouchers.starts',{date:formatDate(voucher.validFrom)})}</small>}
+          <small>{voucher.validTo?t('vouchers.expires',{date:formatDate(voucher.validTo)}):t('loyalty.noExpiry')}</small>
+          <RewardProducts products={products.map(product=>({...product,name:voucherProductName(product)}))} t={t}/>
+          {usable?<button type="button" className="ws-cta" disabled={!!activeCode} onClick={()=>onUse(voucher.code,voucher.name,voucher.targets)}>{t(selected?'vouchers.selected':'vouchers.use')}</button>:<small>{t(statusLabel)}</small>}
         {!withdrawn&&onBrowse&&browseTargets.length>0&&<div className="ws-vouchers__browse">{browseTargets.map(target=><button type="button" className="ws-linkbtn" key={`${target.kind}:${target.id}`} onClick={()=>onBrowse(target)}>{browseTargets.length===1?t(target.kind==='product'?'vouchers.seeProduct':'vouchers.seeProducts'):target.name}</button>)}</div>}
+        </div></details>
       </article>;
     })}</div>
-    {state.nextCursor&&!state.error&&<button type="button" className="ws-linkbtn" disabled={state.busy} onClick={()=>loadRef.current?.(state.nextCursor)}>{t('loyalty.more')}</button>}
   </section>;
 }

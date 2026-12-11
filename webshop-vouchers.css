@@ -20,3 +20,11 @@
 .ws-vouchers__browse{display:flex;flex-wrap:wrap;gap:4px 12px}
 .pdm-voucher{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding:10px 14px;margin:0 0 14px;border:1px solid #c4ddcb;border-radius:10px;background:#edf6ef;color:#265b39;font-size:13px}
 .pdm-voucher .ws-linkbtn{min-height:40px;font-size:12px}
+.ws-vouchers__item summary{display:grid;grid-template-columns:1fr auto;align-items:center;gap:6px 12px;cursor:pointer;font-size:13px;overflow-wrap:anywhere}
+.ws-vouchers__item summary::-webkit-details-marker{display:none}
+.ws-vouchers__item summary .ws-vouchers__main{justify-content:flex-start}
+.ws-vouchers__toggle{grid-column:1/-1;color:var(--color-primary);font-weight:600}
+.ws-vouchers__toggle span:last-child,.ws-vouchers__item details[open] .ws-vouchers__toggle span:first-child{display:none}
+.ws-vouchers__item details[open] .ws-vouchers__toggle span:last-child{display:inline}
+.ws-vouchers__details{display:grid;gap:8px;margin-top:12px;padding-top:12px;border-top:1px solid var(--color-border,#e4d9cc)}
+.ws-vouchers__details .ws-cta{justify-self:start}
