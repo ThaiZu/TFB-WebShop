@@ -47,7 +47,7 @@ const vouchers=[{id:1,code:'TART-1',name:'Ćwiartka tarty',targets:{products:[],
   if(await page.locator('.ws-cookie-panel').count())await page.locator('.ws-cookie-actions button').last().click();
   const shortcut=page.locator(width<1024?'.ws-tabbar__btn--loyalty':'.ws-nav__loyalty');
   const wallet=page.locator('.ws-loyalty-wallet:modal');
-  async function openWallet(){await shortcut.click();await wallet.getByRole('button',{name:'Vouchery',exact:true}).click();await wallet.locator('.ws-vouchers__item').first().waitFor();}
+  async function openWallet(){await shortcut.click();await wallet.getByRole('button',{name:'Vouchery',exact:true}).click();await wallet.locator('.ws-vouchers__item').first().waitFor();for(const summary of await wallet.locator('summary').all())await summary.click();}
   await openWallet();
   await wallet.locator('.ws-vouchers__item').first().getByRole('button',{name:'Wykorzystaj',exact:true}).click();
   await wallet.getByRole('button',{name:'Zobacz produkty',exact:true}).click();await wallet.waitFor({state:'detached'});
@@ -56,6 +56,7 @@ const vouchers=[{id:1,code:'TART-1',name:'Ćwiartka tarty',targets:{products:[],
   assert.equal(await page.locator('.ws-card').count(),2);
   await page.locator('.ws-card').filter({hasText:'Tarta A'}).locator('.ws-add').click();
   const notice=page.locator('.pdm-voucher');await notice.getByText('Voucher aktywny · 1/4',{exact:true}).waitFor();
+  assert.equal(await page.locator('.pdm-seg--portions').getByRole('radio',{name:/1\/4/}).getAttribute('aria-checked'),'true');
   await page.locator('.pdm-seg--portions').getByRole('radio',{name:/1\/2/}).click();
   assert.equal(await notice.getByText('Voucher aktywny · 1/4',{exact:true}).isVisible(),true);
   await notice.getByRole('button',{name:'Wybierz 1/4',exact:true}).click();
@@ -63,10 +64,18 @@ const vouchers=[{id:1,code:'TART-1',name:'Ćwiartka tarty',targets:{products:[],
   await page.screenshot({path:`/tmp/voucher-product-${width}.png`});
   await page.locator('.pdm-cta').click();await page.locator('.pdm-cta').waitFor({state:'detached'});
   assert.ok(quotes.some(q=>q.voucher_code==='TART-1'&&q.products.some(line=>line.id_product===101&&line.id_product_portion===3)));
+  async function checkCartTotal(amount) {
+    await page.waitForFunction(expected=>[...document.querySelectorAll('.ws-basket')].some(basket=>{
+      const text=basket.querySelector('.ws-basket__total-amount')?.textContent||'';
+      return text.replace(/[^0-9,]/g,'')===expected && basket.querySelector('.ws-cta:not(:disabled)');
+    }),amount);
+  }
+  if(width>=1024)await checkCartTotal('0,00');
   await openWallet();await wallet.getByRole('button',{name:'Zobacz produkt',exact:true}).click();
   await wallet.waitFor({state:'detached'});await page.locator('.pdm-cta').waitFor();
   assert.equal(await page.locator('.pdm-voucher').count(),0,'The category voucher never labels an unrelated product');
-  await page.keyboard.press('Escape');await page.locator('.pdm-cta').waitFor({state:'detached'});
+  await page.locator('.pdm-cta').click();await page.locator('.pdm-cta').waitFor({state:'detached'});
+  if(width>=1024)await checkCartTotal('20,00');
   await openWallet();await wallet.getByRole('button',{name:'Usuń wybór',exact:true}).click();
   await wallet.locator('.ws-vouchers__item').last().getByRole('button',{name:'Wykorzystaj',exact:true}).click();
   await wallet.getByRole('button',{name:'Zobacz produkt',exact:true}).click();await wallet.waitFor({state:'detached'});

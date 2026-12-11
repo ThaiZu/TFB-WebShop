@@ -1045,15 +1045,23 @@ function ProductDetail({ open, product, mode, activeVoucher, onClose, onAdd, onP
     // la première formule dans la langue précédente.
   }, [product, lang, portion]);
 
+  // Loading menu and personalization data can replace the product object after
+  // a customer picks a portion. Initialize only when the actual choice changes.
+  const preferredVoucherPortion = voucherPortions.length === 1 ? voucherPortions[0].value : null;
+  const defaultPortion = preferredVoucherPortion || portionOptionList(product).find(option =>
+    product?.initial_promotion_portion_id !== undefined &&
+    Number(option.id_product_portion) === Number(product.initial_promotion_portion_id))?.v
+    || portionOptionList(product)[0]?.v || 'entier';
+  React.useEffect(() => {
+    if (open) setPortion(defaultPortion);
+  }, [open, product?.id, defaultPortion]);
+
   // Reset state when the product changes, and auto-open required option groups + auto-pick recommended bundle.
   React.useEffect(() => {
     setSel(initSelections);
     setPersonalChoices([]);
     setUpsellIds({});
     setQty(1);
-    // Portion par défaut = la PREMIÈRE option proposée (l'entière quand les
-    // options ERP sont fournies, sinon le comportement historique).
-    setPortion((portionOptionList(product).find((o) => product?.initial_promotion_portion_id !== undefined && (o.id_product_portion == null ? null : Number(o.id_product_portion)) === (product.initial_promotion_portion_id == null ? null : Number(product.initial_promotion_portion_id))) || portionOptionList(product).find((o) => o.v === 'entier') || portionOptionList(product)[0])?.v || 'entier');
     setOfferOn(false);   // le produit seul par défaut ; le bundle se choisit
     setBundleSlots({});
     setSelectedPromotionId(null);
@@ -1076,7 +1084,7 @@ function ProductDetail({ open, product, mode, activeVoucher, onClose, onAdd, onP
     // n'y en a qu'une : ses étapes s'ouvrent d'emblée. Sur mobile, le tap
     // « pour rien » qui ne faisait qu'ouvrir la carte passait pour un raté
     // (constaté : « je dois cliquer plusieurs fois pour que ça s'ouvre »).
-    const rec = product?.initial_promotion_id ? null : (product?.available_bundles?.find((b) => b.recommended && !b.menu_id)
+    const rec = voucherPortions.length || product?.initial_promotion_id ? null : (product?.available_bundles?.find((b) => b.recommended && !b.menu_id)
       || (product?.available_bundles?.length === 1 && !product.available_bundles[0].menu_id ? product.available_bundles[0] : null));
     setBundleId(rec ? rec.id : null);
     if (rec) {
@@ -2180,10 +2188,10 @@ function Basket({ hidePrices, contextLabel, officeName, shop, mode, basket, quot
   // Display the authoritative API quote for this cart.
   const { t } = wsUseT();
   const deliveryFee = (mode === 'delivery' && deliveryFeeResult) ? (deliveryFeeResult.fee_amount || 0) : 0;
-  const pricesReady = quoteState.status === 'ready' && Boolean(quoteState.quote?.totals);
+  const pricesReady = ['ready','voucherError'].includes(quoteState.status) && Boolean(quoteState.quote?.totals);
   const T = wsQuoteTotals(pricesReady ? quoteState.quote : null, deliveryFee)
     || { sousTotal: 0, croise: 0, remise: 0, bon: 0, frais: 0, total: 0 };
-  const displayRows = wsBasketDisplayRows(basket, quoteState.status === 'ready' ? quoteState.quote : null);
+  const displayRows = wsBasketDisplayRows(basket, pricesReady ? quoteState.quote : null);
   const preview = pricesReady ? quoteState.quote.loyalty_preview : null;
   const estimate = preview?.status === 'available' ? preview.points : null;
   const subtotal = T.sousTotal;
@@ -2347,7 +2355,7 @@ function Basket({ hidePrices, contextLabel, officeName, shop, mode, basket, quot
 
       </>)}
       {quoteState.status === 'loading' && <p className="ws-basket__empty">{wsText("ui.updatingPrices")}</p>}
-      {quoteState.status === 'error' && <p className="ws-basket__empty" role="alert">{wsMessage(quoteState.error)}</p>}
+      {['error','voucherError'].includes(quoteState.status) && <p className="ws-basket__empty" role="alert">{wsMessage(quoteState.error)}</p>}
       <button className="ws-cta" style={{ background: 'var(--color-primary)' }} {...wsTap(onCheckout, { shield: true })} disabled={!basket.length || quoteState.status !== 'ready' || !quoteState.quote?.totals} aria-busy={quoteState.status === 'loading'}>
         {t('cart.checkout')}
         <Pict d={<path d="M5 12h14M13 5l7 7-7 7"/>} s={13}/>
@@ -3645,7 +3653,7 @@ function AccFold({ title, children, className = '' }) {
   </details>;
 }
 
-function AccountModal({ open, requestedTab, requestedReceipt, onReceiptHandled, user, onClose, onLogout, onRequestOffice, onUpdateUser, shops, currentShopId, onChangePreferredShop, office, tour, onManageOffices, onUseVoucher, activeVoucherCode, onClearVoucher, onVouchersViewed, onBrowseVoucher }) {
+function AccountModal({ open, requestedTab, requestedReceipt, onReceiptHandled, user, onClose, onLogout, onRequestOffice, onUpdateUser, shops, currentShopId, onChangePreferredShop, office, tour, onManageOffices, onUseVoucher, activeVoucherCode, onClearVoucher, onVouchersViewed, onBrowseVoucher, catalogue }) {
   const { t } = wsUseT();
   const [phoneFocus, setPhoneFocus] = useState(false);
   const [form, setForm] = useState({
@@ -4093,7 +4101,7 @@ function AccountModal({ open, requestedTab, requestedReceipt, onReceiptHandled, 
       {activeTab === 'achats' && <AccountPurchases refreshRevision={purchaseRevision} onDetailsChange={setPurchaseDetailsOpen} />}
       {activeTab === 'transactions' && <AccountTransactions key={user.id} t={t} locale={wsLocale()}
         receiptToken={requestedReceipt} onReceiptHandled={onReceiptHandled} />}
-      {activeTab === 'vouchers' && <AccountVouchers key={`${user.id}:${currentShopId}`} shopId={currentShopId} onUse={onUseVoucher} activeCode={activeVoucherCode} onClear={onClearVoucher} onViewed={onVouchersViewed} onBrowse={onBrowseVoucher}/>}
+      {activeTab === 'vouchers' && <AccountVouchers key={`${user.id}:${currentShopId}`} shopId={currentShopId} catalogue={catalogue} onUse={onUseVoucher} activeCode={activeVoucherCode} onClear={onClearVoucher} onViewed={onVouchersViewed} onBrowse={onBrowseVoucher}/>}
       {activeTab === 'fidelite' && <PersonalLoyalty clientId={user.id} key={user.id} />}
       {activeTab === 'offices' && <ProfileOffices currentShopName={shops?.find(item => String(item.id) === String(currentShopId))?.name} onManage={onManageOffices}/>}
 
@@ -4400,7 +4408,7 @@ function CheckoutWizard({ open, onClose, shop, mode, basket, quoteState, user, o
       const freshQuote = await window.WSQuote.quote({ shopId: shop.id, mode, basket, shoppingContext, deliveryDate: date,
         voucherCode: voucherApplied?.ok ? voucherApplied.voucher?.code : null });
       if (voucherApplied?.ok && (freshQuote.voucher?.valid !== true || freshQuote.voucher?.matches_cart !== true)) {
-        onQuoteChanged?.(freshQuote); setPayErr(t('error.codeInvalid')); return;
+        onQuoteChanged?.(freshQuote); setPayErr(t(freshQuote.voucher?.valid?'vouchers.cartMismatch':'error.codeInvalid')); return;
       }
       if (JSON.stringify(wsCheckoutQuoteComparable(freshQuote))
           !== JSON.stringify(wsCheckoutQuoteComparable(quoteState.quote))) {
@@ -5316,7 +5324,7 @@ function ShopFrame({ variant }) {
   const quoteKey = JSON.stringify([cartShopId, mode, basket, date, user?.id, loyaltyEnabled, quoteRevision, voucherApplied?.ok ? voucherApplied.voucher?.code : '']);
   // Invalidate synchronously: effects run after rendering, so a previous ready
   // quote must not enable checkout for a basket which has just changed.
-  const quoteState = (quoteResult.status === 'ready' || isMenuUnavailable(quoteResult.error)) && quoteResult.key !== quoteKey
+  const quoteState = (['ready','voucherError'].includes(quoteResult.status) || isMenuUnavailable(quoteResult.error)) && quoteResult.key !== quoteKey
     ? { ...quoteResult, status: 'loading' } : quoteResult;
   const markDetailOptionReady = React.useCallback((productId, option) => {
     setDetailOptionsState((current) => Number(current.productId) === Number(productId)
@@ -5390,8 +5398,8 @@ function ShopFrame({ variant }) {
       .then((quote) => {
         if (controller.signal.aborted) return;
         const valid = !voucherCode || (quote.voucher?.valid === true && quote.voucher?.matches_cart === true);
-        setQuoteState({ status: valid ? 'ready' : 'error', quote,
-          error: valid ? '' : wsText('error.codeInvalid'), key: quoteKey });
+        setQuoteState({ status: valid ? 'ready' : 'voucherError', quote,
+          error: valid ? '' : wsText(quote.voucher?.valid?'vouchers.cartMismatch':'error.codeInvalid'), key: quoteKey });
       })
       .catch((error) => {
         if (controller.signal.aborted) return;
@@ -6423,7 +6431,7 @@ function ShopFrame({ variant }) {
     onGoToAccount={u => { handleLogin(u); if (inviteToken) inviteAccountAfterJoin.current = true; else setAccountOpen(true); }}
     shopId={shopId}/>;
   const accountProps = {
-    open: accountOpen, user, shops, currentShopId: shopId,
+    open: accountOpen, user, shops, catalogue:allProducts, currentShopId: shopId,
     requestedTab: requestedAccountTab, requestedReceipt,
     onReceiptHandled: () => setRequestedReceipt(null),
     onClose: () => { setAccountOpen(false); setRequestedAccountTab(null);  setRequestedReceipt(null); },
@@ -6731,7 +6739,7 @@ function ShopFrame({ variant }) {
           PWA, session restaurée) tant que le code postal manque en base. */}
       <PostcodeCatchupModal user={accountOpen && requestedAccountTab === 'transactions' ? null : user} onUpdateUser={(u) => setUser(u)}/>
       <StripeReturnDialog />
-      {loyaltyWalletOpen && user && loyaltyEnabled && <LoyaltyWallet key={`${user.id}:${shopId}`} identity={loyaltyIdentity} user={user} shopId={shopId} onUseVoucher={handleUseVoucher} activeVoucherCode={activeVoucher?.code} onClearVoucher={clearActiveVoucher} onVouchersViewed={voucherNotifications.markViewed} onBrowseVoucher={browseVoucherTarget} onClose={()=>setLoyaltyWalletOpen(false)}/>}
+      {loyaltyWalletOpen && user && loyaltyEnabled && <LoyaltyWallet catalogue={allProducts} key={`${user.id}:${shopId}`} identity={loyaltyIdentity} user={user} shopId={shopId} onUseVoucher={handleUseVoucher} activeVoucherCode={activeVoucher?.code} onClearVoucher={clearActiveVoucher} onVouchersViewed={voucherNotifications.markViewed} onBrowseVoucher={browseVoucherTarget} onClose={()=>setLoyaltyWalletOpen(false)}/>}
       <AccountModal {...accountProps}
         onRequestOffice={allowOfficeLinking ? () => setOfficeAccessOpen(true) : undefined}
         onManageOffices={allowOfficeLinking ? () => { setAccountOpen(false); setOfficeAccessOpen(true); } : undefined}

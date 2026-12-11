@@ -34,7 +34,7 @@ export function useLoyaltyIdentity(clientId,enabled) {
 }
 
 
-export function LoyaltyWallet({identity,shopId,user,onClose,onUseVoucher,activeVoucherCode,onClearVoucher,onVouchersViewed,onBrowseVoucher}) {
+export function LoyaltyWallet({identity,shopId,catalogue,user,onClose,onUseVoucher,activeVoucherCode,onClearVoucher,onVouchersViewed,onBrowseVoucher}) {
   const {t}=window.useT();
   const dialog=React.useRef(null);
   const [view,setView]=React.useState('programs');
@@ -107,7 +107,7 @@ export function LoyaltyWallet({identity,shopId,user,onClose,onUseVoucher,activeV
     </div>
     <section id="ws-wallet-content" className="ws-loyalty-wallet__programs" aria-labelledby={'ws-wallet-' + view}>
       {view === 'vouchers'
-        ? <AccountVouchers shopId={shopId} onUse={onUseVoucher} activeCode={activeVoucherCode} onClear={onClearVoucher} onViewed={onVouchersViewed} onBrowse={onBrowseVoucher}/>
+        ? <AccountVouchers catalogue={catalogue} shopId={shopId} onUse={onUseVoucher} activeCode={activeVoucherCode} onClear={onClearVoucher} onViewed={onVouchersViewed} onBrowse={onBrowseVoucher}/>
         : <PersonalLoyalty clientId={user.id} view={view}/>}
     </section>
     </>}
