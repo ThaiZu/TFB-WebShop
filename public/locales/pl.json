@@ -761,6 +761,8 @@
   "ui.preferredShopInfo": "To sklep zapisany na Twoim koncie. Możesz go zmienić u góry ekranu.",
   "ui.returnCollect": "Powrót do odbioru w sklepie",
   "ui.deliveryNeedsOffice": "Dostawa do biura wymaga konta powiązanego z biurem.",
+  "ui.noActiveShops": "Obecnie żaden sklep nie przyjmuje zamówień online.",
+  "error.shopDisabled": "Ten sklep już nie przyjmuje zamówień online. Odśwież stronę i wybierz inny sklep.",
   "ui.shopsUnavailable": "Lista sklepów jest niedostępna",
   "ui.pickShop": "Wybierz sklep",
   "ui.loadingShop": "Wczytywanie sklepu…",

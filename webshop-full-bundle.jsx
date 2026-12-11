@@ -4466,6 +4466,8 @@ function CheckoutWizard({ open, onClose, shop, mode, basket, quoteState, user, o
     } catch (ex) {
       if (ex.code === 'WEBSHOP_QUOTE_CHANGED' && ex.quote) {
         onQuoteChanged?.(ex.quote); setPayErr(t('officeAccess.priceChanged'));
+      } else if (ex.code === 'WEBSHOP_SHOP_DISABLED') {
+        setPayErr(t('error.shopDisabled'));
       } else if (isMenuUnavailable(ex.code)) {
         onQuoteChanged?.();
         setStep(2);
@@ -4486,7 +4488,10 @@ function CheckoutWizard({ open, onClose, shop, mode, basket, quoteState, user, o
       await finishOrder(attempt, result);
     } catch (error) {
       // Menu rejection follows the idempotency lookup for this exact order key.
-      if (isMenuUnavailable(error.code)) {
+      if (error.code === 'WEBSHOP_SHOP_DISABLED') {
+        setPendingOrder(null);
+        setPayErr(t('error.shopDisabled'));
+      } else if (isMenuUnavailable(error.code)) {
         setPendingOrder(null);
         setPayKey(newPayKey());
         onQuoteChanged?.();
@@ -5134,7 +5139,7 @@ function bug(source, quoi, e) {
   console.error('[' + source + '] ' + quoi, e || '');
 }
 
-function ShopSwitcher({ open, currentId, onPick, onClose, shops }) {
+function ShopSwitcher({ open, currentId, onPick, onClose, shops, statusText }) {
   const { t } = wsUseT();
   const swPanelRef = useSwipeDownToClose(onClose);
   if (!open) return null;
@@ -5146,7 +5151,7 @@ function ShopSwitcher({ open, currentId, onPick, onClose, shops }) {
         <button className="ws-modal__close" onClick={onClose}><Pict d={ICONS.close} s={14}/></button>
         <p className="ws-modal__eyebrow">{t('shoppick.title')}</p>
         <h2 className="ws-modal__title">{tRich(t, 'shoppick.findTitle')}</h2>
-        <p className="ws-modal__lede">{t('shoppick.hint')}</p>
+        <p className="ws-modal__lede" role="status">{statusText || t('shoppick.hint')}</p>
         <div className="ws-modal__grid">
           {list.map((s) => (
             <button key={s.id} className={`ws-shopcard${s.id === currentId ? ' is-current' : ''}`} onClick={() => { onPick(s.id); onClose(); }} style={{ '--accent': s.accent }}>
@@ -5679,22 +5684,23 @@ function ShopFrame({ variant }) {
 
   // Shops directory : sourced from API stub (or remote endpoint when wired).
   const [shops, setShops] = useState(() => (window.WSShops ? window.WSShops.getCacheSync() : []));
+  const [shopsLoaded, setShopsLoaded] = useState(false);
   const [shopsFailed, setShopsFailed] = React.useState(false);
   React.useEffect(() => {
     let alive = true;
     if (window.WSShops) {
-      window.WSShops.list()
-        .then((s) => { if (!alive) return; setShops(s || []); setShopsFailed(!s || !s.length); })
+      window.WSShops.list({ force: switcherOpen })
+        .then((s) => { if (!alive) return; setShops(s); setShopsLoaded(true); setShopsFailed(false); })
         .catch(() => { if (alive) setShopsFailed(true); });
     } else { setShopsFailed(true); }
     return () => { alive = false; };
-  }, []);
+  }, [switcherOpen]);
 
   // Deep-link : normalise la réf boutique (id numérique OU slug) vers l'id
   // canonique dès que l'annuaire des boutiques est chargé, pour que tous les
   // appels API utilisent le vrai shopId.
   React.useEffect(() => {
-    if (!shops || !shops.length) return;
+    if (!shopsLoaded) return;
     const m = shops.find((s) => String(s.id) === String(shopId) || s.slug === shopId);
     if (m) { if (String(m.id) !== String(shopId)) setShopId(m.id); }
     else {
@@ -5713,8 +5719,9 @@ function ShopFrame({ variant }) {
       if (shopId != null) console.warn('[webshop] boutique « ' + shopId +
         ' » inconnue de /shops : aucun repli : le visiteur choisit.');
       setShopId(null);
+      setSwitcherOpen(false);
     }
-  }, [shops]);
+  }, [shops, shopsLoaded]);
 
   // Products, categories and seasons are populated from a single shop response.
   const [categories, setCategories] = React.useState([]);
@@ -6354,6 +6361,11 @@ function ShopFrame({ variant }) {
       setPrefNudge({ shopId: id, shopName: picked ? picked.name : id });
     }
   }
+  function openShopSwitcher() {
+    setShopsLoaded(false);
+    setShopsFailed(false);
+    setSwitcherOpen(true);
+  }
   function requestShopChange(id) {
     if (!id || String(id) === String(shopId)) return;
     // A basket cannot be priced or fulfilled across shops. Make its removal
@@ -6436,6 +6448,21 @@ function ShopFrame({ variant }) {
      troisième n'existait pas : un repli choisissait une boutique en silence.
      Sans repli, il faut le dire et laisser choisir, sinon le visiteur attend un
      chargement qui ne viendra jamais. */
+  const shopChangeDialog = pendingShopChange && <div className="ws-office-overlay"><section className="ws-office-modal" role="alertdialog" aria-modal="true" aria-labelledby="ws-shop-change-title">
+        <h2 id="ws-shop-change-title">{wsShopConfirmText('shopConfirm.clearBasketTitle')}</h2>
+        <p>{wsShopConfirmText('shopConfirm.clearBasketBody')}</p>
+        <div className="ws-office-confirm-actions">
+          <button type="button" className="ws-office-secondary" onClick={() => setPendingShopChange(null)}>{t('officeAccess.cancel')}</button>
+          <button type="button" className="ws-cta" onClick={() => {
+            const nextShopId = pendingShopChange;
+            setPendingShopChange(null);
+            setBasket([]); setVoucherApplied(null); setVoucherInput('');
+            setMode('collect'); setBrowseContext(normaliseShoppingContext(null));
+            setQuoteState({ status: 'idle', quote: null, error: '' });
+            applyShopChange(nextShopId);
+          }}>{wsShopConfirmText('shopConfirm.clearBasketConfirm')}</button>
+        </div>
+      </section></div>;
   if (!shop) {
     const aChoisir = !shopsFailed && shops && shops.length > 0;
     return (<>{invitationDialog}
@@ -6451,16 +6478,16 @@ function ShopFrame({ variant }) {
           <div className="ws-shopselect__intro">
             <span className="ws-shopselect__kicker">{wsText('shoppick.title')}</span>
             <h1>{shopsFailed ? wsText("ui.shopsUnavailable")
-                              : (aChoisir ? wsText("ui.pickShop") : wsText("ui.loadingShop"))}</h1>
+                              : (aChoisir ? wsText("ui.pickShop") : wsText(shopsLoaded ? "ui.noActiveShops" : "ui.loadingShop"))}</h1>
             <p>{shopsFailed
               ? wsText("ui.shopsError")
-              : (aChoisir ? wsText("ui.pickShopHint") : wsText("ui.connecting"))}</p>
+              : (aChoisir ? wsText("ui.pickShopHint") : shopsLoaded ? null : wsText("ui.connecting"))}</p>
           </div>
           {aChoisir ? (
             <div className="ws-shopselect__grid" role="list">
               {shops.map((s) => (
                 <button key={s.id} type="button" className="ws-shopselect__card" role="listitem"
-                        onClick={() => setShopId(s.id)} style={{ '--shop-accent': s.accent || 'var(--color-primary)' }}>
+                        onClick={() => requestShopChange(s.id)} style={{ '--shop-accent': s.accent || 'var(--color-primary)' }}>
                   <span className="ws-shopselect__cardbar" aria-hidden="true"/>
                   <ShopPhoto shop={s}/>
                   <span className="ws-shopselect__cardcopy">
@@ -6474,7 +6501,7 @@ function ShopFrame({ variant }) {
                 </button>
               ))}
             </div>
-          ) : !shopsFailed && (
+          ) : !shopsFailed && !shopsLoaded && (
             <div className="ws-shopselect__loading">
               <span className="ws-shopselect__spinner" aria-hidden="true"/>
               <span>{wsText("ui.connecting")}</span>
@@ -6487,6 +6514,8 @@ function ShopFrame({ variant }) {
           {!(shopId && !shops.length && !shopsFailed) && <CookieConsent />}
         </main>
         <footer className="ws-shopselect__footer">© {new Date().getFullYear()} L'Atelier By</footer>
+        {shopChangeDialog}
+        {shopsLoaded && <StripeReturnDialog />}
         {loginDialog}
         <AccountModal {...accountProps}/>
       </div><PwaInstallPrompt /></>
@@ -6539,7 +6568,7 @@ function ShopFrame({ variant }) {
                if (mobileSearchOpen) setProductQuery('');
                setMobileSearchOpen(!mobileSearchOpen);
              }}><Pict d={ICONS.search} s={20}/></button>}
-           officeMenus={officeMenus} shop={shop} mode={mode} onMode={handleMode} onSwitchShop={() => setSwitcherOpen(true)}
+           officeMenus={officeMenus} shop={shop} mode={mode} onMode={handleMode} onSwitchShop={openShopSwitcher}
            cartCount={cartCount} date={date} onDate={handleDate} user={user} onAccount={handleAccount}
            loyaltyEnabled={loyaltyEnabled} onLoyalty={handleLoyalty} activeVoucher={!!activeVoucher} newVouchers={voucherNotifications.hasUnread}
            onAllergens={() => setAllergensOpen(true)}
@@ -6692,7 +6721,8 @@ function ShopFrame({ variant }) {
       <ShopSwitcher
         open={switcherOpen}
         currentId={shopId}
-        shops={shops}
+        shops={shopsLoaded && !shopsFailed ? shops : []}
+        statusText={shopsFailed ? t('ui.shopsError') : !shopsLoaded ? t('ui.connecting') : null}
         onPick={requestShopChange}
         onClose={() => setSwitcherOpen(false)}
       />
@@ -6733,23 +6763,9 @@ function ShopFrame({ variant }) {
         open={shopConfirmationOpen}
         shop={orderingShop}
         onConfirm={() => setShopConfirmationOpen(false)}
-        onChange={() => { setShopConfirmationOpen(false); setSwitcherOpen(true); }}
+        onChange={() => { setShopConfirmationOpen(false); openShopSwitcher(); }}
       />
-      {pendingShopChange && <div className="ws-office-overlay"><section className="ws-office-modal" role="alertdialog" aria-modal="true" aria-labelledby="ws-shop-change-title">
-        <h2 id="ws-shop-change-title">{wsShopConfirmText('shopConfirm.clearBasketTitle')}</h2>
-        <p>{wsShopConfirmText('shopConfirm.clearBasketBody')}</p>
-        <div className="ws-office-confirm-actions">
-          <button type="button" className="ws-office-secondary" onClick={() => setPendingShopChange(null)}>{t('officeAccess.cancel')}</button>
-          <button type="button" className="ws-cta" onClick={() => {
-            const nextShopId = pendingShopChange;
-            setPendingShopChange(null);
-            setBasket([]); setVoucherApplied(null); setVoucherInput('');
-            setMode('collect'); setBrowseContext(normaliseShoppingContext(null));
-            setQuoteState({ status: 'idle', quote: null, error: '' });
-            applyShopChange(nextShopId);
-          }}>{wsShopConfirmText('shopConfirm.clearBasketConfirm')}</button>
-        </div>
-      </section></div>}
+      {shopChangeDialog}
       <ProductDetail open={!!detailProduct} product={detailWithMenus} mode={mode} activeVoucher={browseContext.mode==='standard'?activeVoucher:null} onClose={closeProductDetail} onAdd={handleAddConfigured}
         onPromotionPreview={previewPromotionsForDetail} promotionSuggestions={Number(detailPromotionPreview.productId) === Number(detailProduct?.id) ? detailPromotionPreview.suggestions : []}
         upcomingPromotionSuggestions={Number(detailPromotionPreview.productId) === Number(detailProduct?.id) ? detailPromotionPreview.upcomingSuggestions : []}

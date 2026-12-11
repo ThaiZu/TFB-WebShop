@@ -761,6 +761,8 @@
   "ui.preferredShopInfo": "C’est la boutique enregistrée dans votre compte. Vous pouvez en changer à tout moment en haut de l’écran.",
   "ui.returnCollect": "Retour en Click & Collect",
   "ui.deliveryNeedsOffice": "La livraison au bureau demande un compte rattaché à un bureau.",
+  "ui.noActiveShops": "Aucune boutique ne prend de commandes en ligne actuellement.",
+  "error.shopDisabled": "Cette boutique ne prend plus de commandes en ligne. Actualisez la page et choisissez une autre boutique.",
   "ui.shopsUnavailable": "Boutiques indisponibles",
   "ui.pickShop": "Choisissez votre boutique",
   "ui.loadingShop": "Chargement de la boutique…",
