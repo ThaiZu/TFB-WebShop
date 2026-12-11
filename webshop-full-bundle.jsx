@@ -4354,7 +4354,7 @@ function CheckoutWizard({ open, onClose, shop, mode, basket, quoteState, user, o
     user ? 'registered' : 'guest', null,
   ).filter((method) => method.method !== 'shop' && method.family !== 'shop');
   const freeVoucherOrder = mode === 'collect' && (quoteState.quote?.voucher?.valid === true && quoteState.quote?.voucher?.matches_cart === true) && Number(quoteState.quote?.totals?.gross_after_discount) === 0;
-  const paymentMethods = freeVoucherOrder ? [{id:'shop',method:'shop',family:'shop',label:t('loyaltyUse.noPayment'),sub:t('loyaltyUse.collect')}] : companyBilling
+  const paymentMethods = freeVoucherOrder ? [{id:'voucher',method:'voucher',family:'voucher',label:t('loyaltyUse.noPayment'),sub:t('loyaltyUse.collect')}] : companyBilling
     ? [{ id: 'company_invoice', method: 'company_invoice', label: t('payment.method.company_invoice'), family: 'deferred', sub: t('officeAccess.companyNote') }]
     : ordinaryPaymentMethods;
   React.useEffect(() => {
@@ -4437,7 +4437,7 @@ function CheckoutWizard({ open, onClose, shop, mode, basket, quoteState, user, o
         note: orderNote || null,
         onAccount: officeContext && companyBilling,
         customer: user ? { id: user.id, email: user.email, firstName: user.firstName, lastName: user.lastName, phone: user.phone || null, officeId: user.officeId || null } : { ...contact },
-        payment: { method: freeVoucherOrder ? 'shop' : companyBilling ? 'company_invoice' : payment },
+        payment: { method: freeVoucherOrder ? 'voucher' : companyBilling ? 'company_invoice' : payment },
         delivery: mode === 'delivery' && office ? {
           office_client_id:            office.id,
           office_delivery_site_id:     selectedSiteId || null,
@@ -4519,6 +4519,9 @@ function CheckoutWizard({ open, onClose, shop, mode, basket, quoteState, user, o
        POST /orders ne rend pas d'URL de paiement, et rien n'appelait la
        route qui la fabrique. Hors ligne : différé/sur compte (la facture
        suit) et paiement en boutique (encaissé au comptoir). */
+    if (freeVoucherOrder && (result.paymentStatus !== 'paid' || result.paymentType !== 'voucher')) {
+      throw new Error('error.payment');
+    }
     const payFam = (paymentMethods.find((x) => x.id === payment) || {}).family || payment;
     const differe = Boolean(result && (result.paymentType === 'deferred' || result.paymentType === 'company_invoice' || result.onAccount));
     if (!freeVoucherOrder && (payment === 'stripe' || payFam === 'stripe') && !differe && window.WSOrders.pay) {
@@ -4653,7 +4656,7 @@ function CheckoutWizard({ open, onClose, shop, mode, basket, quoteState, user, o
             disabled={paying || quoteState.status !== 'ready' || (!!user && ((step === 1 && !step1Valid()) || (step === 2 && !step2Valid()) || (step === 3 && !step3Valid())))}
             onClick={next}
           >
-            {!user ? t('co.auth.signin') : paying ? t('co.processing') : step === 3 ? (companyBilling || payment === 'shop' ? t('officeAccess.confirmOrder') : t('co.payAmount', { amount: wsCurrency(total) })) : t('co.continue')}
+            {!user ? t('co.auth.signin') : paying ? t('co.processing') : step === 3 ? (companyBilling || payment === 'voucher' ? t('officeAccess.confirmOrder') : t('co.payAmount', { amount: wsCurrency(total) })) : t('co.continue')}
             {!paying && step < 3 && <Pict d={<path d="M5 12h14M13 5l7 7-7 7"/>} s={13}/>}
           </button>
         </div>

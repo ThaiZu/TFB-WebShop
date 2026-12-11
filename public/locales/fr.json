@@ -829,6 +829,7 @@
   "ui.free": "Gratuite",
   "ui.noon": "Midi",
   "allergen.names": "Allergènes : {names}",
+  "payment.method.voucher": "Réglé par bon",
   "payment.method.shop": "Paiement au retrait",
   "payment.method.stripe": "Paiement en ligne",
   "payment.method.onAccount": "Paiement différé",

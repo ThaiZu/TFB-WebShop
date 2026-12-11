@@ -24,7 +24,7 @@ export function OrderSummary({ order, total, shop }) {
         {date && <strong>{date}</strong>}<strong>{order.slot?.label || (date ? parsed.toLocaleTimeString(locale,{hour:'2-digit',minute:'2-digit'}) : '—')}</strong>
         {address && <p>{address}</p>}
       </section>
-      <section><span>{t('acc.orders.payment')}</span><strong>{t('payment.method.' + (order.payment?.method === 'company_invoice' ? 'company_invoice' : order.payment?.method === 'stripe' ? 'stripe' : 'shop'))}</strong></section>
+      <section><span>{t('acc.orders.payment')}</span><strong>{t('payment.method.' + (order.payment?.method === 'voucher' ? 'voucher' : order.payment?.method === 'company_invoice' ? 'company_invoice' : order.payment?.method === 'stripe' ? 'stripe' : 'shop'))}</strong></section>
     </div>
     {awardCount>0&&<section className="ws-order-vouchers" role="status">
       <strong>{t('vouchers.awarded',{count:awardCount})}</strong>

@@ -13,16 +13,16 @@ const buyerPayload=billing.slice(billing.indexOf('export function invoiceBuyerPa
 const adapter=fs.readFileSync(new URL('../webshop-orders-api.jsx',import.meta.url),'utf8');
 const flush=()=>new Promise(resolve=>setImmediate(resolve));
 function nodes(node) {return node && typeof node==='object' ? [node,...(node.children||[]).flat(Infinity).flatMap(nodes)] : [];}
-function setup({method='shop',rejectFirst=true}={}) {
+function setup({method='voucher',rejectFirst=true}={}) {
  const states=[];let index=0,quotes=0;const calls=[],confirmed=[],payments=[];
  let failure=rejectFirst ? new Error('Connection lost') : null;
  const useState=initial=>{const i=index++;if(!(i in states)) states[i]=typeof initial==='function'?initial():initial;return [states[i],v=>{states[i]=typeof v==='function'?v(states[i]):v;}];};
  const React={useState,useEffect:()=>{},createElement:(type,props,...children)=>({type,props:props||{},children})};
- const quote={voucher:{code:'FULL',valid:true,matches_cart:true},totals:{gross_after_discount:method==='shop'?'0.00':'1.00'}};
+ const quote={voucher:{code:'FULL',valid:true,matches_cart:true},totals:{gross_after_discount:method==='voucher'?'0.00':'1.00'}};
  const props={open:true,shop:{id:1,name:'Shop A'},mode:'collect',basket:[{line:'a',productId:1,qty:1}],quoteState:{status:'ready',quote},
   user:{id:10,email:'customer@example.invalid'},voucherApplied:{ok:true,voucher:{code:'FULL'}},onPlaced:result=>confirmed.push(result),onLogin:()=>{},onClose:()=>{}};
  const window={WSI18n:{getLang:()=> 'pl'},WSQuote:{quote:async()=>{quotes++;return quote;}},WSOrders:{
-  place:async payload=>{calls.push(JSON.parse(JSON.stringify(payload)));if(failure){const error=failure;failure=null;throw error;}return {orderRef:'WEB-TEST',total:method==='shop'?0:1,paymentType:method};},
+  place:async payload=>{calls.push(JSON.parse(JSON.stringify(payload)));if(failure){const error=failure;failure=null;throw error;}return {orderRef:'WEB-TEST',total:method==='voucher'?0:1,paymentType:method,paymentStatus:method==='voucher'?'paid':'pending'};},
   pay:async ref=>{payments.push(ref);return {status:'paid'};}}};
  const context={isMenuUnavailable,React,useState,useEffect:()=>{},window,basketShoppingContext,normaliseShoppingContext,
   wsUseT:()=>({t:key=>key}),wsText:key=>key,wsMessage:v=>v,wsCurrency:String,wsNumber:String,
