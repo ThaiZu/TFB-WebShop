@@ -829,6 +829,7 @@
   "ui.free": "Gratis",
   "ui.noon": "Middag",
   "allergen.names": "Allergenen: {names}",
+  "payment.method.voucher": "Verrekend met bon",
   "payment.method.shop": "Betalen bij afhalen",
   "payment.method.stripe": "Online betalen",
   "payment.method.onAccount": "Op rekening",

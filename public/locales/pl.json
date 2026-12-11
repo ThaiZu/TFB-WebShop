@@ -829,6 +829,7 @@
   "ui.free": "Bezpłatna",
   "ui.noon": "Południe",
   "allergen.names": "Alergeny: {names}",
+  "payment.method.voucher": "Rozliczono voucherem",
   "payment.method.shop": "Płatność przy odbiorze",
   "payment.method.stripe": "Płatność online",
   "payment.method.onAccount": "Płatność odroczona",
