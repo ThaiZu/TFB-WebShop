@@ -5,6 +5,11 @@ export function voucherProductName(target) {
   return fraction ? target.name + ' — ' + fraction : target.name;
 }
 
+export function voucherProductSummary(target) {
+  const fraction = portions[target.portion]?.[1];
+  return fraction ? fraction + ' — ' + target.name : target.name;
+}
+
 // Match the product independently of the currently selected portion.
 export function voucherProductPortions(voucher,product) {
   if(!voucher?.targets||!product)return [];
