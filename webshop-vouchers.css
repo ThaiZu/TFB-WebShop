@@ -17,7 +17,6 @@
 .ws-vouchers__filter{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:12px;color:#7d6b5e}
 .ws-vouchers__filter .ws-linkbtn{flex-shrink:0}
 .ws-vouchers__status{font-size:11px;max-width:45%;text-align:right;color:#7d6b5e}
-.ws-vouchers__browse{display:flex;flex-wrap:wrap;gap:4px 12px}
 .pdm-voucher{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding:10px 14px;margin:0 0 14px;border:1px solid #c4ddcb;border-radius:10px;background:#edf6ef;color:#265b39;font-size:13px}
 .pdm-voucher .ws-linkbtn{min-height:40px;font-size:12px}
 .ws-vouchers__item summary{display:grid;grid-template-columns:1fr auto;align-items:center;gap:6px 12px;cursor:pointer;font-size:13px;overflow-wrap:anywhere}

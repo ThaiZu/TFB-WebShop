@@ -5,7 +5,7 @@ const serveBuild=require('./helpers/static-build.cjs');
 const build=process.env.FIDELITY_BUILD||'/tmp/fidelity-voucher-navigation-build';
 const product=(id,name,categoryId,categoryName,portions=[])=>({id,name,id_category:categoryId,is_active:1,webshop_active:1,click_and_collect:1,is_divisible:0,is_piece_based:1,category:{id:categoryId,name:categoryName,groups:categoryId===70?[{id:7,name:'Tarty'}]:[]},webshop:{price_gross:'20.00',allergen_codes:[]},portions,availability_periods:[],webshop_availability:{status:'not_enforced',inventory_enforced:false}});
 const portions=[{id:2,portion_type:'ONE_HALF',is_active:1,is_ready_for_sale:1,shop_price_gross:'10.00'},{id:3,portion_type:'ONE_QUARTER',is_active:1,is_ready_for_sale:1,shop_price_gross:'6.00'}];
-const vouchers=[{id:1,code:'TART-1',name:'Ćwiartka tarty',targets:{products:[],categories:[{id:70,name:'Tarty 28',portion:'ONE_QUARTER'}]}},{id:2,code:'BREAD-2',name:'Bagietka',targets:{products:[{id:201,name:'Bagietka',portionId:null,portion:'WHOLE'}],categories:[]}}].map(v=>({...v,source:'PROMOTION',status:'READY',canUse:true,validFrom:null,validTo:null}));
+const vouchers=[{id:1,code:'TART-1',name:'Ćwiartka tarty',targets:{products:[],categories:[{id:70,name:'Tarty 28',portion:'ONE_QUARTER'}]}},{id:2,code:'BREAD-2',name:'Bagietka',targets:{products:[{id:201,name:'Bagietka',portionId:null,portion:'WHOLE',image_url:'/WebShop/assets/product_pictures/1200001.webp'}],categories:[]}}].map(v=>({...v,source:'PROMOTION',status:'READY',canUse:true,validFrom:null,validTo:null}));
 (async()=>{
  const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined,headless:true,args:['--no-sandbox']});
  try{for(const width of [1440,390]){
@@ -56,11 +56,13 @@ const vouchers=[{id:1,code:'TART-1',name:'Ćwiartka tarty',targets:{products:[],
   await openWallet();
   await wallet.locator('.is-selected').waitFor();
   await wallet.locator('summary').first().getByText('1/4 — Tarta A',{exact:true}).waitFor();
-  await wallet.getByRole('button',{name:'Zobacz produkty',exact:true}).click();await wallet.waitFor({state:'detached'});
+  assert.equal(await wallet.locator('.ws-vouchers__browse').count(),0);
+  const tarts=wallet.locator('.is-selected .ws-reward-products button');
+  assert.equal(await tarts.count(),2);
+  await tarts.filter({hasText:'Tarta A'}).locator('.ws-reward-no-photo').click();await wallet.waitFor({state:'detached'});
   assert.equal(new URL(page.url()).searchParams.get('category'),'group:7');
   assert.equal(new URL(page.url()).searchParams.get('sub'),'category:70');
   assert.equal(await page.locator('.ws-card').count(),2);
-  await page.locator('.ws-card').filter({hasText:'Tarta A'}).locator('.ws-add').click();
   const notice=page.locator('.pdm-voucher');await notice.getByText('Voucher aktywny · 1/4',{exact:true}).waitFor();
   assert.equal(await page.locator('.pdm-seg--portions').getByRole('radio',{name:/1\/4/}).getAttribute('aria-checked'),'true');
   await page.locator('.pdm-seg--portions').getByRole('radio',{name:/1\/2/}).click();
@@ -77,14 +79,14 @@ const vouchers=[{id:1,code:'TART-1',name:'Ćwiartka tarty',targets:{products:[],
     }),amount);
   }
   if(width>=1024)await checkCartTotal('0,00');
-  await openWallet();await wallet.getByRole('button',{name:'Zobacz produkt',exact:true}).click();
+  await openWallet();await wallet.locator('.ws-reward-products button').filter({hasText:'Bagietka'}).locator('img').click();
   await wallet.waitFor({state:'detached'});await page.locator('.pdm-cta').waitFor();
   assert.equal(await page.locator('.pdm-voucher').count(),0,'The category voucher never labels an unrelated product');
   await page.locator('.pdm-cta').click();await page.locator('.pdm-cta').waitFor({state:'detached'});
   if(width>=1024)await checkCartTotal('20,00');
   await openWallet();await wallet.getByRole('button',{name:'Usuń wybór',exact:true}).click();
   await wallet.locator('.ws-vouchers__item').last().getByRole('button',{name:'Wykorzystaj',exact:true}).click();
-  await wallet.getByRole('button',{name:'Zobacz produkt',exact:true}).click();await wallet.waitFor({state:'detached'});
+  await wallet.locator('.ws-reward-products button').filter({hasText:'Bagietka'}).press('Enter');await wallet.waitFor({state:'detached'});
   await page.locator('.pdm-voucher').getByText('Voucher aktywny · 1/1',{exact:true}).waitFor();
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
   assert.deepEqual(errors,[]);await context.close();console.log(`PASS voucher navigation ${width}px: category/product links, portion-independent notice, quarter selection, canonical voucher quote, unrelated-product isolation`);
