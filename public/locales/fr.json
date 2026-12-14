@@ -46,6 +46,8 @@
   "vouchers.cartMismatch": "Le bon est valide. Vérifiez les produits, les portions et les quantités nécessaires pour l’utiliser.",
   "vouchers.starts": "Valable dès le {date}",
   "promotion.inline.voucherReward": "Le cadeau sera remis sous forme de bon après le paiement de la commande.",
+  "vouchers.addProducts": "Ajouter les produits au panier",
+  "vouchers.inBasket": "Produits déjà dans le panier",
   "vouchers.selected": "Sélectionné",
   "vouchers.selectedInfo": "Bon sélectionné. Ajoutez le produit au panier.",
   "vouchers.clear": "Annuler la sélection",
