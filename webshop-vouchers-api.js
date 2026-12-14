@@ -6,6 +6,7 @@ export function validateVoucherPage(data) {
   for(const item of data.items){
     if(!item||!Number.isSafeInteger(item.id)||item.id<=0||seen.has(item.id)||typeof item.code!=='string'
       ||!item.code.length||item.code.length>64||/[\u0000-\u001f]/.test(item.code)||typeof item.name!=='string'||typeof item.canUse!=='boolean'
+      ||(item.redeemedOn!=null&&(!date(item.redeemedOn)||!/^\d{4}-\d{2}-\d{2}$/.test(item.redeemedOn)))
       ||!['READY','RESERVED','USED','EXPIRED','REVOKED','DISABLED','UPCOMING'].includes(item.status)
       ||!['LOYALTY','PROMOTION','VOUCHER'].includes(item.source)||!date(item.validFrom)||!date(item.validTo))throw new Error('VOUCHER_INVALID_RESPONSE');
     seen.add(item.id);
