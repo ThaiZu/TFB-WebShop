@@ -10,7 +10,11 @@
 .ws-reward-offer > header strong {color:var(--color-primary);white-space:nowrap}
 .ws-reward-offer h4 {margin:0;font:1.3rem var(--font-title);overflow-wrap:anywhere}
 .ws-reward-products {list-style:none;padding:0;margin:12px 0}
-.ws-reward-products li {display:grid;grid-template-columns:58px minmax(0,1fr);align-items:center;gap:12px;padding:5px 0;overflow-wrap:anywhere}
+.ws-reward-product {display:grid;grid-template-columns:58px minmax(0,1fr);align-items:center;gap:12px;padding:5px 0;overflow-wrap:anywhere}
+button.ws-reward-product {width:100%;border:0;border-radius:8px;background:transparent;color:var(--color-primary);font:inherit;text-align:start;cursor:pointer}
+button.ws-reward-product span {text-decoration:underline;text-underline-offset:3px}
+button.ws-reward-product:hover {background:rgba(146,25,43,.06)}
+button.ws-reward-product:focus-visible {outline:2px solid currentColor;outline-offset:2px}
 .ws-reward-products img,.ws-reward-no-photo {width:58px;height:58px;border-radius:8px;background:#f4efe8}
 .ws-reward-products img {object-fit:cover}
 .ws-reward-no-photo {display:grid;place-items:center;text-align:center;padding:3px;font-size:10px}

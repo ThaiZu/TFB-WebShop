@@ -82,9 +82,6 @@ export function AccountVouchers({shopId,catalogue=[],onUse,activeCode,onClear,on
       const status=['READY','UPCOMING'].includes(voucher.status)&&expiry(voucher)<=currentTime?'EXPIRED':voucher.status;
       const withdrawn=status==='DISABLED'&&voucher.unavailableReason==='PRODUCT_WITHDRAWN';
       const statusLabel=withdrawn?'vouchers.productWithdrawn':status==='READY'?'vouchers.otherShop':`vouchers.status.${status}`;
-      const browseTargets=[...(voucher.targets?.products||[]).map(target=>({...target,kind:'product'})),
-        ...(voucher.targets?.categories||[]).map(target=>({...target,kind:'category'}))]
-        .filter((target,index,items)=>items.findIndex(item=>item.kind===target.kind&&item.id===target.id)===index);
       const products=[...(voucher.targets?.products||[])];
       for(const category of voucher.targets?.categories||[]) {
         for(const product of catalogue) {
@@ -107,9 +104,9 @@ export function AccountVouchers({shopId,catalogue=[],onUse,activeCode,onClear,on
           <div className="ws-vouchers__meta"><span>{t('vouchers.code')}</span><code>{voucher.code}</code></div>
           {voucher.validFrom&&<small>{t('vouchers.starts',{date:formatDate(voucher.validFrom)})}</small>}
           <small>{voucher.validTo?t('vouchers.expires',{date:formatDate(voucher.validTo)}):t('loyalty.noExpiry')}</small>
-          <RewardProducts products={products.map(product=>({...product,name:voucherProductName(product)}))} t={t}/>
+          <RewardProducts products={products.map(product=>({...product,name:voucherProductName(product)}))} t={t}
+            onProduct={!withdrawn && onBrowse ? product => onBrowse({kind:'product',id:product.id},voucher) : undefined}/>
           {usable?<button type="button" className="ws-cta" disabled={!!activeCode} onClick={()=>onUse(voucher.code,voucher.name,voucher.targets)}>{t(selected?'vouchers.selected':'vouchers.use')}</button>:<small>{t(statusLabel)}</small>}
-        {!withdrawn&&onBrowse&&browseTargets.length>0&&<div className="ws-vouchers__browse">{browseTargets.map(target=><button type="button" className="ws-linkbtn" key={`${target.kind}:${target.id}`} onClick={()=>onBrowse(target,voucher)}>{browseTargets.length===1?t(target.kind==='product'?'vouchers.seeProduct':'vouchers.seeProducts'):target.name}</button>)}</div>}
         </div></details>
       </article>;
     })}</div>
