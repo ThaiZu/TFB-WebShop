@@ -46,6 +46,8 @@
   "vouchers.cartMismatch": "Voucher jest ważny. Sprawdź produkty, porcje i ilości wymagane do jego wykorzystania.",
   "vouchers.starts": "Ważny od {date}",
   "promotion.inline.voucherReward": "Gratis otrzymasz jako voucher po opłaceniu zamówienia.",
+  "vouchers.addProducts": "Dodaj produkty do koszyka",
+  "vouchers.inBasket": "Produkty są już w koszyku",
   "vouchers.selected": "Wybrany",
   "vouchers.selectedInfo": "Voucher wybrany. Dodaj produkt do koszyka.",
   "vouchers.clear": "Usuń wybór",

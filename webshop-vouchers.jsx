@@ -4,7 +4,7 @@ import {RewardProducts} from './webshop-reward-products.jsx';
 import {voucherProductName,voucherProductPortions,voucherProductSummary} from './webshop-voucher-targets.js';
 import {VoucherIcon} from './webshop-loyalty-icons.jsx';
 
-export function AccountVouchers({shopId,catalogue=[],onUse,activeCode,onClear,onViewed,onBrowse}) {
+export function AccountVouchers({shopId,catalogue=[],onUse,activeCode,onClear,onViewed,onBrowse,voucherBasketAction}) {
   const {t,lang}=window.useT();
   const [revision,setRevision]=React.useState(0);
   const [state,setState]=React.useState({status:'loading',items:[],nextCursor:null,busy:false});
@@ -90,6 +90,7 @@ export function AccountVouchers({shopId,catalogue=[],onUse,activeCode,onClear,on
             products.push({id:product.id,name:product.name,image_url:product.img,portion:category.portion});
         }
       }
+      const action=selected && usable ? voucherBasketAction?.(voucher) : null;
       const remaining=Math.ceil((expiry(voucher)-currentTime)/86400000);
       return <article className={`ws-vouchers__item${selected?' is-selected':''}${activeCode&&!selected?' is-locked':''}`} key={voucher.id}>
         <details><summary>
@@ -106,7 +107,11 @@ export function AccountVouchers({shopId,catalogue=[],onUse,activeCode,onClear,on
           <small>{voucher.validTo?t('vouchers.expires',{date:formatDate(voucher.validTo)}):t('loyalty.noExpiry')}</small>
           <RewardProducts products={products.map(product=>({...product,name:voucherProductName(product)}))} t={t}
             onProduct={!withdrawn && onBrowse ? product => onBrowse({kind:'product',id:product.id},voucher) : undefined}/>
-          {usable?<button type="button" className="ws-cta" disabled={!!activeCode} onClick={()=>onUse(voucher.code,voucher.name,voucher.targets)}>{t(selected?'vouchers.selected':'vouchers.use')}</button>:<small>{t(statusLabel)}</small>}
+          {action?.error ? <small role="status">{t(action.error)}</small>
+            : action ? <button type="button" className="ws-cta" disabled={action.complete} onClick={action.add}>
+                {t(action.complete?'vouchers.inBasket':'vouchers.addProducts')}
+              </button>
+            : usable?<button type="button" className="ws-cta" disabled={!!activeCode} onClick={()=>onUse(voucher.code,voucher.name,voucher.targets)}>{t(selected?'vouchers.selected':'vouchers.use')}</button>:<small>{t(statusLabel)}</small>}
         </div></details>
       </article>;
     })}</div>

@@ -1,3 +1,4 @@
+import {planVoucherBasket} from './webshop-voucher-basket.js';
 import {PersonalLoyalty} from './webshop-personal-loyalty.jsx';
 import { searchProducts } from './webshop-product-search.js';
 import { productInformation } from './webshop-product-information.js';
@@ -3653,7 +3654,7 @@ function AccFold({ title, children, className = '' }) {
   </details>;
 }
 
-function AccountModal({ open, requestedTab, requestedReceipt, onReceiptHandled, user, onClose, onLogout, onRequestOffice, onUpdateUser, shops, currentShopId, onChangePreferredShop, office, tour, onManageOffices, onUseVoucher, activeVoucherCode, onClearVoucher, onVouchersViewed, onBrowseVoucher, catalogue }) {
+function AccountModal({ open, requestedTab, requestedReceipt, onReceiptHandled, user, onClose, onLogout, onRequestOffice, onUpdateUser, shops, currentShopId, onChangePreferredShop, office, tour, onManageOffices, onUseVoucher, activeVoucherCode, onClearVoucher, onVouchersViewed, onBrowseVoucher, voucherBasketAction, catalogue }) {
   const { t } = wsUseT();
   const [phoneFocus, setPhoneFocus] = useState(false);
   const [form, setForm] = useState({
@@ -4101,7 +4102,7 @@ function AccountModal({ open, requestedTab, requestedReceipt, onReceiptHandled, 
       {activeTab === 'achats' && <AccountPurchases refreshRevision={purchaseRevision} onDetailsChange={setPurchaseDetailsOpen} />}
       {activeTab === 'transactions' && <AccountTransactions key={user.id} t={t} locale={wsLocale()}
         receiptToken={requestedReceipt} onReceiptHandled={onReceiptHandled} />}
-      {activeTab === 'vouchers' && <AccountVouchers key={`${user.id}:${currentShopId}`} shopId={currentShopId} catalogue={catalogue} onUse={onUseVoucher} activeCode={activeVoucherCode} onClear={onClearVoucher} onViewed={onVouchersViewed} onBrowse={onBrowseVoucher}/>}
+      {activeTab === 'vouchers' && <AccountVouchers key={`${user.id}:${currentShopId}`} shopId={currentShopId} catalogue={catalogue} onUse={onUseVoucher} activeCode={activeVoucherCode} onClear={onClearVoucher} onViewed={onVouchersViewed} onBrowse={onBrowseVoucher} voucherBasketAction={voucherBasketAction}/>}
       {activeTab === 'fidelite' && <PersonalLoyalty clientId={user.id} key={user.id} />}
       {activeTab === 'offices' && <ProfileOffices currentShopName={shops?.find(item => String(item.id) === String(currentShopId))?.name} onManage={onManageOffices}/>}
 
@@ -6545,6 +6546,25 @@ function ShopFrame({ variant }) {
     setVoucherApplied({ok:true,voucher:{code,name,targets}});
   };
   const clearActiveVoucher = () => {setVoucherApplied(null);setVoucherInput('');};
+  function voucherBasketAction(voucher) {
+    if (activeVoucher?.code !== voucher.code || catalogueLoading || browseContext.mode !== 'standard'
+        || needsCartReplacement(basket, normaliseShoppingContext(browseContext), shopId)) return null;
+    const plan = planVoucherBasket(voucher, allProducts, basket, mode);
+    if (!plan || plan.error) return plan;
+    if (!plan.lines.length) return {complete:true};
+    return {add: () => {
+      const additions = plan.lines.map(line => ({
+        ...line, line: crypto.randomUUID(), shop_id: shopId,
+        shopping_context: normaliseShoppingContext(browseContext),
+      }));
+      setBasket([...basket, ...additions]);
+      analyticsEvent('add_to_cart', additions);
+      setStockErr('');
+      setLoyaltyWalletOpen(false);
+      setAccountOpen(false);
+      setRequestedAccountTab(null);
+    }};
+  }
   const browseVoucherTarget = (target, voucher) => {
     // Restored activations contain only the code. The wallet supplies the
     // current redemption targets without changing the server-selected voucher.
@@ -6751,7 +6771,7 @@ function ShopFrame({ variant }) {
           PWA, session restaurée) tant que le code postal manque en base. */}
       <PostcodeCatchupModal user={accountOpen && requestedAccountTab === 'transactions' ? null : user} onUpdateUser={(u) => setUser(u)}/>
       <StripeReturnDialog />
-      {loyaltyWalletOpen && user && loyaltyEnabled && <LoyaltyWallet catalogue={allProducts} key={`${user.id}:${shopId}`} identity={loyaltyIdentity} user={user} shopId={shopId} onUseVoucher={handleUseVoucher} activeVoucherCode={activeVoucher?.code} onClearVoucher={clearActiveVoucher} onVouchersViewed={voucherNotifications.markViewed} onBrowseVoucher={browseVoucherTarget} onClose={()=>setLoyaltyWalletOpen(false)}/>}
+      {loyaltyWalletOpen && user && loyaltyEnabled && <LoyaltyWallet catalogue={allProducts} key={`${user.id}:${shopId}`} identity={loyaltyIdentity} user={user} shopId={shopId} onUseVoucher={handleUseVoucher} activeVoucherCode={activeVoucher?.code} onClearVoucher={clearActiveVoucher} onVouchersViewed={voucherNotifications.markViewed} onBrowseVoucher={browseVoucherTarget} voucherBasketAction={voucherBasketAction} onClose={()=>setLoyaltyWalletOpen(false)}/>}
       <AccountModal {...accountProps}
         onRequestOffice={allowOfficeLinking ? () => setOfficeAccessOpen(true) : undefined}
         onManageOffices={allowOfficeLinking ? () => { setAccountOpen(false); setOfficeAccessOpen(true); } : undefined}
@@ -6759,7 +6779,7 @@ function ShopFrame({ variant }) {
         activeVoucherCode={activeVoucher?.code}
         onClearVoucher={clearActiveVoucher}
         onVouchersViewed={voucherNotifications.markViewed}
-        onBrowseVoucher={browseVoucherTarget}
+        onBrowseVoucher={browseVoucherTarget} voucherBasketAction={voucherBasketAction}
       />
       {officeDeliveryOpen && !!user && <OfficeDeliveryModal open={true} shopId={shopId} officeId={basket.length ? requiredDeliveryOffice : null}
         selectedOfficeId={userOffice?.id} selectedSiteId={userOffice ? selectedSiteId : null} clearBasket={basket.length > 0}

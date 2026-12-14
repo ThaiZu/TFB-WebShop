@@ -46,6 +46,8 @@
   "vouchers.cartMismatch": "De bon is geldig. Controleer de vereiste producten, porties en aantallen.",
   "vouchers.starts": "Geldig vanaf {date}",
   "promotion.inline.voucherReward": "Je ontvangt het gratis product als voucher na betaling van je bestelling.",
+  "vouchers.addProducts": "Producten aan je mandje toevoegen",
+  "vouchers.inBasket": "Producten zitten al in je mandje",
   "vouchers.selected": "Geselecteerd",
   "vouchers.selectedInfo": "Voucher geselecteerd. Voeg het product toe aan je mandje.",
   "vouchers.clear": "Selectie wissen",

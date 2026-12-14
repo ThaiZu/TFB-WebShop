@@ -1,3 +1,4 @@
+import {planVoucherBasket} from '../webshop-voucher-basket.js';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {voucherProductPortions} from '../webshop-voucher-targets.js';
@@ -25,4 +26,27 @@ test('wallet validates target metadata while allowing older API responses',()=>{
  assert.throws(()=>validateVoucherPage(data),/VOUCHER_INVALID_RESPONSE/);
  delete data.items[0].targets;
  assert.equal(validateVoucherPage(data),data);
+});
+
+
+const pair={targets:{products:[
+ {id:101,portionId:3,portion:'ONE_QUARTER'},
+ {id:102,portionId:null,portion:'WHOLE'},
+],categories:[]}};
+const catalogue=[{...product,name:'Abricot',portionOptions:[{v:'entier'},{v:'quart',id_product_portion:3,price:6.9}]},
+ {id:102,name:'Quiche',price:12}];
+
+test('direct voucher adds exact portions once, keeping an unrelated whole tart',()=>{
+ const basket=[{productId:101,qty:1,portion:'entier'}];
+ const {lines}=planVoucherBasket(pair,catalogue,basket,'collect');
+ assert.deepEqual(lines.map(l=>[l.productId,l.id_product_portion,l.qty,l.price]),[[101,3,1,6.9],[102,null,1,12]]);
+ assert.deepEqual(planVoucherBasket(pair,catalogue,[...basket,...lines],'collect'),{lines:[]});
+ assert.equal(basket.length,1);
+});
+test('unavailable second item blocks the entire voucher and manual choices have no shortcut',()=>{
+ const blocked={...catalogue[1],availability:{status:'out_of_stock',quantity_available:0}};
+ assert.deepEqual(planVoucherBasket(pair,[catalogue[0],blocked],[],'collect'),{error:'stock.quantityChanged'});
+ assert.equal(planVoucherBasket(pair,[catalogue[0]],[],'collect'),null);
+ assert.equal(planVoucherBasket({...pair,targets:{...pair.targets,categories:[{id:70}]}},catalogue,[],'collect'),null);
+ assert.equal(planVoucherBasket(pair,[catalogue[0],{...catalogue[1],has_personalization:true}],[],'collect'),null);
 });
