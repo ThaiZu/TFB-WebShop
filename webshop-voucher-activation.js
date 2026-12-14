@@ -31,6 +31,9 @@ export function useVoucherActivation(clientId,shopId,onChange,onError) {
     const apply=value=>{
       if(!alive || version!==generation.current)return;
       if(value && state.current && value.revision<state.current.revision)return;
+      // A POS redemption or a change on another device invalidates the open wallet.
+      if(value && state.current && value.revision!==state.current.revision)
+        window.dispatchEvent(new Event('ws:vouchers-changed'));
       if(state.current?.revision!==value?.revision || state.current?.code!==value?.code){state.current=value;handlers.current.onChange(value);}
       else state.current=value;
     };

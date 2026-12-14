@@ -5,7 +5,7 @@ const serveBuild=require('./helpers/static-build.cjs');
 const build=process.env.FIDELITY_BUILD||'/tmp/customer-voucher-webshop-build';
 const voucher=(id,status='READY',changes={})=>({id,code:'PERSONAL-'+id,name:'Bagietka',source:'LOYALTY',status,canUse:status==='READY',validFrom:null,validTo:null,...changes});
 (async()=>{
- const browser=await chromium.launch({headless:true,args:['--no-sandbox']});
+ const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined,headless:true,args:['--no-sandbox']});
  try {for(const width of [1440,390]) {
   const context=await browser.newContext({viewport:{width,height:1000},serviceWorkers:'block'});
   await context.addInitScript(()=>{const now=Date.now()-3600000;for(const [key,value] of [['ws.lang','pl'],['ws_auth_token','wallet-A'],['ws_auth_refresh_token','refresh-A']])sessionStorage.setItem('ws.session.v1:'+key,JSON.stringify({value,createdAt:now,expiresAt:now+43200000}));});
@@ -41,7 +41,7 @@ const voucher=(id,status='READY',changes={})=>({id,code:'PERSONAL-'+id,name:'Bag
      if(mode==='error')return route.fulfill({status:503,json:{error:'VOUCHER_UNAVAILABLE'}});
      if(mode==='hold'){held?.();await new Promise(resolve=>release=resolve);}
      data={status:'available',asOf:new Date().toISOString(),items:mode==='empty'?[]:url.searchParams.has('cursor')?[voucher(89,'READY',{source:'PROMOTION'})]:[
-      voucher(100),voucher(99,'RESERVED'),voucher(98,'USED'),voucher(97,'READY',{validTo:'2000-01-01T00:00:00Z'}),voucher(96,'REVOKED'),voucher(95,'READY',{canUse:false})],nextCursor:mode==='empty'||url.searchParams.has('cursor')?null:'90'};
+      voucher(100,activationWrites&&!activation.code?'USED':'READY'),voucher(99,'RESERVED'),voucher(98,'USED'),voucher(97,'READY',{validTo:'2000-01-01T00:00:00Z'}),voucher(96,'REVOKED'),voucher(95,'READY',{canUse:false})],nextCursor:mode==='empty'||url.searchParams.has('cursor')?null:'90'};
     }
    }
    try{await route.fulfill({json:data});}catch(error){if(!/closed|handled/i.test(error.message))throw error;}
@@ -54,6 +54,7 @@ const voucher=(id,status='READY',changes={})=>({id,code:'PERSONAL-'+id,name:'Bag
   await page.locator(width<1024?'.ws-tabbar__btn--account':'.ws-nav__avatar').click();
   await page.getByRole('tab',{name:'Moje Vouchery',exact:true}).click();
   const panel=page.getByRole('region',{name:'Moje Vouchery',exact:true});
+  await panel.locator('summary').first().click();
   await panel.getByRole('button',{name:'Wykorzystaj',exact:true}).click();
   await panel.locator('.is-selected').waitFor();
   assert.equal(activation.code,'PERSONAL-100');assert.equal(activationWrites,1);
@@ -61,9 +62,14 @@ const voucher=(id,status='READY',changes={})=>({id,code:'PERSONAL-'+id,name:'Bag
   const shortcut=page.locator(width<1024?'.ws-tabbar__btn--loyalty':'.ws-nav__loyalty');
   await shortcut.getByRole('img',{name:'Aktywny voucher',exact:true}).waitFor();
   assert.equal(activationWrites,1,'Reload reads the server without activating again');
+  await page.locator(width<1024?'.ws-tabbar__btn--account':'.ws-nav__avatar').click();
+  await page.getByRole('tab',{name:'Moje Vouchery',exact:true}).click();
+  await panel.locator('.is-selected').waitFor();
   // Emulate the POS completing a transaction while the phone remains open.
   activation={...activation,code:null,name:null,revision:activation.revision+1};
   await shortcut.getByRole('img',{name:'Aktywny voucher',exact:true}).waitFor({state:'detached'});
+  await panel.getByRole('button',{name:/Użyte\s*2/}).click();
+  await panel.locator('article').filter({hasText:'PERSONAL-100'}).locator('.is-USED').waitFor();
   assert.equal(activationWrites,1,'Consumption is observed without a client write');
   assert.deepEqual(errors,[]);
   await context.close();console.log(`PASS shared voucher activation ${width}px: API selection, reload persistence, POS consumption polling`);

@@ -36,7 +36,7 @@ const voucher=(id,status='READY',changes={})=>({id,code:'PERSONAL-'+id,name:'Bag
      data={status:'available',asOf:new Date().toISOString(),items:mode==='empty'?[]:url.searchParams.has('cursor')?[voucher(89,'READY',{source:'PROMOTION',validTo:new Date(Date.now()+3*86400000-60000).toISOString()})]:[
       voucher(100,'READY',{validTo:new Date(Date.now()+10*86400000-60000).toISOString(),targets:{products:[
        {id:1200001,name:'Tarta',portion:'ONE_QUARTER',portionId:14,image_url:'/WebShop/assets/product_pictures/1200001.webp'},
-       {id:1200002,name:'Chleb',portion:'WHOLE',portionId:null,image_url:'/WebShop/assets/product_pictures/1200002.webp'}],categories:[]}}),voucher(99,'RESERVED'),voucher(98,'USED'),voucher(97,'READY',{validTo:'2000-01-01T00:00:00Z'}),voucher(96,'REVOKED'),voucher(95,'READY',{canUse:false}),
+       {id:1200002,name:'Chleb',portion:'WHOLE',portionId:null,image_url:'/WebShop/assets/product_pictures/1200002.webp'}],categories:[]}}),voucher(99,'RESERVED'),voucher(98,'USED',{redeemedOn:'2026-12-14',validTo:'2000-01-01T00:00:00Z'}),voucher(93,'UPCOMING',{validFrom:'2099-12-14T06:00:00Z'}),voucher(97,'READY',{validTo:'2000-01-01T00:00:00Z'}),voucher(96,'REVOKED'),voucher(95,'READY',{canUse:false}),
       voucher(94,'DISABLED',{unavailableReason:'PRODUCT_WITHDRAWN',targets:{products:[{id:15,name:'Bagietka',portion:'WHOLE',portionId:null}],categories:[]}})],nextCursor:mode==='empty'||url.searchParams.has('cursor')?null:'90'};
     }
    }
@@ -51,25 +51,37 @@ const voucher=(id,status='READY',changes={})=>({id,code:'PERSONAL-'+id,name:'Bag
   await page.getByRole('tab',{name:'Moje Vouchery',exact:true}).click();
   const panel=page.getByRole('region',{name:'Moje Vouchery',exact:true});
   await panel.locator('.ws-vouchers__item').first().waitFor();
-  assert.equal(await panel.locator('article').count(),8);
+  assert.equal(await panel.locator('article').count(),2);
   assert.match(await panel.locator('article').first().innerText(),/Dni do końca: 3/);
   assert.equal(await panel.locator('code:visible').count(),0);
   const tart=panel.locator('article').filter({hasText:'PERSONAL-100'});
   await tart.locator('summary').click();
   await tart.getByText('Tarta — 1/4',{exact:true}).waitFor();
   await page.waitForFunction(()=>{const imgs=document.querySelectorAll('details[open] .ws-reward-products img');return imgs.length===2 && [...imgs].every(img=>img.naturalWidth>0);});
+  await panel.getByRole('button',{name:/^Użyte/}).click();
+  assert.equal(await panel.locator('article').count(),1);
+  await panel.locator('summary').getByText(/Wykorzystany/).waitFor();
+  await panel.getByText(/Data realizacji · 14 grudnia 2026/).waitFor();
+  await panel.locator('summary').click();
+  assert.equal(await panel.locator('article button').count(),0);
+  assert.equal(await panel.locator('article code').textContent(),'PERSONAL-98');
+  await panel.getByRole('button',{name:/^Pozostałe/}).click();
+  assert.equal(await panel.locator('article').count(),6);
+  await panel.locator('summary').first().getByText('Wkrótce dostępny').waitFor();
+  await panel.locator('summary').first().getByText(/2099/).waitFor();
   const withdrawn=panel.locator('article').filter({hasText:'PERSONAL-94'});
   await withdrawn.locator('summary').click();
   await withdrawn.getByText('Produkt przypisany do tego vouchera został wycofany.',{exact:true}).waitFor();
   assert.equal(await withdrawn.getByRole('button').count(),0);
-  await panel.getByRole('button',{name:'Tylko dostępne',exact:true}).click();
+  await panel.getByRole('button',{name:/^Dostępne/}).click();
   assert.equal(await panel.locator('article').count(),2);
-  await panel.locator('article').first().locator('summary').click();
+  await tart.locator('summary').click();
   await tart.getByRole('button',{name:'Wykorzystaj',exact:true}).click();
   assert.equal(await page.locator('.ws-modal:visible').count(),1,'Selecting a voucher keeps the account open');
   await panel.locator('.is-selected').waitFor();
   assert.equal(await panel.locator('.is-selected').count(),1);
   assert.equal(await panel.getByRole('button',{name:'Wybrany',exact:true}).isDisabled(),true);
+  await panel.locator('.is-locked summary').click();
   assert.equal(await panel.locator('.is-locked').getByRole('button').isDisabled(),true);
   await page.locator('.ws-modal__close').click();
   const shortcut=page.locator(width<1024?'.ws-tabbar__btn--loyalty':'.ws-nav__loyalty');
@@ -92,7 +104,12 @@ const voucher=(id,status='READY',changes={})=>({id,code:'PERSONAL-'+id,name:'Bag
   const wallet=page.locator('.ws-loyalty-wallet:modal');
   await wallet.getByRole('button',{name:'Vouchery',exact:true}).click();
   await wallet.locator('.is-selected').waitFor();
-  await wallet.getByRole('button',{name:'Tylko dostępne',exact:true}).click();
+  await wallet.getByRole('button',{name:/^Użyte/}).click();
+  await wallet.locator('summary .is-USED').waitFor();
+  assert.equal(await wallet.locator('.ws-vouchers__selection').count(),0);
+  assert.ok(await wallet.locator('.ws-vouchers').evaluate(el=>el.scrollWidth<=el.clientWidth));
+  await page.screenshot({path:`/tmp/used-vouchers-${width}.png`});
+  await wallet.getByRole('button',{name:/^Dostępne/}).click();
   for(const summary of await wallet.locator('summary').all())await summary.click();
   assert.equal(await wallet.locator('.is-locked').getByRole('button').isDisabled(),true);
   await wallet.getByRole('button',{name:'Usuń wybór',exact:true}).click();
