@@ -75,8 +75,8 @@ export function PurchaseDetails({ order, onBack }) {
           <div><dt>{t('acc.orders.lineTotal')}</dt><dd>{money(line.totalGross)}</dd></div>
         </dl>
       </article>)}
-      {detail.pricing?.applied_promotions?.map((promotion, index) => <div className="ws-acc__card-row" key={promotion.id_promotion ?? index}>
-        <span>{promotion.promotion_name || promotion.name || t('co.promo.title')}</span>
+      {detail.pricing?.applied_promotions?.map((promotion, index) => <div className="ws-acc__card-row" key={`${promotion.source}:${index}`}>
+        <span>{promotion.source === 'PERSONAL_B2B' ? t('sum.personalDiscount') : promotion.display_name || promotion.promotion_name || promotion.name || t('co.promo.title')}</span>
         <span>−{money(promotion.discount_value ?? promotion.discount_amount ?? promotion.discount_total)}</span>
       </div>)}
       {detail.pricing?.voucher?.code && <p>{t('sum.code')}: {detail.pricing.voucher.code}</p>}

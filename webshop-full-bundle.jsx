@@ -1956,12 +1956,16 @@ function wsQuoteTotals(quote, deliveryFee) {
   const discount = wsMoney(quote.totals.discount);
   const productsTotal = wsMoney(quote.totals.gross_after_discount);
   const fee = wsMoney(deliveryFee);
-  const voucherDiscount = quote.voucher?.code && quote.voucher?.valid && quote.voucher?.matches_cart ? discount : 0;
+  const personal = wsMoney(quote.discount_selection?.personal_discount_value);
   const rewardDiscount = wsMoney(quote.loyalty_reward?.discount);
   const weekdayDiscount = wsMoney(quote.weekday_discount?.discount_total);
+  const commercial = Math.max(0, wsArrondi(discount - personal - weekdayDiscount - rewardDiscount));
+  const voucherDiscount = quote.voucher?.code && quote.voucher?.valid && quote.voucher?.matches_cart ? commercial : 0;
   const weekdayMinimum = wsMoney(quote.weekday_discount?.minimum_cart_gross);
   const weekdayRemaining = wsMoney(quote.weekday_discount?.amount_remaining);
-  return { sousTotal: subtotal, croise: 0, remise: Math.max(0, discount - voucherDiscount - weekdayDiscount - rewardDiscount), reward: rewardDiscount, bon: voucherDiscount, weekday: weekdayDiscount, weekdayPercent: wsMoney(quote.weekday_discount?.percent), frais: fee,
+  return { sousTotal: subtotal, croise: 0, remise: commercial - voucherDiscount,
+           ...(personal > 0 ? { personal, personalPercent: wsMoney(quote.discount_selection.personal_discount_percent) } : {}),
+           reward: rewardDiscount, bon: voucherDiscount, weekday: weekdayDiscount, weekdayPercent: wsMoney(quote.weekday_discount?.percent), frais: fee,
            weekdayMinimum, weekdayRemaining, weekdayThresholdMet: quote.weekday_discount?.threshold_met !== false,
            total: wsArrondi(productsTotal + fee), productsTotal };
 }
@@ -2301,6 +2305,12 @@ function Basket({ hidePrices, contextLabel, officeName, shop, mode, basket, quot
           </div>
         )}
 
+        {T.personal > 0 && (
+          <div className="ws-basket__row ws-basket__row--promo">
+            <span>{t('sum.personalDiscount')} {T.personalPercent > 0 && `(${wsNumber(T.personalPercent)}%)`}</span>
+            <span>−{wsCurrency(T.personal)}</span>
+          </div>
+        )}
         {T.remise > 0 && (
           <div className="ws-basket__row ws-basket__row--promo">
             <span>{t('co.promo.title')}</span>
@@ -5075,6 +5085,12 @@ function CheckoutStep3({ basket, subtotal, totaux, total, payment, setPayment, s
         {totaux && totaux.croise > 0 && (
           <div className="ws-co-summary__row ws-co-summary__row--promo">
             <span>{t('sum.crossOffer')}</span><span>−{wsCurrency(totaux.croise)}</span></div>)}
+        {totaux && totaux.personal > 0 && (
+          <div className="ws-co-summary__row ws-co-summary__row--promo">
+            <span>{t('sum.personalDiscount')} {totaux.personalPercent > 0 && `(${wsNumber(totaux.personalPercent)}%)`}</span>
+            <span>−{wsCurrency(totaux.personal)}</span>
+          </div>
+        )}
         {totaux && totaux.remise > 0 && (
           <div className="ws-co-summary__row ws-co-summary__row--promo">
             <span>{t('co.promo.title')}</span>

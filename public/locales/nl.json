@@ -1115,6 +1115,7 @@
   "smsReset.SMS_RESET_INVALID": "De code is onjuist, verlopen of al gebruikt. Controleer de code of vraag een nieuwe aan.",
   "smsReset.SMS_RESET_PASSWORD": "Het wachtwoord moet minstens 4 tekens bevatten. Beide wachtwoorden moeten gelijk zijn.",
   "smsReset.SMS_RESET_UNAVAILABLE": "De sms-dienst is tijdelijk niet beschikbaar. Probeer later opnieuw of neem contact op met de winkel.",
+  "sum.personalDiscount": "Klantenkorting",
   "sum.weekdayDiscount": "Korting voor uitvoeringsdag",
   "sum.weekdayDiscountMinimum": "Korting voor uitvoeringsdag vanaf {amount}; nog {remaining} nodig.",
   "pd.loadingOptions": "Opties en aanbiedingen laden…",
