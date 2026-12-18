@@ -12,3 +12,12 @@ labels:
 
   # www is redirected to the canonical host by the existing router. If it is
   # intentionally served directly instead, add an analogous API router for it.
+
+  # http → https (18/12/2026). Sans ce routeur, http://webshop.atelierby.be
+  # servait la page mais pas /api/v1 (404) : « Boutiques indisponibles » sur un
+  # lien ou un bouton Facebook en http. Toute requête http est renvoyée en https.
+  - "traefik.http.routers.webshop-http.rule=Host(`webshop.atelierby.be`)"
+  - "traefik.http.routers.webshop-http.entrypoints=web"
+  - "traefik.http.routers.webshop-http.middlewares=webshop-https"
+  - "traefik.http.middlewares.webshop-https.redirectscheme.scheme=https"
+  - "traefik.http.middlewares.webshop-https.redirectscheme.permanent=true"
