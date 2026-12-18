@@ -2301,3 +2301,76 @@ body { background: var(--color-bg); }
   .ws-datepop--delivery .ws-daytile:hover:not(:disabled):not(.is-sel),
   .ws-co-daystrip--delivery .ws-daytile:hover:not(:disabled):not(.is-sel) { box-shadow: inset 0 0 0 1.5px var(--color-collection-border); }
 }
+
+/* =========================================================================
+   PASSWORD: show / hide, live rules, reset steps (login, forgot, account)
+   ========================================================================= */
+.ws-pw { position: relative; display: flex; min-width: 0; }
+.ws-pw > input { flex: 1; min-width: 0; width: 100%; }
+.ws-field > .ws-pw > input {
+  min-height: var(--ds-field-h);
+  padding: 0 16px;
+  border-radius: var(--ds-field-radius);
+  border: 1px solid transparent;
+  background: var(--color-bg-secondary);
+  font: 400 15px/1.2 var(--font-ui);
+  color: var(--color-text);
+  transition: border-color .2s, box-shadow .2s;
+}
+.ws-field > .ws-pw > input:focus {
+  outline: none;
+  border-color: var(--color-primary);
+  box-shadow: 0 0 0 4px rgba(141, 29, 44, 0.10);
+}
+.ws-field > .ws-pw > input,
+.ws-pw > input.ws-acc__input { padding-right: 96px; }
+.ws-pw > input[aria-invalid="true"] { border-color: var(--color-primary); }
+.ws-field > .ws-pw > input:not(:focus) + .ws-pw__toggle,
+.ws-pw > input.ws-acc__input:not(:focus) + .ws-pw__toggle { background: var(--color-surface); }
+.ws-pw-flow > .ws-modal__lede { margin-bottom: 0; }
+.ws-pw__toggle {
+  position: absolute; top: 50%; right: 6px; transform: translateY(-50%);
+  min-height: 32px; min-width: 78px; padding: 0 10px;
+  border: 0; border-radius: 8px;
+  background: var(--color-bg-secondary); color: var(--color-text);
+  font: 500 12px/1 var(--font-ui);
+  cursor: pointer;
+}
+.ws-pw__toggle:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
+.ws-pw__toggle:disabled { opacity: .5; cursor: not-allowed; }
+
+.ws-pw-rules {
+  grid-column: 1 / -1;
+  list-style: none; margin: 0; padding: 0;
+  display: grid; gap: 4px;
+  font-size: 12.5px; line-height: 1.4; color: var(--color-text-muted);
+}
+.ws-pw-rules li { display: flex; gap: 8px; align-items: baseline; }
+.ws-pw-rules__mark { flex: none; width: 14px; text-align: center; font-weight: 600; }
+.ws-pw-rules li.is-ok { color: #166c47; }
+.ws-sr {
+  position: absolute !important; width: 1px; height: 1px; overflow: hidden;
+  clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap;
+}
+
+.ws-pw-channel-label { margin: 0 0 -8px; font-size: 13px; color: var(--color-text-muted); }
+.ws-pw-sent { margin: 0; font-size: 13px; line-height: 1.45; color: var(--color-text-muted); overflow-wrap: anywhere; }
+.ws-pw-sent strong { color: var(--color-text); font-weight: 600; }
+.ws-pw-steps {
+  margin: 0; padding: 12px 14px 12px 34px;
+  display: grid; gap: 6px;
+  background: var(--color-bg-secondary); border-radius: 10px;
+  font-size: 13px; line-height: 1.45; color: var(--color-text);
+}
+.ws-pw-done {
+  margin: 0; padding: 10px 12px; border-radius: 10px;
+  background: color-mix(in oklab, #1f8a5b 12%, transparent); color: #166c47;
+  font-size: 13px; font-weight: 500; line-height: 1.45;
+}
+.ws-field > input.ws-pw-code { font-size: 20px; letter-spacing: .4em; font-variant-numeric: tabular-nums; }
+.ws-field__help.is-expired { color: var(--color-primary); font-weight: 500; }
+
+.ws-pw-intro { margin: 0 0 12px; }
+.ws-pw-current { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
+.ws-pw-current > .ws-acc__field { align-self: stretch; }
+.ws-pw-forgot { font-size: 12.5px; padding: 0; }

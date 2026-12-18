@@ -28,14 +28,19 @@ const assert = require('node:assert/strict');
   await page.goto('https://webshop.tfbuddy.local/?shop=2');
   await page.waitForSelector('.ws-langchip__btn');
   await page.evaluate(()=>window.WSI18n.setLang('pl'));
+  // The consent banner covers the page until a choice is made.
+  const consent=page.locator('.ws-cookie-actions button').last();
+  if(await consent.count()){await consent.click();await page.locator('.ws-cookie-panel').waitFor({state:'detached'});}
   await page.getByRole('button',{name:'Zaloguj się',exact:true}).first().click();
   await page.getByRole('button',{name:'Nie pamiętasz hasła?',exact:true}).click();
-  await page.getByRole('button',{name:'SMS',exact:true}).click();
+  await page.getByRole('tab',{name:'SMS',exact:true}).click();
   await page.locator('input[autocomplete="tel-national"]').fill('0470 123456');
   await page.getByRole('button',{name:'Wyślij kod SMS',exact:true}).click();
   await page.locator('input[autocomplete="one-time-code"]').waitFor();
-  assert.equal(await page.getByRole('button',{name:'Wyślij kod ponownie',exact:true}).isDisabled(),true);
-  await page.locator('input[autocomplete="one-time-code"]').fill('000000');
+  assert.equal(await page.getByRole('button',{name:/Ponowne wysłanie kodu za \d+ s/}).isDisabled(),true);
+  assert.equal(await page.evaluate(()=>document.activeElement.getAttribute('autocomplete')),'one-time-code');
+  await page.locator('input[autocomplete="one-time-code"]').pressSequentially('000000');
+  assert.equal(await page.evaluate(()=>document.activeElement.getAttribute('autocomplete')),'new-password');
   const passwords=page.locator('input[autocomplete="new-password"]');
   await passwords.nth(0).fill('abcd');await passwords.nth(1).fill('xxxx');
   await page.getByRole('button',{name:'Zapisz nowe hasło',exact:true}).click();
@@ -48,8 +53,9 @@ const assert = require('node:assert/strict');
   await page.getByText(/Hasło zostało zmienione/).waitFor();
   assert.equal(sends,1);assert.equal(confirms,2);
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
-  await page.getByRole('button',{name:/logowania/i}).click();
-  await page.locator('input[autocomplete="username"]').waitFor();
-  assert.deepEqual(errors,[]);console.log('PASS: SMS UI, validation, retry cooldown, success, mobile layout, no console errors');
+  await page.getByRole('button',{name:'Zaloguj się teraz',exact:true}).click();
+  assert.equal(await page.locator('input[autocomplete="username"]').inputValue(),'0470 123456');
+  assert.equal(await page.evaluate(()=>document.activeElement.getAttribute('autocomplete')),'current-password');
+  assert.deepEqual(errors,[]);console.log('PASS: SMS UI, focus flow, validation, retry cooldown, success, login prefill, mobile layout, no console errors');
  } finally { await browser.close(); }
 })().catch(e=>{console.error(e);process.exit(1);});
