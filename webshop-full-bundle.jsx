@@ -3059,11 +3059,140 @@ function CpField({ cp, locality, onCp, onLocality, onOpts, variant, disabled = f
   );
 }
 
-function SmsPasswordReset({ onBack }) {
+/* ── Mot de passe : briques partagées (connexion, oubli, compte) ─────────
+   Un champ avec « Afficher / Masquer » (on se trompe moins quand on voit ce
+   qu'on tape, surtout au téléphone) et des règles vérifiées en direct, pour
+   que le client sache AVANT d'envoyer ce qui manque. */
+const PW_MIN = 4;
+function pwLength(value) { return [...String(value || '')].length; }
+function pwProblem(password, confirm, current) {
+  if (pwLength(password) < PW_MIN) return 'length';
+  if (current !== undefined && password === current) return 'different';
+  if (password !== confirm) return 'match';
+  return '';
+}
+
+function PasswordInput({ value, onChange, autoComplete, inputRef, id, name, className, label, invalid, describedBy, disabled, autoFocus }) {
   const { t } = wsUseT();
-  const [phone, setPhone] = useState('');
-  const [prefix, setPrefix] = useState('+32');
+  const [shown, setShown] = useState(false);
+  return <span className="ws-pw">
+    <input ref={inputRef} id={id} name={name} className={className} type={shown ? 'text' : 'password'} value={value}
+      onChange={onChange} autoComplete={autoComplete} aria-invalid={invalid || undefined} aria-describedby={describedBy}
+      disabled={disabled} autoFocus={autoFocus} spellCheck={false} autoCapitalize="none" autoCorrect="off"/>
+    <button type="button" className="ws-pw__toggle" aria-pressed={shown} disabled={disabled}
+      aria-label={t(shown ? 'pw.hideField' : 'pw.showField', { field: label || t('auth.password') })}
+      onClick={() => setShown(s => !s)}>{t(shown ? 'pw.hide' : 'pw.show')}</button>
+  </span>;
+}
+
+function PasswordRules({ id, password, confirm, current }) {
+  const { t } = wsUseT();
+  const rules = [{ key: 'length', ok: pwLength(password) >= PW_MIN, text: t('pw.ruleLength') }];
+  if (current !== undefined) rules.push({ key: 'different', ok: !!password && password !== current, text: t('pw.ruleDifferent') });
+  rules.push({ key: 'match', ok: !!confirm && password === confirm, text: t('pw.ruleMatch') });
+  return <ul className="ws-pw-rules" id={id}>
+    {rules.map(rule => <li key={rule.key} className={rule.ok ? 'is-ok' : ''}>
+      <span className="ws-pw-rules__mark" aria-hidden="true">{rule.ok ? '✓' : '–'}</span>
+      <span>{rule.text}<span className="ws-sr">{' · '}{t(rule.ok ? 'pw.ruleMet' : 'pw.ruleUnmet')}</span></span>
+    </li>)}
+  </ul>;
+}
+
+/* Nouveau mot de passe + confirmation + règles. Les refs permettent au
+   parent de mettre le focus sur le champ fautif. */
+function NewPasswordFields({ password, confirm, onPassword, onConfirm, current, disabled, passwordRef, confirmRef, fieldClass = 'ws-field', inputClass, labelClass, rulesId }) {
+  const { t } = wsUseT();
+  return <>
+    <label className={fieldClass}><span className={labelClass}>{t('acc.newPassword')}</span>
+      <PasswordInput inputRef={passwordRef} className={inputClass} value={password} onChange={e => onPassword(e.target.value)}
+        autoComplete="new-password" label={t('acc.newPassword')} describedBy={rulesId} disabled={disabled}/></label>
+    <label className={fieldClass}><span className={labelClass}>{t('page.confirmPassword')}</span>
+      <PasswordInput inputRef={confirmRef} className={inputClass} value={confirm} onChange={e => onConfirm(e.target.value)}
+        autoComplete="new-password" label={t('page.confirmPassword')} describedBy={rulesId}
+        invalid={!!confirm && pwLength(confirm) >= pwLength(password) && confirm !== password} disabled={disabled}/></label>
+    <PasswordRules id={rulesId} password={password} confirm={confirm} current={current}/>
+  </>;
+}
+
+/* Le focus ne peut pas aller sur un champ désactivé pendant l'envoi : on
+   mémorise la cible et on l'applique dès que le formulaire est réactivé. */
+function useFocusAfterBusy(busy) {
+  const target = React.useRef(null);
+  useEffect(() => {
+    if (busy || !target.current) return;
+    const el = target.current.current; target.current = null;
+    if (el) { el.focus(); if (typeof el.select === 'function') el.select(); }
+  });
+  return ref => { target.current = ref; };
+}
+
+function useCountdown() {
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => { const timer = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(timer); }, []);
+  // Date.now() plutôt que `now` : l'intervalle ne sert qu'à redessiner.
+  return (until) => now && Math.max(0, Math.ceil(((until || 0) - Date.now()) / 1000));
+}
+function formatSeconds(total) { return Math.floor(total / 60) + ':' + String(total % 60).padStart(2, '0'); }
+
+/* Oubli par e-mail : l'ERP envoie un lien d'une heure. La réponse reste
+   neutre (aucune révélation de compte), mais le client voit où le lien est
+   parti, ce qu'il doit faire, et peut renvoyer sans tout ressaisir. */
+function EmailPasswordReset({ initialEmail = '', onBack, onUseSms }) {
+  const { t } = wsUseT();
+  const [email, setEmail] = useState(initialEmail);
+  const [sentTo, setSentTo] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+  const [retryAt, setRetryAt] = useState(0);
+  const left = useCountdown();
+  const cooldown = left(retryAt);
+  const inputRef = React.useRef(null);
+  async function send(target) {
+    const value = String(target || '').trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) { setError(t('error.email')); inputRef.current?.focus(); return; }
+    if (busy || Date.now() < retryAt) return;
+    setBusy(true); setError(''); setNotice('');
+    try {
+      const r = window.WSAuth ? await window.WSAuth.resetRequest({ email: value }) : SRV_REQUIRED('de réinitialisation');
+      if (r.ok) { setNotice(sentTo ? t('pw.resent') : ''); setSentTo(value); setRetryAt(Date.now() + 60000); return; }
+      setError(r.error || t('error.send'));
+    } catch (_) { setError(t('error.network')); }
+    finally { setBusy(false); }
+  }
+  if (sentTo) return <div className="ws-form ws-pw-flow">
+    <p className="ws-modal__lede" role="status">{t('ui.resetSent')}</p>
+    <p className="ws-pw-sent">{t('pw.sentTo')} <strong>{sentTo}</strong></p>
+    <ol className="ws-pw-steps">
+      <li>{t('pw.stepOpen')}</li>
+      <li>{t('pw.stepChoose')}</li>
+      <li>{t('pw.stepSpam')}</li>
+    </ol>
+    {error && <p className="ws-form__err" role="alert">{wsMessage(error)}</p>}
+    {notice && <p className="ws-form__hint" role="status">{notice}</p>}
+    <button type="button" className="ws-cta ws-cta--block" onClick={onBack}>{t('ui.backLogin')}</button>
+    <button type="button" className="ws-linkbtn" disabled={busy || cooldown > 0} onClick={() => send(sentTo)}>
+      {busy ? t('ui.sending') : cooldown > 0 ? t('pw.resendIn', { seconds: cooldown }) : t('pw.resendLink')}</button>
+    <button type="button" className="ws-linkbtn" disabled={busy} onClick={() => { setSentTo(''); setError(''); setNotice(''); }}>{t('ui.otherEmail')}</button>
+    {onUseSms && <button type="button" className="ws-linkbtn" onClick={onUseSms}>{t('pw.trySms')}</button>}
+  </div>;
+  return <form className="ws-form ws-pw-flow" onSubmit={e => { e.preventDefault(); send(email); }} noValidate>
+    <p className="ws-modal__lede">{t('ui.resetHint')}</p>
+    <label className="ws-field"><span>{t('form.email')}</span>
+      <input ref={inputRef} type="email" value={email} onChange={e => { setEmail(e.target.value); setError(''); }}
+        autoComplete="email" inputMode="email" autoFocus aria-invalid={!!error || undefined} disabled={busy}/></label>
+    {error && <p className="ws-form__err" role="alert">{wsMessage(error)}</p>}
+    <button type="submit" className="ws-cta ws-cta--block" disabled={busy || cooldown > 0}>{busy ? t('ui.sending') : t('ui.sendLink')}</button>
+    <button type="button" className="ws-linkbtn" disabled={busy} onClick={() => onBack()}>{t('ui.backLogin')}</button>
+  </form>;
+}
+
+function SmsPasswordReset({ onBack, onDone, initialPhone = '', initialPrefix = '+32' }) {
+  const { t } = wsUseT();
+  const [phone, setPhone] = useState(initialPhone);
+  const [prefix, setPrefix] = useState(initialPrefix || '+32');
   const [request, setRequest] = useState(null);
+  const [sentTo, setSentTo] = useState('');
   const [code, setCode] = useState('');
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
@@ -3071,68 +3200,96 @@ function SmsPasswordReset({ onBack }) {
   const [error, setError] = useState('');
   const [done, setDone] = useState(false);
   const [retryAt, setRetryAt] = useState(0);
-  const [now, setNow] = useState(Date.now());
+  const [expiresAt, setExpiresAt] = useState(0);
+  const left = useCountdown();
+  const focusLater = useFocusAfterBusy(busy);
   const mounted = React.useRef(true);
   const inFlight = React.useRef(false);
-  useEffect(() => {
-    mounted.current = true;
-    const timer = setInterval(() => setNow(Date.now()), 1000);
-    return () => { mounted.current = false; clearInterval(timer); };
-  }, []);
-  const cooldown = Math.max(0, Math.ceil((retryAt - now) / 1000));
+  const phoneRef = React.useRef(null), codeRef = React.useRef(null), passwordRef = React.useRef(null), confirmRef = React.useRef(null), doneRef = React.useRef(null);
+  useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
+  useEffect(() => { if (!request) phoneRef.current?.focus(); }, [request]);
+  useEffect(() => { if (done) doneRef.current?.focus(); }, [done]);
+  const cooldown = left(retryAt);
+  const codeLeft = request ? left(expiresAt) : 0;
   const errorText = (value) => t(['SMS_RESET_PHONE', 'SMS_RESET_LIMIT', 'SMS_RESET_INVALID', 'SMS_RESET_PASSWORD'].includes(value) ? 'smsReset.' + value : 'smsReset.SMS_RESET_UNAVAILABLE');
   async function send(event) {
     event?.preventDefault();
     if (inFlight.current || Date.now() < retryAt) return;
+    if (!String(phone).replace(/\D/g, '')) { setError(errorText('SMS_RESET_PHONE')); phoneRef.current?.focus(); return; }
     inFlight.current = true; setBusy(true); setError('');
     try {
       const result = await window.WSAuth.otpRequest({ phone, phonePrefix: prefix });
       if (!mounted.current) return;
       // Even transport failures may mean a message was sent: never immediately retry.
-      setRetryAt(Date.now() + (result.retry_after || 60) * 1000); setNow(Date.now());
-      if (!result.ok) { setError(errorText(result.error)); return; }
-      setRequest(result); setCode('');
+      setRetryAt(Date.now() + (result.retry_after || 60) * 1000);
+      if (!result.ok) { setError(errorText(result.error)); focusLater(phoneRef); return; }
+      setRequest(result); setCode(''); setSentTo(`${prefix} ${String(phone).trim()}`);
+      setExpiresAt(Date.now() + (result.expires_in || 180) * 1000);
+      focusLater(codeRef);
     } catch { if (mounted.current) setError(errorText('SMS_RESET_UNAVAILABLE')); }
     finally { inFlight.current = false; if (mounted.current) setBusy(false); }
   }
   async function save(event) {
     event.preventDefault();
     if (inFlight.current) return;
-    if ([...password].length < 4 || password !== confirm) { setError(errorText('SMS_RESET_PASSWORD')); return; }
+    if (!/^\d{6}$/.test(code)) { setError(t('pw.codeIncomplete')); codeRef.current?.focus(); return; }
+    const problem = pwProblem(password, confirm);
+    if (problem) { setError(t(problem === 'length' ? 'error.passwordLength' : 'error.passwordMismatch')); (problem === 'length' ? passwordRef : confirmRef).current?.focus(); return; }
     inFlight.current = true; setBusy(true); setError('');
     try {
       const result = await window.WSAuth.otpSetPassword({ requestToken: request.request_token, code, password, passwordConfirm: confirm });
       if (!mounted.current) return;
       if (result.ok) { setDone(true); setPassword(''); setConfirm(''); setCode(''); setRequest(null); }
-      else setError(errorText(result.error));
+      else { setError(errorText(result.error)); if (result.error === 'SMS_RESET_INVALID') focusLater(codeRef); }
     } catch { if (mounted.current) setError(errorText('SMS_RESET_UNAVAILABLE')); }
     finally { inFlight.current = false; if (mounted.current) setBusy(false); }
   }
-  if (done) return <div className="ws-form"><p role="status">{t('smsReset.success')}</p><button type="button" className="ws-cta ws-cta--block" onClick={onBack}>{t('ui.backLogin')}</button></div>;
-  return <form className="ws-form" onSubmit={request ? save : send}>
-    <p className="ws-modal__lede" role="status">{t(request ? 'smsReset.sent' : 'smsReset.hint')}</p>
-    {!request && <div className="ws-form__row2">
-      <label className="ws-field"><span>{t('smsReset.prefix')}</span><input type="tel" value={prefix} maxLength={4} required pattern="[+]?[0-9]{1,3}" onChange={e => setPrefix(e.target.value)} autoComplete="tel-country-code" disabled={busy}/></label>
-      <label className="ws-field"><span>{t('form.phone')}</span><input type="tel" value={phone} required maxLength={32} onChange={e => { setPhone(e.target.value); setError(''); }} autoComplete="tel-national" disabled={busy}/></label>
-    </div>}
+  if (done) return <div className="ws-form">
+    <p className="ws-pw-done" role="status"><span aria-hidden="true">✓</span> {t('smsReset.success')}</p>
+    <button ref={doneRef} type="button" className="ws-cta ws-cta--block" onClick={() => (onDone || onBack)({ method: 'phone', phone: String(phone).trim(), phonePrefix: prefix })}>{t('pw.loginNow')}</button>
+  </div>;
+  return <form className="ws-form ws-pw-flow" onSubmit={request ? save : send} noValidate>
+    <p className="ws-modal__lede" role="status">{request ? t('smsReset.sent') : t('smsReset.hint')}</p>
+    {!request && <label className="ws-field"><span>{t('form.phone')}</span>
+      <span className="ws-phone">
+        <PhonePrefixSelect value={prefix} onChange={e => setPrefix(e.target.value)} label={t('smsReset.prefix')}/>
+        <input ref={phoneRef} type="tel" value={phone} required maxLength={32} inputMode="tel" placeholder="470 00 00 02"
+          onChange={e => { const next = splitPhoneInput(e.target.value, prefix); setPrefix(next.phonePrefix); setPhone(next.phone); setError(''); }}
+          autoComplete="tel-national" disabled={busy}/>
+      </span>
+    </label>}
     {request && <>
-      <label className="ws-field"><span>{t('smsReset.code')}</span><input inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} required value={code} onChange={e => setCode(e.target.value.replace(/[^0-9]/g, ''))} autoFocus disabled={busy}/></label>
-      <label className="ws-field"><span>{t('acc.newPassword')}</span><input type="password" autoComplete="new-password" minLength={4} required value={password} onChange={e => setPassword(e.target.value)} disabled={busy}/></label>
-      <label className="ws-field"><span>{t('acc.confirmPassword')}</span><input type="password" autoComplete="new-password" minLength={4} required value={confirm} onChange={e => setConfirm(e.target.value)} disabled={busy}/></label>
+      <p className="ws-pw-sent">{t('pw.codeSentTo')} <strong>{sentTo}</strong></p>
+      <label className="ws-field"><span>{t('smsReset.code')}</span>
+        <input ref={codeRef} className="ws-pw-code" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} required value={code}
+          onChange={e => { const next = e.target.value.replace(/[^0-9]/g, '').slice(0, 6); setCode(next); setError(''); if (next.length === 6 && code.length < 6) passwordRef.current?.focus(); }}
+          aria-describedby="ws-sms-code-help" disabled={busy}/>
+        <small id="ws-sms-code-help" className={'ws-field__help' + (codeLeft === 0 ? ' is-expired' : '')}>
+          {codeLeft > 0 ? t('pw.codeValid', { time: formatSeconds(codeLeft) }) : t('pw.codeExpired')}</small>
+      </label>
+      <NewPasswordFields password={password} confirm={confirm} onPassword={v => { setPassword(v); setError(''); }} onConfirm={v => { setConfirm(v); setError(''); }}
+        passwordRef={passwordRef} confirmRef={confirmRef} disabled={busy} rulesId="ws-sms-pw-rules"/>
     </>}
     {error && <p className="ws-form__err" role="alert">{error}</p>}
     <button type="submit" className="ws-cta ws-cta--block" disabled={busy || (!request && cooldown > 0)}>{busy ? t('smsReset.working') : t(request ? 'smsReset.save' : 'smsReset.send')}</button>
-    {cooldown > 0 && <p>{t('smsReset.retry', { seconds: cooldown })}</p>}
-    {request && <button type="button" className="ws-linkbtn" disabled={busy || cooldown > 0} onClick={send}>{t('smsReset.resend')}</button>}
+    {!request && cooldown > 0 && <p className="ws-form__hint">{t('smsReset.retry', { seconds: cooldown })}</p>}
+    {request && <button type="button" className="ws-linkbtn" disabled={busy || cooldown > 0} onClick={send}>
+      {cooldown > 0 ? t('pw.resendCodeIn', { seconds: cooldown }) : t('smsReset.resend')}</button>}
     {request && <button type="button" className="ws-linkbtn" disabled={busy} onClick={() => { setRequest(null); setCode(''); setPassword(''); setConfirm(''); setError(''); }}>{t('smsReset.otherPhone')}</button>}
-    <button type="button" className="ws-linkbtn" disabled={busy} onClick={onBack}>{t('ui.backLogin')}</button>
+    <button type="button" className="ws-linkbtn" disabled={busy} onClick={() => onBack()}>{t('ui.backLogin')}</button>
   </form>;
 }
 
 function LoginModal({ open, onClose, onLogin, onRegister, onGoToAccount, shopId, initialTab = 'login', invitationRegistration = false }) {
   const { t } = wsUseT();
   const [tab, setTab] = useState('login');
-  useEffect(() => { if (open) { setTab(initialTab); setForgot(false); setErr(''); } }, [open, initialTab]);
+  useEffect(() => {
+    if (!open) return;
+    // ?auth=forgot (lien « Demander un nouveau lien » de la page reset) ouvre
+    // directement l'écran d'oubli.
+    setTab(initialTab === 'register' ? 'register' : 'login');
+    setForgot(initialTab === 'forgot'); setForgotChannel('email'); setErr(''); setLoginNotice('');
+  }, [open, initialTab]);
   const [form, setForm] = useState({ identifier: '', email: '', phone: '', phonePrefix: '+32', password: '', firstName: '', lastName: '', postalCode: '', locality: '', authMethod: 'email' });
   const [err, setErr] = useState('');
   const [canResendActivation, setCanResendActivation] = useState(false);
@@ -3153,7 +3310,10 @@ function LoginModal({ open, onClose, onLogin, onRegister, onGoToAccount, shopId,
   const [forgot, setForgot] = useState(false);
   const [forgotChannel, setForgotChannel] = useState('email');
   const [forgotIdent, setForgotIdent] = useState('');
-  const [forgotSent, setForgotSent] = useState(false);
+  const [loginNotice, setLoginNotice] = useState('');
+  const loginPasswordRef = React.useRef(null);
+  const [focusLoginPassword, setFocusLoginPassword] = useState(0);
+  useEffect(() => { if (focusLoginPassword && !forgot) loginPasswordRef.current?.focus(); }, [focusLoginPassword, forgot]);
   const [cpOpts, setCpOpts] = useState([]);      // localités du CP saisi (validation « localité choisie »)
   /* Reconnaissance par la boutique : l'inscription a trouvé une fiche au même
      numéro. On ne referme PAS la fenêtre tant que le client n'a pas répondu
@@ -3234,18 +3394,24 @@ function LoginModal({ open, onClose, onLogin, onRegister, onGoToAccount, shopId,
     setLienEtat('pending');
   }
 
-  function fermerOubli() { setForgot(false); setForgotSent(false); setTab('login'); setErr(''); }
-  async function demanderLienReset() {
-    setErr('');
-    const email = (forgotIdent || '').trim();
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { setErr(wsText("error.email")); return; }
-    setLoading(true);
-    try {
-      const r = window.WSAuth ? await window.WSAuth.resetRequest({ email }) : SRV_REQUIRED('de réinitialisation');
-      if (r.ok) { setForgotSent(true); return; }
-      setErr(r.error || wsText("error.send"));
-    } catch (_) { setErr(wsText("error.network")); }
-    finally { setLoading(false); }
+  /* Ouvre « Mot de passe oublié » sur le bon canal : le client qui se
+     connectait par téléphone arrive sur le SMS avec son numéro, celui qui
+     tapait son e-mail le retrouve déjà saisi. */
+  function ouvrirOubli() {
+    const byPhone = form.authMethod === 'phone';
+    setForgotChannel(byPhone ? 'sms' : 'email');
+    setForgotIdent(!byPhone && (form.identifier || '').includes('@') ? form.identifier.trim() : '');
+    setForgot(true); setErr(''); setLoginNotice('');
+  }
+  /* Retour à la connexion. Après un changement par SMS, le numéro est
+     pré-rempli et le focus va directement au mot de passe. */
+  function fermerOubli(result) {
+    setForgot(false); setTab('login'); setErr('');
+    if (result && result.method === 'phone') {
+      setForm(f => ({ ...f, authMethod: 'phone', phonePrefix: result.phonePrefix || f.phonePrefix, identifier: result.phone || '', password: '' }));
+      setLoginNotice(wsText('pw.loginWithNew'));
+      setFocusLoginPassword(n => n + 1);
+    } else setLoginNotice('');
   }
 
   async function goToRegisteredAccount() {
@@ -3334,25 +3500,15 @@ function LoginModal({ open, onClose, onLogin, onRegister, onGoToAccount, shopId,
       ) : forgot ? (
         <>
           <h2 className="ws-modal__title">{wsText("ui.forgotTitle")}</h2>
-          <div className="ws-tabs">
-            <button type="button" className={`ws-tab${forgotChannel === 'email' ? ' is-active' : ''}`} onClick={() => { setForgotChannel('email'); setErr(''); }}>{wsText('form.email')}</button>
-            <button type="button" className={`ws-tab${forgotChannel === 'sms' ? ' is-active' : ''}`} onClick={() => { setForgotChannel('sms'); setErr(''); }}>SMS</button>
+          <p className="ws-pw-channel-label" id="ws-pw-channel">{t('pw.channelQuestion')}</p>
+          <div className="ws-tabs" role="tablist" aria-labelledby="ws-pw-channel">
+            <button type="button" role="tab" aria-selected={forgotChannel === 'email'} className={`ws-tab${forgotChannel === 'email' ? ' is-active' : ''}`} onClick={() => { setForgotChannel('email'); setErr(''); }}>{wsText('form.email')}</button>
+            <button type="button" role="tab" aria-selected={forgotChannel === 'sms'} className={`ws-tab${forgotChannel === 'sms' ? ' is-active' : ''}`} onClick={() => { setForgotChannel('sms'); setErr(''); }}>SMS</button>
           </div>
-          {forgotChannel === 'sms' ? <SmsPasswordReset onBack={fermerOubli}/> : <>
-          <p className="ws-modal__lede">{forgotSent
-            ? wsText("ui.resetSent")
-            : wsText("ui.resetHint")}</p>
-          <div className="ws-form">
-            {!forgotSent && (
-              <label className="ws-field"><span>{wsText("form.email")}</span>
-                <input type="email" value={forgotIdent} onChange={(e) => { setForgotIdent(e.target.value); setErr(''); }} autoComplete="email" autoFocus/></label>
-            )}
-            {err && <p className="ws-form__err">{wsMessage(err)}</p>}
-            {!forgotSent && <button type="button" className="ws-cta ws-cta--block" disabled={loading} onClick={demanderLienReset}>{loading ? wsText('ui.sending') : wsText("ui.sendLink")}</button>}
-            {forgotSent && <button type="button" className="ws-linkbtn" disabled={loading} onClick={() => setForgotSent(false)}>{wsText("ui.otherEmail")}</button>}
-            <button type="button" className="ws-linkbtn" onClick={fermerOubli}>{wsText("ui.backLogin")}</button>
-          </div>
-          </>}
+          {forgotChannel === 'sms'
+            ? <SmsPasswordReset key="sms" onBack={fermerOubli} onDone={fermerOubli}
+                initialPhone={form.authMethod === 'phone' ? form.identifier : (form.phone || '')} initialPrefix={form.phonePrefix}/>
+            : <EmailPasswordReset key="email" initialEmail={forgotIdent} onBack={fermerOubli} onUseSms={() => setForgotChannel('sms')}/>}
         </>
       ) : (
       <>
@@ -3370,7 +3526,7 @@ function LoginModal({ open, onClose, onLogin, onRegister, onGoToAccount, shopId,
               <label className="ws-field"><span>{t('form.lastName')}</span><input value={form.lastName} onChange={(e) => set('lastName', e.target.value)} autoComplete="family-name"/></label>
             </div>
             <label className="ws-field"><span>{t('form.email')}</span><input type="email" value={form.email} onChange={(e) => set('email', e.target.value)} autoComplete="email"/></label>
-            <label className="ws-field"><span>{t('auth.password')}</span><input type="password" value={form.password} onChange={(e) => set('password', e.target.value)} autoComplete="new-password" minLength={4} aria-describedby="ws-pwd-help"/><small id="ws-pwd-help" className="ws-field__help">{t('auth.min4')}</small></label>
+            <label className="ws-field"><span>{t('auth.password')}</span><PasswordInput value={form.password} onChange={(e) => set('password', e.target.value)} autoComplete="new-password" describedBy="ws-pwd-help" label={t('auth.password')}/><small id="ws-pwd-help" className="ws-field__help">{t('auth.min4')}</small></label>
             <label className="ws-field"><span>{t('form.phone')}</span>
               <span className="ws-phone">
                 <PhonePrefixSelect value={form.phonePrefix} onChange={(e) => set('phonePrefix', e.target.value)} label={t('form.phonePrefix')}/>
@@ -3398,10 +3554,11 @@ function LoginModal({ open, onClose, onLogin, onRegister, onGoToAccount, shopId,
                 <input type="email" value={form.identifier} onChange={(e) => set('identifier', e.target.value)} autoComplete="username"/>
               )}
             </label>
-            <label className="ws-field"><span>{t('auth.password')}</span><input type="password" value={form.password} onChange={(e) => set('password', e.target.value)} autoComplete="current-password"/></label>
-            <button type="button" className="ws-linkbtn" onClick={() => { setForgot(true); setForgotSent(false); setForgotIdent(form.identifier || ''); setErr(''); }}>{wsText("ui.forgotLink")}</button>
+            <label className="ws-field"><span>{t('auth.password')}</span><PasswordInput inputRef={loginPasswordRef} value={form.password} onChange={(e) => { set('password', e.target.value); setLoginNotice(''); }} autoComplete="current-password" label={t('auth.password')}/></label>
+            <button type="button" className="ws-linkbtn" onClick={ouvrirOubli}>{wsText("ui.forgotLink")}</button>
           </>
         )}
+        {loginNotice && tab === 'login' && <p className="ws-pw-done" role="status"><span aria-hidden="true">✓</span> {loginNotice}</p>}
         {err && <p className="ws-form__err" role="alert">{wsMessage(err)}</p>}
         {canResendActivation && tab === 'register' && <button type="button" className="ws-linkbtn" onClick={() => { setActivation({ email: form.email, existing: true }); setErr(''); }}>{t('activation.resend')}</button>}
         {tab !== 'login' && <p className="ws-registration-privacy">{wsText("privacy.notice")} <PolicyLinks/></p>}
@@ -3788,15 +3945,41 @@ function AccountModal({ open, requestedTab, requestedReceipt, onReceiptHandled, 
     } catch (_) { setCompanyErr(wsText('error.billingUnlink')); }
     finally { setCompanyBusy(false); }
   }
-  const canSavePassword = !pwBusy && !!pw0 && pw1.length >= 4 && pw1 === pw2;
+  const pwCurrentRef = React.useRef(null), pwNewRef = React.useRef(null), pwConfirmRef = React.useRef(null);
+  const [pwResetSentAt, setPwResetSentAt] = useState(0);
+  const focusPwLater = useFocusAfterBusy(pwBusy);
   async function savePassword(event) {
     event.preventDefault();
-    if (!canSavePassword) return;
+    if (pwBusy) return;
+    // Bouton toujours actif : un clic dit CE qui manque et place le curseur
+    // sur le champ à corriger, au lieu d'un bouton grisé muet.
+    if (!pw0) { setPwMsg({ ok: false, text: wsText('pw.currentRequired') }); pwCurrentRef.current?.focus(); return; }
+    const problem = pwProblem(pw1, pw2, pw0);
+    if (problem) {
+      setPwMsg({ ok: false, text: wsText(problem === 'length' ? 'error.passwordLength' : problem === 'different' ? 'pw.sameAsCurrent' : 'error.passwordMismatch') });
+      (problem === 'match' ? pwConfirmRef : pwNewRef).current?.focus(); return;
+    }
     setPwBusy(true); setPwMsg(null);
-    const r = await window.WSAuth.changePassword({ currentPassword: pw0, password: pw1 });
-    setPwBusy(false);
-    if (r.ok) { setPwMsg({ ok: true, text: wsText("ui.passwordUpdated") }); setPw0(''); setPw1(''); setPw2(''); }
-    else setPwMsg({ ok: false, text: r.error || wsText("error.generic") });
+    try {
+      const r = await window.WSAuth.changePassword({ currentPassword: pw0, password: pw1 });
+      if (r.ok) { setPwMsg({ ok: true, text: wsText("ui.passwordUpdated") }); setPw0(''); setPw1(''); setPw2(''); }
+      else { setPwMsg({ ok: false, text: r.error || wsText("error.generic") }); focusPwLater(pwCurrentRef); }
+    } catch (_) { setPwMsg({ ok: false, text: wsText('error.network') }); }
+    finally { setPwBusy(false); }
+  }
+  /* « Mot de passe actuel oublié ? » depuis le compte : le lien part vers
+     l'e-mail du compte, sans déconnexion ni ressaisie. */
+  async function sendPasswordResetFromAccount() {
+    if (pwBusy) return;
+    if (user?.email && Date.now() - pwResetSentAt < 60000) { setPwMsg({ ok: true, text: wsText('pw.accountLinkSent', { email: user.email }) }); return; }
+    if (!user?.email) { setPwMsg({ ok: false, text: wsText('pw.noEmailOnAccount') }); return; }
+    setPwBusy(true); setPwMsg(null);
+    try {
+      const r = await window.WSAuth.resetRequest({ email: user.email });
+      if (r.ok) { setPwResetSentAt(Date.now()); setPwMsg({ ok: true, text: wsText('pw.accountLinkSent', { email: user.email }) }); }
+      else setPwMsg({ ok: false, text: r.error || wsText('error.send') });
+    } catch (_) { setPwMsg({ ok: false, text: wsText('error.network') }); }
+    finally { setPwBusy(false); }
   }
 
   // re-sync the form whenever a different user is loaded into the modal
@@ -4155,30 +4338,28 @@ function AccountModal({ open, requestedTab, requestedReceipt, onReceiptHandled, 
       <AccFold title={t('acc.security')}>
       <form className="ws-acc__section" onSubmit={savePassword}>
         <div className="ws-acc__section-h">{t('acc.security')}</div>
+        <p className="ws-acc__row-sub ws-pw-intro">{t('pw.accountIntro')}</p>
         <div className="ws-acc__form">
+          <div className="ws-acc__field--full ws-pw-current">
           <label className="ws-acc__field">
             <span className="ws-acc__field-label">{wsText("ui.currentPassword")}</span>
-            <input type="password" name="current-password" className="ws-acc__input" value={pw0}
-              onChange={(e) => setPw0(e.target.value)} autoComplete="current-password" />
+            <PasswordInput inputRef={pwCurrentRef} name="current-password" className="ws-acc__input" value={pw0}
+              onChange={(e) => { setPw0(e.target.value); setPwMsg(null); }} autoComplete="current-password" label={wsText('ui.currentPassword')} disabled={pwBusy}/>
           </label>
-          <label className="ws-acc__field">
-            <span className="ws-acc__field-label">{t('acc.newPassword')}</span>
-            <input type="password" name="new-password" className="ws-acc__input" value={pw1}
-              onChange={(e) => setPw1(e.target.value)} autoComplete="new-password" />
-          </label>
-          <label className="ws-acc__field">
-            <span className="ws-acc__field-label">{t('acc.confirmPassword')}</span>
-            <input type="password" name="confirm-password" className="ws-acc__input" value={pw2}
-              onChange={(e) => setPw2(e.target.value)} autoComplete="new-password" />
-          </label>
+          <button type="button" className="ws-linkbtn ws-pw-forgot" disabled={pwBusy} onClick={sendPasswordResetFromAccount}>{t('pw.forgotCurrent')}</button>
+          </div>
+          <NewPasswordFields password={pw1} confirm={pw2} current={pw0}
+            onPassword={(v) => { setPw1(v); setPwMsg(null); }} onConfirm={(v) => { setPw2(v); setPwMsg(null); }}
+            passwordRef={pwNewRef} confirmRef={pwConfirmRef} disabled={pwBusy}
+            fieldClass="ws-acc__field" labelClass="ws-acc__field-label" inputClass="ws-acc__input" rulesId="ws-acc-pw-rules"/>
         </div>
         {pwMsg && (
-          <p className={'ws-acc__vat-msg ' + (pwMsg.ok ? 'ws-acc__vat-msg--ok' : 'ws-acc__vat-msg--err')}>
+          <p className={'ws-acc__vat-msg ' + (pwMsg.ok ? 'ws-acc__vat-msg--ok' : 'ws-acc__vat-msg--err')} role={pwMsg.ok ? 'status' : 'alert'}>
             {pwMsg.ok ? '✓ ' : '⚠ '}{wsMessage(pwMsg.text)}
           </p>
         )}
         <div className="ws-acc__form-foot">
-          <button type="submit" className="ws-cta" disabled={!canSavePassword}> {wsText("ui.changePassword")} </button>
+          <button type="submit" className="ws-cta" disabled={pwBusy}> {pwBusy ? wsText('ui.saving') : wsText("ui.changePassword")} </button>
         </div>
       </form>
       </AccFold>
@@ -5561,6 +5742,23 @@ function ShopFrame({ variant }) {
       p.delete('handoff');
       const qs = p.toString();
       window.history.replaceState({}, '', window.location.pathname + (qs ? '?' + qs : '') + window.location.hash);
+    } catch (_) {}
+  }, []);
+  /* ?auth=login|forgot|register : la page « Nouveau mot de passe » (et les
+     e-mails) ramènent directement sur la bonne fenêtre, sans chercher le
+     bouton « Se connecter ». Le paramètre est retiré de l'adresse aussitôt. */
+  React.useEffect(() => {
+    try {
+      const p = new URLSearchParams(window.location.search);
+      const wanted = p.get('auth');
+      if (!wanted) return;
+      p.delete('auth');
+      const qs = p.toString();
+      window.history.replaceState(window.history.state, '', window.location.pathname + (qs ? '?' + qs : '') + window.location.hash);
+      if (!['login', 'forgot', 'register'].includes(wanted)) return;
+      const open = () => { setAuthInitialTab(wanted); setAuthOpen(true); };
+      // Déjà connecté (autre onglet, session restaurée) : rien à ouvrir.
+      Promise.resolve(window.WSAuth?.me?.()).then(u => { if (!u?.id) open(); }, open);
     } catch (_) {}
   }, []);
   // Restauration de la session au chargement. Le jeton était bien écrit dans
