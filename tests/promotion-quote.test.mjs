@@ -432,3 +432,18 @@ test('multiple selections retain group and line identity in quote, checkout and 
   assert.equal(rows[0].promotionDiscount,3);assert.equal(context.wsQuoteTotals(result).total,24);
   assert.deepEqual(JSON.parse(JSON.stringify(context.wsRemoveBasketLines(basket,['a']))),[basket[1]]);
 });
+
+test('personal share is not counted twice with a promotion or voucher', () => {
+  for (const voucher of [null, {code:'SAVE',valid:true,matches_cart:true}]) {
+    const totals = context.wsQuoteTotals({
+      ...quote(voucher),
+      totals: {gross_before_discount:'29.00', discount:'6.96', gross_after_discount:'22.04'},
+      discount_selection: {personal_discount_value:'1.16', personal_discount_percent:'5'}
+    }, 0);
+    assert.equal(totals.personal, 1.16);
+    assert.equal(totals.personalPercent, 5);
+    assert.equal(totals.remise, voucher ? 0 : 5.80);
+    assert.equal(totals.bon, voucher ? 5.80 : 0);
+    assert.equal(totals.total, 22.04);
+  }
+});

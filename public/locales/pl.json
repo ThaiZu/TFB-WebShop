@@ -1115,6 +1115,7 @@
   "smsReset.SMS_RESET_INVALID": "Kod jest nieprawidłowy, wygasł albo został już wykorzystany. Sprawdź kod lub poproś o nowy.",
   "smsReset.SMS_RESET_PASSWORD": "Hasło musi mieć co najmniej 4 znaki. Oba hasła muszą być identyczne.",
   "smsReset.SMS_RESET_UNAVAILABLE": "Usługa SMS jest chwilowo niedostępna. Spróbuj później lub skontaktuj się ze sklepem.",
+  "sum.personalDiscount": "Rabat klienta",
   "sum.weekdayDiscount": "Rabat za dzień realizacji",
   "sum.weekdayDiscountMinimum": "Rabat za dzień realizacji od {amount}; brakuje {remaining}.",
   "pd.loadingOptions": "Ładowanie opcji i promocji…",
