@@ -1332,5 +1332,8 @@
   "pw.noEmailOnAccount": "Brak e-maila na tym koncie. Wyloguj się i użyj „Nie pamiętasz hasła?” przez SMS.",
   "pw.currentRequired": "Wpisz obecne hasło.",
   "pw.sameAsCurrent": "Nowe hasło musi różnić się od obecnego.",
-  "page.requestNewLink": "Poproś o nowy link"
+  "page.requestNewLink": "Poproś o nowy link",
+  "pregnancy.check": "Dla kobiety w ciąży",
+  "pregnancy.hint": "Przygotujemy deskę z serów z mleka pasteryzowanego, bez surowych wędlin.",
+  "pregnancy.line": "Wersja dla kobiety w ciąży"
 }

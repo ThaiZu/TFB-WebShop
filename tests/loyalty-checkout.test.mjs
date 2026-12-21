@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 import {transformSync} from 'esbuild';
 import {basketShoppingContext,normaliseShoppingContext} from '../webshop-office-context.js';
+import {orderNoteWithPregnancy} from '../webshop-pregnancy-option.js';
 const bundle=fs.readFileSync(new URL('../webshop-full-bundle.jsx',import.meta.url),'utf8');
 const code=transformSync(bundle.slice(bundle.indexOf('function CheckoutWizard('),bundle.indexOf('function CheckoutStep1(')),{loader:'jsx'}).code;
 const billing=fs.readFileSync(new URL('../webshop-billing.jsx',import.meta.url),'utf8');
@@ -24,7 +25,7 @@ function setup({method='voucher',rejectFirst=true}={}) {
  const window={WSI18n:{getLang:()=> 'pl'},WSQuote:{quote:async()=>{quotes++;return quote;}},WSOrders:{
   place:async payload=>{calls.push(JSON.parse(JSON.stringify(payload)));if(failure){const error=failure;failure=null;throw error;}return {orderRef:'WEB-TEST',total:method==='voucher'?0:1,paymentType:method,paymentStatus:method==='voucher'?'paid':'pending'};},
   pay:async ref=>{payments.push(ref);return {status:'paid'};}}};
- const context={isMenuUnavailable,React,useState,useEffect:()=>{},window,basketShoppingContext,normaliseShoppingContext,
+ const context={isMenuUnavailable,React,useState,useEffect:()=>{},window,basketShoppingContext,normaliseShoppingContext,orderNoteWithPregnancy,
   wsUseT:()=>({t:key=>key}),wsText:key=>key,wsMessage:v=>v,wsCurrency:String,wsNumber:String,
   wsQuoteTotals:q=>q?{bon:0,sousTotal:Number(q.totals.gross_after_discount),total:Number(q.totals.gross_after_discount)}:null,
   wsQuoteLineKey:line=>'web-'+line.line,wsCheckoutQuoteComparable:q=>q,wsSelectedAutomaticPromotionId:()=>null,wsTap:fn=>({onClick:fn}),usePaymentMethods:()=>[{id:'stripe',method:'stripe',family:'stripe',label:'Card'}],

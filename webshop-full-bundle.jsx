@@ -2,6 +2,7 @@ import {planVoucherBasket} from './webshop-voucher-basket.js';
 import {PersonalLoyalty} from './webshop-personal-loyalty.jsx';
 import { searchProducts } from './webshop-product-search.js';
 import { productInformation } from './webshop-product-information.js';
+import { pregnancyOptionApplies, orderNoteWithPregnancy } from './webshop-pregnancy-option.js';
 import './webshop-product-search.css';
 import {ShopPhoto} from './webshop-shop-photo.jsx';
 import {useVoucherActivation} from './webshop-voucher-activation.js';
@@ -1015,6 +1016,7 @@ function ProductDetail({ open, product, mode, activeVoucher, onClose, onAdd, onP
     return out;
   }, [product]);
   const [personalChoices, setPersonalChoices] = React.useState([]);
+  const [pregnancy, setPregnancy] = React.useState(false); // plateaux fromage, version femme enceinte
   const [sel, setSel]                 = React.useState(initSelections);
   const [bundleId, setBundleId]       = React.useState(null);
   const [bundleSlots, setBundleSlots] = React.useState({});
@@ -1061,6 +1063,7 @@ function ProductDetail({ open, product, mode, activeVoucher, onClose, onAdd, onP
   React.useEffect(() => {
     setSel(initSelections);
     setPersonalChoices([]);
+    setPregnancy(false);
     setUpsellIds({});
     setQty(1);
     setOfferOn(false);   // le produit seul par défaut ; le bundle se choisit
@@ -1171,6 +1174,10 @@ function ProductDetail({ open, product, mode, activeVoucher, onClose, onAdd, onP
   const offerPicked = offerOn && !!bundleOffer;
   const personalGroups = product?.personalization?.groups || [];
   const personalEnabled = !activeBundle && !selectedPromotion && !offerPicked && !portOpt?.id_product_portion && !product?.is_weighted;
+  // Pas sur un menu, un bundle ou une promotion : ces lignes sont recomposées
+  // ailleurs et le choix se perdrait.
+  const pregnancyEnabled = pregnancyOptionApplies(product) && !activeBundle && !selectedPromotion && !offerPicked;
+  const pregnancyChosen = pregnancyEnabled && pregnancy;
   const personalOptions = personalEnabled ? personalGroups.flatMap(g => g.options.filter(o => personalChoices.includes(o.id))) : [];
   const personalDelta = personalOptions.reduce((sum,o)=>sum+Number(o.price_delta),0);
   const unitTotal = offerPicked ? bundleOffer.price : (unit + bundleDelta + upsellDelta + personalDelta);
@@ -1357,7 +1364,8 @@ function ProductDetail({ open, product, mode, activeVoucher, onClose, onAdd, onP
         name: offerPicked ? bundleOffer.name : (activeBundle?.menu_id ? `${activeBundle.menu_name} · ${product.name}` : product.name) + (portOpt && portOpt.v !== 'entier' ? ', ' + portOpt.name : ''),
         qty,
         price: qty > 0 ? total / qty : (unit + bundleDelta + upsellDelta),
-        options: [...optionLabels.map((label) => ({ label })), ...personalOptions.map(o=>({label:o.name}))],
+        options: [...optionLabels.map((label) => ({ label })), ...personalOptions.map(o=>({label:o.name})), ...(pregnancyChosen ? [{ label: t('pregnancy.line') }] : [])],
+        ...(pregnancyChosen ? { pregnancy_safe: true } : {}),
         /* Composition du menu par IDENTIFIANTS, en plus des libelles d'affichage.
            Elle restait dans le composeur : le panier ne portait que des libelles,
            et la commande ne pouvait donc ecrire aucune ligne pour les choix du
@@ -1746,6 +1754,10 @@ function ProductDetail({ open, product, mode, activeVoucher, onClose, onAdd, onP
               <p>{t('personalization.exclusive')}</p>
             </div>}
             {(product?.personalization_error || product?.personalization?.unavailable) && <p role="alert">{t('personalization.unavailable')}</p>}
+            {pregnancyEnabled && <label className="pdm-pregnancy">
+              <input type="checkbox" checked={pregnancy} onChange={e => setPregnancy(e.target.checked)}/>
+              <span><strong>{t('pregnancy.check')}</strong><small>{t('pregnancy.hint')}</small></span>
+            </label>}
 
           </div>
 
@@ -4626,7 +4638,7 @@ function CheckoutWizard({ open, onClose, shop, mode, basket, quoteState, user, o
           : { slotId: slot, label: slot, date: deliveryDate },
         basket: basket.map((l, index) => ({ line_key: wsQuoteLineKey(l, index), shopping_context: normaliseShoppingContext(l.shopping_context), productId: l.productId, qty: l.qty, portion: l.portion || null, id_product_portion: l.id_product_portion ?? null, ...(l.weight_grams != null ? { weight_grams: l.weight_grams } : {}), note: l.note || null, options: l.options || [], bundleId: l.bundleId || null, bundleOfferId: l.bundleOfferId || null, bundleSlots: l.bundleSlots || {}, ...(l.promotion_group && Number(l.promotion_id) > 0 ? { promotion_group: l.promotion_group, promotion_id: Number(l.promotion_id) } : {}), ...(l.personalization_selection ? {personalization_selection:l.personalization_selection} : {}), ...(l.menu_selection ? {menu_selection:l.menu_selection} : {}) })),
         voucher: voucherApplied && voucherApplied.ok ? voucherApplied.voucher.code : null,
-        note: orderNote || null,
+        note: orderNoteWithPregnancy(orderNote, basket),
         onAccount: officeContext && companyBilling,
         customer: user ? { id: user.id, email: user.email, firstName: user.firstName, lastName: user.lastName, phone: user.phone || null, officeId: user.officeId || null } : { ...contact },
         payment: { method: freeVoucherOrder ? 'voucher' : companyBilling ? 'company_invoice' : payment },
@@ -6317,6 +6329,7 @@ function ShopFrame({ variant }) {
 
   function handleAdd(p, portion) {
     if (p.has_personalization && browseContext.mode==='standard') { openProductDetail(p); return; }
+    if (pregnancyOptionApplies(p) && browseContext.mode==='standard') { openProductDetail(p); return; }
     if (!canAddProduct(p.id, 1, portion)) return;
     const lineId = Date.now();
     const added = appendContextLine({

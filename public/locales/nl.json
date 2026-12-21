@@ -1332,5 +1332,8 @@
   "pw.noEmailOnAccount": "Geen e-mailadres op dit account. Log uit en gebruik ‘Wachtwoord vergeten?’ per sms.",
   "pw.currentRequired": "Voer uw huidige wachtwoord in.",
   "pw.sameAsCurrent": "Het nieuwe wachtwoord moet verschillen van het huidige.",
-  "page.requestNewLink": "Nieuwe link aanvragen"
+  "page.requestNewLink": "Nieuwe link aanvragen",
+  "pregnancy.check": "Voor een zwangere vrouw",
+  "pregnancy.hint": "We maken de schotel met kazen van gepasteuriseerde melk, zonder rauwe charcuterie.",
+  "pregnancy.line": "Versie voor zwangere vrouw"
 }
