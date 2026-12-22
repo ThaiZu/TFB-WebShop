@@ -3414,12 +3414,13 @@ function LoginModal({ open, onClose, onLogin, onRegister, onGoToAccount, shopId,
     setForgot(true); setErr(''); setLoginNotice('');
   }
   /* Inscription refusée car l'e-mail ou le téléphone est déjà connu (compte ou
-     commande invité) : la réinitialisation donne accès à cette fiche. On
-     reprend l'e-mail saisi, pour l'envoi comme pour la connexion ensuite. */
+     commande invité) : la réinitialisation donne accès à cette fiche. Le
+     code par SMS est proposé d'abord, avec le numéro saisi ; l'e-mail reste
+     disponible dans l'autre onglet, pré-rempli lui aussi. */
   function resetDuplicateAccount() {
     const email = form.email.trim();
     setForm(f => ({ ...f, authMethod: 'email', identifier: email, password: '' }));
-    setForgotChannel('email'); setForgotIdent(email);
+    setForgotChannel('sms'); setForgotIdent(email);
     setForgot(true); setErr(''); setLoginNotice('');
   }
   /* Retour à la connexion. Après un changement par SMS, le numéro est

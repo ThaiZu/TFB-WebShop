@@ -7,7 +7,7 @@ const base=process.env.WS_UI_URL||'https://webshop.tfbuddy.local/';
  const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined,headless:true,args:['--no-sandbox','--host-resolver-rules=MAP webshop.tfbuddy.local 127.0.0.1']});
  try {
   const context=await browser.newContext({ignoreHTTPSErrors:true,viewport:{width:390,height:844}});
-  const resets=[],pageErrors=[];
+  const resets=[],smsRequests=[],pageErrors=[];
   await context.route('**/*',async route=>{
    const req=route.request(),u=new URL(req.url());
    if(u.hostname!==new URL(base).hostname)return route.abort();
@@ -17,6 +17,7 @@ const base=process.env.WS_UI_URL||'https://webshop.tfbuddy.local/';
    else if(u.pathname.endsWith('/config')||u.pathname.endsWith('/brand'))body={};
    else if(u.pathname.endsWith('/register')){status=409;body={description:'An account or a previous webshop order already uses this email or phone. Use password reset to access it.'};}
    else if(u.pathname.endsWith('/password/reset/request')){resets.push(req.postDataJSON());body={ok:true};}
+   else if(u.pathname.endsWith('/password/reset/sms/request')){smsRequests.push(req.postDataJSON());body={request_token:'a'.repeat(64),expires_in:600,retry_after:60};}
    return route.fulfill({status,contentType:'application/json',body:JSON.stringify(body)});
   });
   const page=await context.newPage();page.setDefaultTimeout(8000);page.on('pageerror',e=>pageErrors.push(e.message));
@@ -43,9 +44,14 @@ const base=process.env.WS_UI_URL||'https://webshop.tfbuddy.local/';
   await page.locator('input[autocomplete="given-name"]').fill('Test');
   await page.locator('.ws-form').evaluate(el=>el.requestSubmit());
   await reset.click();
-  // The SMS channel keeps the phone typed at registration.
-  await page.getByRole('tab',{name:'SMS',exact:true}).click();
+  // SMS comes first, with the phone typed at registration.
+  assert.equal(await page.getByRole('tab',{name:'SMS',exact:true}).getAttribute('aria-selected'),'true');
   assert.match(await page.locator('.ws-pw-flow input[type="tel"]').inputValue(),/470000002$/);
+  if(process.env.SHOT)await page.screenshot({path:process.env.SHOT});
+  await page.locator('.ws-pw-flow').evaluate(el=>el.requestSubmit());
+  await page.locator('input[autocomplete="one-time-code"]').waitFor();
+  assert.equal(smsRequests.length,1);assert.equal(smsRequests[0].phone,'+32470000002');
+  // E-mail stays available in the other tab, prefilled too.
   await page.locator('.ws-tab').first().click();
   assert.equal(await page.locator('.ws-pw-flow input[type="email"]').inputValue(),'client@example.invalid');
   await page.locator('.ws-pw-flow').evaluate(el=>el.requestSubmit());
@@ -54,6 +60,6 @@ const base=process.env.WS_UI_URL||'https://webshop.tfbuddy.local/';
   await page.locator('.ws-pw-flow .ws-cta').click();
   assert.equal(await page.locator('input[autocomplete="username"]').inputValue(),'client@example.invalid');
   assert.deepEqual(pageErrors,[]);
-  console.log('PASS: duplicate registration opens password reset with e-mail and phone prefilled, then returns to login. API stubbed.');
+  console.log('PASS: duplicate registration sends an SMS code first, keeps e-mail reset prefilled, then returns to login. API stubbed.');
  } finally {await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1});
