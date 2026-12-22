@@ -254,6 +254,7 @@
   "auth.min4": "4 caractères minimum",
   "auth.myAccount": "Mon compte",
   "auth.password": "Mot de passe",
+  "auth.resetPassword": "Réinitialiser mon mot de passe",
   "auth.setPassword": "Définissez votre mot de passe pour vous connecter.",
   "auth.signinWith": "Se connecter avec",
   "auth.welcomeBack": "Bon retour __parmi nous__.",
