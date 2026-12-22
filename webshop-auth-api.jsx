@@ -344,9 +344,10 @@
        la boutique l'a désactivé en base. Sans config serveur on renvoie {} :
        l'UI applique ses propres règles d'absence, aucune option n'est
        inventée. ── */
-    async config() {
+    async config(shopId) {
       if (!api.configEndpoint) throw new Error('API configuration non disponible.');
-      const r = await fetch(api.configEndpoint, { credentials: 'include' });
+      const url = shopId ? api.configEndpoint + '?shopId=' + encodeURIComponent(shopId) : api.configEndpoint;
+      const r = await fetch(url, { credentials: 'omit', cache:'no-store' });
       if (!r.ok) throw new Error('Configuration indisponible (HTTP ' + r.status + ').');
       return await r.json();
     },

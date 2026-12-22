@@ -18,6 +18,8 @@ for (const file of ['webshop-auth-api.jsx', 'api-config.js']) {
 }
 assert.equal((await context.window.WSAuth.config()).fidelityTabEnabled, false);
 assert.deepEqual(calls, ['/api/v1/webshop/config']);
+await context.window.WSAuth.config(2);
+assert.equal(calls.at(-1), '/api/v1/webshop/config?shopId=2');
 assert.equal(context.window.WSAuth.endpoint, '/api/v1/clients/auth');
 ok = false;
 await assert.rejects(context.window.WSAuth.config(), /503/);

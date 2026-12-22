@@ -3,12 +3,22 @@ import { analyticsPurchase } from './webshop-analytics.js';
 import { useEffect, useState, useRef } from 'react';
 import './webshop-order-confirmation.css';
 
+export function RecoverPoints({onClick}) {
+  const t = window.WSI18n.t;
+  return <section className="ws-recover">
+    <h3>{t('quick.points')}</h3>
+    <p>{t('quick.recoverInfo')}</p>
+    <button className="ws-cta ws-cta--block" type="button" onClick={onClick}>{t('quick.recover')}</button>
+  </section>;
+}
+
 // Use saved order details: catalogue prices may already have changed.
 export function OrderSummary({ order, total, shop }) {
   const t = window.WSI18n.t;
   const locale = window.WSI18n.getLang();
-  const awardCount=voucherAwardCount(order);
-  useEffect(()=>{announceVoucherAwards(order);},[order.orderRef,order.payment?.status,awardCount]);
+  const guest = window.WSOrders?.isGuestOrder?.(order.orderRef);
+  const awardCount=guest ? 0 : voucherAwardCount(order);
+  useEffect(()=>{if (!guest) announceVoucherAwards(order);},[order.orderRef,order.payment?.status,awardCount]);
   const money = value => Number(value).toLocaleString(locale, { style: 'currency', currency: 'EUR' });
   const dateValue = order.slot?.dateTime;
   const parsed = new Date(String(dateValue || '').replace(' ', 'T'));
@@ -31,23 +41,24 @@ export function OrderSummary({ order, total, shop }) {
       <p>{t('vouchers.awardedInfo')}</p>
       <button type="button" className="ws-linkbtn" onClick={()=>window.dispatchEvent(new Event('ws:open-vouchers'))}>{t('vouchers.open')}</button>
     </section>}
-    {order.payment?.status === 'paid' && Number.isSafeInteger(order.creditedPoints) &&
+    {!guest && order.payment?.status === 'paid' && Number.isSafeInteger(order.creditedPoints) &&
       <div className="ws-order-summary__reference"><span>{t('confirmation.creditedPoints')}</span><strong>{order.creditedPoints.toLocaleString(locale)}</strong></div>}
-    <h3>{t('acc.orders.details')}</h3>
+    {!guest && <><h3>{t('acc.orders.details')}</h3>
     <ul className="ws-order-summary__items">{(order.items || []).map((line,index) => <li key={line.id || index}>
       <div><strong>{line.name}</strong>
         <small>{Number(line.quantity).toLocaleString(locale)} × {money(line.unitGrossPrice)}</small>
         {line.weightGrams != null && <small>{line.weightGrams} g</small>}
         {Array.isArray(line.options) && line.options.map((option,i) => <small key={i}>{option.label || option.name}</small>)}
-        {line.note && <small>{line.note}</small>}
+        {line.note && <small className="ws-saved-note" data-private="" data-clarity-mask="true">{line.note}</small>}
         {Number(line.discountValue)>0 && <small>{t('acc.orders.discount')}: −{money(line.discountValue)}</small>}
       </div><strong>{money(line.totalGross)}</strong>
-    </li>)}</ul>
+    </li>)}</ul></>}
+    {order.note && <p className="ws-saved-note" data-private="" data-clarity-mask="true"><strong>{t('note.short')}</strong> {order.note}</p>}
     {total != null && Number.isFinite(Number(total)) && <div className="ws-order-summary__total"><span>{t('acc.orders.total')}</span><strong>{money(total)}</strong></div>}
   </div>;
 }
 
-export function OrderConfirmation({ orderRef, total, shop, onClose }) {
+export function OrderConfirmation({ orderRef, total, shop, onClose, onRecover }) {
   const t = window.WSI18n.t;
   const [order,setOrder] = useState(null);
   const [error,setError] = useState(false);
@@ -57,7 +68,7 @@ export function OrderConfirmation({ orderRef, total, shop, onClose }) {
     let alive = true;
     setError(false);
     Promise.resolve().then(() => window.WSOrders.get(orderRef)).then(result => {
-      if (!result || !Array.isArray(result.items)) throw new Error('Order details unavailable');
+      if (!result || (!window.WSOrders.isGuestOrder(orderRef) && !Array.isArray(result.items))) throw new Error('Order details unavailable');
       if(alive){setOrder(result);analyticsPurchase(result, total);}
     }).catch(() => {if(alive)setError(true);});
     return () => {alive=false;};
@@ -78,10 +89,11 @@ export function OrderConfirmation({ orderRef, total, shop, onClose }) {
   };
   return <div className="ws-office-overlay"><section ref={dialog} tabIndex={-1} onKeyDown={onKeyDown} className="ws-office-modal ws-order-confirmation" role="dialog" aria-modal="true" aria-labelledby="ws-order-confirmation-title">
     <div className="ws-office-heading"><h2 id="ws-order-confirmation-title">{t('order.confirmed')}</h2><button type="button" aria-label={t('common.close2')} onClick={onClose}>×</button></div>
-    <div className="ws-order-result ws-order-result--paid" role="status"><span className="ws-order-result__icon" aria-hidden="true">✓</span><div><strong>{t('confirmation.thanks')}</strong><p>{t('confirmation.saved')}</p></div></div>
+    <div className="ws-order-result ws-order-result--paid" role="status"><span className="ws-order-result__icon" aria-hidden="true">✓</span><div><strong>{t('confirmation.thanks')}</strong><p>{t(window.WSOrders.isGuestOrder(orderRef) ? 'quick.paid' : 'confirmation.saved')}</p></div></div>
     {order ? <OrderSummary order={order} total={total} shop={shop}/> : error
       ? <div role="alert"><p>{t('acc.orders.detailError')}</p><button className="ws-linkbtn" onClick={()=>setRevision(value=>value+1)}>{t('stock.refresh')}</button></div>
       : <p role="status">{t('common.loading2')}</p>}
+    {onRecover && window.WSOrders.isGuestOrder(orderRef) && <RecoverPoints onClick={() => {onClose(); onRecover(orderRef);}}/>}
     <footer className="ws-order-confirmation__footer"><button type="button" className="ws-cta" onClick={onClose}>{t('confirmation.continue')}</button></footer>
   </section></div>;
 }

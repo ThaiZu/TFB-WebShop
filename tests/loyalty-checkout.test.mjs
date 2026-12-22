@@ -17,30 +17,33 @@ function setup({method='voucher',rejectFirst=true}={}) {
  const states=[];let index=0,quotes=0;const calls=[],confirmed=[],payments=[];
  let failure=rejectFirst ? new Error('Connection lost') : null;
  const useState=initial=>{const i=index++;if(!(i in states)) states[i]=typeof initial==='function'?initial():initial;return [states[i],v=>{states[i]=typeof v==='function'?v(states[i]):v;}];};
- const React={useState,useEffect:()=>{},createElement:(type,props,...children)=>({type,props:props||{},children})};
+ const React={useState,useRef:value=>useState({current:value})[0],useEffect:()=>{},createElement:(type,props,...children)=>({type,props:props||{},children})};
  const quote={voucher:{code:'FULL',valid:true,matches_cart:true},totals:{gross_after_discount:method==='voucher'?'0.00':'1.00'}};
  const props={open:true,shop:{id:1,name:'Shop A'},mode:'collect',basket:[{line:'a',productId:1,qty:1}],quoteState:{status:'ready',quote},
   user:{id:10,email:'customer@example.invalid'},voucherApplied:{ok:true,voucher:{code:'FULL'}},onPlaced:result=>confirmed.push(result),onLogin:()=>{},onClose:()=>{}};
  const window={WSI18n:{getLang:()=> 'pl'},WSQuote:{quote:async()=>{quotes++;return quote;}},WSOrders:{
   place:async payload=>{calls.push(JSON.parse(JSON.stringify(payload)));if(failure){const error=failure;failure=null;throw error;}return {orderRef:'WEB-TEST',total:method==='voucher'?0:1,paymentType:method,paymentStatus:method==='voucher'?'paid':'pending'};},
   pay:async ref=>{payments.push(ref);return {status:'paid'};}}};
- const context={isMenuUnavailable,React,useState,useEffect:()=>{},window,basketShoppingContext,normaliseShoppingContext,
+ const clears=[];
+ const context={useDietary:()=>({clear:()=>clears.push(true)}),isMenuUnavailable,React,useState,useEffect:()=>{},window,basketShoppingContext,normaliseShoppingContext,
   wsUseT:()=>({t:key=>key}),wsText:key=>key,wsMessage:v=>v,wsCurrency:String,wsNumber:String,
   wsQuoteTotals:q=>q?{bon:0,sousTotal:Number(q.totals.gross_after_discount),total:Number(q.totals.gross_after_discount)}:null,
   wsQuoteLineKey:line=>'web-'+line.line,wsCheckoutQuoteComparable:q=>q,wsSelectedAutomaticPromotionId:()=>null,wsTap:fn=>({onClick:fn}),usePaymentMethods:()=>[{id:'stripe',method:'stripe',family:'stripe',label:'Card'}],
-  CheckoutStep1:'CheckoutStep1',CheckoutStep2:'CheckoutStep2',CheckoutStep3:'CheckoutStep3',InvoiceBuyerFields:'InvoiceBuyerFields',Pict:'Pict',DayRow:'DayRow',wsCap:v=>v,wsLongDay:String};
+  OrderNote:'OrderNote',CheckoutStep1:'CheckoutStep1',CheckoutStep2:'CheckoutStep2',CheckoutStep3:'CheckoutStep3',InvoiceBuyerFields:'InvoiceBuyerFields',Pict:'Pict',DayRow:'DayRow',wsCap:v=>v,wsLongDay:String};
  vm.createContext(context);vm.runInContext(validBuyer.replace('export ', '')+buyerPayload.replace('export ', '')+code,context);
  const render=()=>{index=0;return context.CheckoutWizard(props);};
  const find=predicate=>nodes(render()).find(predicate);
  const next=()=>find(n=>n.props.className==='ws-cta ws-cta--block').props.onClick();
  // Click & Collect: time, then account, then payment.
  async function submit(buyer){find(n=>n.type==='CheckoutStep2').props.setSlot({id:'slot1',label:'10:00–11:00'});next();assert.ok(find(n=>n.type==='CheckoutStep1'));next();find(n=>n.type==='CheckoutStep3').props.setPayment(method);if(buyer) find(n=>n.type==='InvoiceBuyerFields').props.setBuyer(buyer);next();await flush();}
- return {props,calls,confirmed,payments,submit,find,render,quotes:()=>quotes,setFailure:e=>{failure=e;}};
+ return {clears,props,calls,confirmed,payments,submit,find,render,quotes:()=>quotes,setFailure:e=>{failure=e;}};
 }
 test('lost creation response replays exact voucher request without requoting',async()=>{
  const h=setup();await h.submit();assert.equal(h.calls.length,1);assert.equal(h.quotes(),1);assert.equal('loyalty_reward' in h.calls[0],false);
+ assert.equal(h.clears.length,0);
  h.props.basket[0].qty=5;h.props.shop={id:2,name:'Shop B'};h.props.quoteState={status:'error',quote:null};
  const retry=h.find(n=>n.children.includes('loyaltyUse.retryOrder'));assert.ok(retry);await retry.props.onClick();
+ assert.equal(h.clears.length,1);
  assert.equal(h.quotes(),1);assert.deepEqual(h.calls[1],h.calls[0]);assert.equal(h.calls[1].basket[0].qty,1);
  assert.equal(h.confirmed.length,1);assert.equal(h.confirmed[0].total,0);assert.deepEqual(h.payments,[]);
 });
@@ -52,7 +55,7 @@ test('pending order cannot be replayed by another account or turned into an edit
 });
 test('known initial rejection restores checkout, but rejection after an unknown outcome preserves retry',async()=>{
  const h=setup();h.setFailure(Object.assign(new Error('Expired'),{orderRejected:true}));await h.submit();
- assert.ok(h.find(n=>n.type==='CheckoutStep3'));assert.equal(h.confirmed.length,0);
+ assert.ok(h.find(n=>n.type==='CheckoutStep3'));assert.equal(h.confirmed.length,0);assert.equal(h.clears.length,0);
  const pending=setup();await pending.submit();pending.setFailure(Object.assign(new Error('Unauthorized'),{orderRejected:true}));
  await pending.find(n=>n.children.includes('loyaltyUse.retryOrder')).props.onClick();
  assert.ok(pending.find(n=>n.children.includes('loyaltyUse.retryOrder')));assert.equal(pending.quotes(),1);

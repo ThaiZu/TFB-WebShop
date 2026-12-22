@@ -63,11 +63,12 @@ export function PurchaseDetails({ order, onBack }) {
         <p>{t('acc.orders.payment')}: {orderStatusName(detail.status) === 'cancelled' ? '-' : t('acc.orders.payment.' + paymentStatusName(detail.payment?.status))}</p>
         {order.source !== 'store' && <p>{detail.billing?.mode === 'company' ? t('officeAccess.companyPays', { name: detail.billing?.company?.company_name || detail.billing?.company?.name || '' }) : t('officeAccess.personPays')}</p>}
       </div>
+      {detail.note && <p className="ws-saved-note" data-private="" data-clarity-mask="true"><strong>{t('note.short')}</strong> {detail.note}</p>}
       {detail.items.map(line => <article key={line.id} className="ws-acc__card">
         <strong>{line.name}</strong>
         {line.weightGrams != null && <p>{line.weightGrams} g</p>}
         {Array.isArray(line.options) && line.options.length > 0 && <ul>{line.options.map((option, index) => <li key={index}>{option.label || option.name || ''}</li>)}</ul>}
-        {line.note && <p>{line.note}</p>}
+        {line.note && <p className="ws-saved-note" data-private="" data-clarity-mask="true">{line.note}</p>}
         <dl className="ws-purchase-values">
           <div><dt>{t('acc.orders.quantity')}</dt><dd>{Number(line.quantity).toLocaleString(locale)}</dd></div>
           <div><dt>{t('acc.orders.unitPrice')}</dt><dd>{money(line.unitGrossPrice)}</dd></div>
@@ -82,7 +83,7 @@ export function PurchaseDetails({ order, onBack }) {
       {detail.pricing?.voucher?.code && <p>{t('sum.code')}: {detail.pricing.voucher.code}</p>}
       {stripeReceiptEligible && <StripeReceiptButton key={`stripe-receipt:${order.orderRef}`} orderRef={order.orderRef} t={t}/>}
       {!stripeReceiptEligible && orderStatusName(detail.status) !== 'cancelled' && detail.payment?.method === 'stripe' &&
-        <StripePaymentStatus orderRef={order.orderRef} onUpdated={setDetail}/>}
+        <StripePaymentStatus orderRef={order.orderRef} onUpdated={setDetail} showSummary={false}/>}
       <div className="ws-acc__card-row"><strong>{t('acc.orders.total')}</strong><strong>{money(detail.pricing?.totals?.gross_after_discount ?? order.total)}</strong></div>
       <PurchaseInvoice key={order.orderRef} orderRef={order.orderRef} refreshKey={String(detail.status)+':'+String(detail.payment?.status)}/>
     </>}

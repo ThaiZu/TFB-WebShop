@@ -50,17 +50,44 @@
   const ON_PAGE_MODES = ['form', 'embedded'];
   const isOnPageCheckout = session => ON_PAGE_MODES.includes(session?.uiMode);
 
+  // The order-scoped credential is the only one needed after a quick order.
+  // Never send the temporary bearer to Stripe, account or history endpoints.
+  const volatileTokens = new Map();
+  window.addEventListener?.('ws:payment-logout', () => volatileTokens.clear());
+  function orderToken(ref) {
+    try { return sessionStorage.getItem('ws.order.token.' + ref) || volatileTokens.get(ref); }
+    catch { return volatileTokens.get(ref); }
+  }
+  // A signed-in shopper must prove ownership through the account API. Never
+  // retry a denied request with an order capability left in this tab.
+  function guestToken(ref) {
+    return authHeaders().Authorization ? null : orderToken(ref);
+  }
+  function ownerRequest(ref, suffix, options = {}) {
+    const token = guestToken(ref);
+    const url = api.endpoint + '/' + encodeURIComponent(ref) + suffix;
+    const headers = token ? {'X-Webshop-Order-Token':token} : authHeaders();
+    const request = {...options, credentials:token ? 'omit' : 'include', headers:{...options.headers, ...headers}};
+    return !token && suffix ? window.WSAuth.authenticatedFetch(url, request) : fetch(url, request);
+  }
+
   const api = {
+    isGuestOrder: ref => Boolean(guestToken(ref)),
     isOnPageCheckout,
     endpoint: null,
     payEndpoint: null,   // POST /payments/checkout, session de paiement hébergée
 
     /* Place an order. Throws on network / server error. */
-    async place(payload) {
+    async place(payload, quickSession = null) {
+      if (quickSession && (quickSession.requestKey !== payload.requestKey || !quickSession.token ||
+          quickSession.shopId !== Number(payload.shopId) || !(quickSession.expiresAt > Date.now()) ||
+          payload.mode !== 'collect' || payload.payment?.method !== 'stripe' || payload.customer)) {
+        throw Object.assign(new Error('Invalid quick session.'), {code:'WEBSHOP_QUICK_SESSION_INVALID', orderRejected:true});
+      }
       if (api.endpoint) {
         const r = await fetch(api.endpoint, {
-          method: 'POST', credentials: 'include',
-          headers: { 'Content-Type': 'application/json', ...authHeaders() },
+          method: 'POST', credentials: quickSession ? 'omit' : 'include',
+          headers: { 'Content-Type': 'application/json', ...(quickSession ? {Authorization:'Bearer ' + quickSession.token} : authHeaders()) },
           body: JSON.stringify(payload),
         });
         const j = await r.json().catch(() => ({}));
@@ -68,9 +95,13 @@
           if (!j || typeof j.orderRef !== 'string' || !j.orderRef.trim()) {
             throw new Error('Order confirmation is invalid.');
           }
+          if (quickSession && (typeof j.guestAccessToken !== 'string' || !j.guestAccessToken.trim())) {
+            throw new Error('Order token missing.');
+          }
           const result = { ok: true, ...j };
           if (result.guestAccessToken && result.orderRef) {
-            try { sessionStorage.setItem('ws.order.token.' + result.orderRef, result.guestAccessToken); } catch (_) {}
+            try { sessionStorage.setItem('ws.order.token.' + result.orderRef, result.guestAccessToken); }
+            catch (_) { volatileTokens.set(result.orderRef, result.guestAccessToken); }
           }
           if (result.paymentType === 'stripe' && result.orderRef) {
             try { sessionStorage.setItem('ws.pendingPay', JSON.stringify({ orderRef: result.orderRef })); sessionStorage.setItem('ws.lastPay', result.orderRef); } catch (_) {}
@@ -108,12 +139,9 @@
        routes serveur distinctes, le serveur confirme le paiement auprès de Stripe. */
     async pay(orderRef) {
       if (!orderRef || !api.endpoint) throw new Error('Payment API is unavailable.');
-      let guestToken = null;
-      try { guestToken = sessionStorage.getItem('ws.order.token.' + orderRef); } catch (_) {}
       const returnUrl = new URL(window.location.pathname, window.location.origin);
-      const response = await window.WSAuth.authenticatedFetch(`${api.endpoint}/${encodeURIComponent(orderRef)}/stripe-checkout`, {
-        method: 'POST', credentials: 'include',
-        headers: { 'Content-Type': 'application/json', ...authHeaders(), ...(guestToken ? { 'X-Webshop-Order-Token': guestToken } : {}) },
+      const response = await ownerRequest(orderRef, '/stripe-checkout', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ return_url: returnUrl.href, locale: window.WSI18n?.getLang?.() || 'en', ui_mode: STRIPE_UI_MODE }),
       });
       const result = await response.json().catch(() => ({}));
@@ -142,11 +170,8 @@
     // Reconcile an existing payment. This endpoint never creates a payment or order.
     async paymentStatus(orderRef) {
       if (!orderRef || !api.endpoint) throw new Error('Payment API is unavailable.');
-      let guestToken = null;
-      try { guestToken = sessionStorage.getItem('ws.order.token.' + orderRef); } catch (_) {}
-      const response = await window.WSAuth.authenticatedFetch(`${api.endpoint}/${encodeURIComponent(orderRef)}/stripe-status`, {
-        method: 'POST', credentials: 'include',
-        headers: { 'Content-Type': 'application/json', ...authHeaders(), ...(guestToken ? { 'X-Webshop-Order-Token': guestToken } : {}) },
+      const response = await ownerRequest(orderRef, '/stripe-status', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: '{}',
       });
       const result = await response.json().catch(() => null);
@@ -161,10 +186,8 @@
       if (!id) return null;
       if (api.endpoint) {
         try {
-          let guestToken = null;
-          try { guestToken = sessionStorage.getItem('ws.order.token.' + id); } catch (_) {}
-          const headers = { ...authHeaders(), ...(guestToken ? { 'X-Webshop-Order-Token': guestToken } : {}) };
-          const r = await fetch(`${api.endpoint}/${encodeURIComponent(id)}`, { credentials: 'include', headers });
+          if (authHeaders().Authorization) return await accountJson('/orders/' + encodeURIComponent(id));
+          const r = await ownerRequest(id, '');
           if (r.ok) return await r.json();
           console.error('[commandes] lecture refusée, HTTP ' + r.status);
         } catch (e) { console.error('[commandes] lecture injoignable', e); }
@@ -227,13 +250,10 @@
       if (!id) return { ok: false };
       if (api.endpoint) {
         try {
-          let guestToken = null;
-          try { guestToken = sessionStorage.getItem('ws.order.token.' + id); } catch (_) {}
-          const r = await fetch(`${api.endpoint}/${encodeURIComponent(id)}/cancel`, {
-            method: 'POST', credentials: 'include', headers: { ...authHeaders(), ...(guestToken ? { 'X-Webshop-Order-Token': guestToken } : {}) },
-          });
-          const j = await r.json().catch(() => ({}));
-          return { ok: r.ok, ...j };
+          if (!authHeaders().Authorization) return {ok:false};
+          const {response, data} = await window.WSAuth.authenticatedJson(
+            `${api.endpoint}/${encodeURIComponent(id)}/cancel`, {method:'POST', credentials:'include'});
+          return {...data, ok:response.ok && data?.ok !== false};
         } catch (_) {}
       }
       return { ok: false, error: 'API commandes indisponible' }; // Go-live : jamais de faux succès

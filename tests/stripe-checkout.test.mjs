@@ -3,11 +3,15 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 const source=fs.readFileSync(new URL('../webshop-orders-api.jsx', import.meta.url),'utf8');
-function setup(result,token='guest-token') {
+function setup(result,token='guest-token',signedIn=false,denied=false) {
  const calls=[];
- const window={location:{pathname:'/',origin:'https://shop.test'},WSI18n:{getLang:()=> 'pl'},WSAuth:{authHeaders:()=>({Authorization:'Bearer user-token'})}};
- const fetch=async(url,options)=>{calls.push({url,options});return {ok:true,json:async()=>result};};
+ const window={location:{pathname:'/',origin:'https://shop.test'},WSI18n:{getLang:()=> 'pl'},WSAuth:{authHeaders:()=>signedIn?{Authorization:'Bearer user-token'}:{}}};
+ const fetch=async(url,options)=>{calls.push({url,options});return {ok:!denied,status:denied?403:200,json:async()=>result};};
  window.WSAuth.authenticatedFetch=fetch;
+ window.WSAuth.authenticatedJson=async(url,options)=>{
+   const response=await fetch(url,{...options,headers:window.WSAuth.authHeaders()});
+   return {response,data:await response.json()};
+ };
  vm.runInNewContext(source,{window,URL,console,sessionStorage:{getItem:()=>token},fetch});
  window.WSOrders.endpoint='https://api.test/webshop/orders';
  return {api:window.WSOrders,calls};
@@ -18,7 +22,8 @@ test('checkout uses saved order reference, owner credentials and safe return URL
  assert.equal(result.checkoutUrl,'https://checkout.stripe.com/c/pay/test');
  assert.equal(calls[0].url,'https://api.test/webshop/orders/WEB-2-20260914-ABCDEF/stripe-checkout');
  assert.equal(calls[0].options.headers['X-Webshop-Order-Token'],'guest-token');
- assert.equal(calls[0].options.headers.Authorization,'Bearer user-token');
+ assert.equal(calls[0].options.headers.Authorization,undefined);
+ assert.equal(calls[0].options.credentials,'omit');
  assert.deepEqual(JSON.parse(calls[0].options.body),{return_url:'https://shop.test/',locale:'pl',ui_mode:'embedded'});
 });
 test('on-page checkout (form, or embedded from an older API) returns only validated Stripe initialization data, without redirect',async()=>{
@@ -51,10 +56,44 @@ test('status reconciliation sends owner credentials and never starts checkout',a
  assert.equal(calls[0].url,'https://api.test/webshop/orders/WEB-2-20260914-ABCDEF/stripe-status');
  assert.equal(calls[0].options.method,'POST');
  assert.equal(calls[0].options.headers['X-Webshop-Order-Token'],'guest-token');
- assert.equal(calls[0].options.headers.Authorization,'Bearer user-token');
+ assert.equal(calls[0].options.headers.Authorization,undefined);
+ assert.equal(calls[0].options.credentials,'omit');
 });
 test('invalid status response never becomes unpaid',async()=>{
  for(const result of [{},null,{status:'failed'},[]]) {
   const {api}=setup(result);await assert.rejects(api.paymentStatus('WEB-2-20260914-ABCDEF'));
  }
+});
+
+test('registered orders retain authenticated Stripe requests',async()=>{
+ const {api,calls}=setup({status:'paid'},null,true);
+ await api.pay('WEB-2-20260914-ABCDEF');
+ await api.paymentStatus('WEB-2-20260914-ABCDEF');
+ for(const {options} of calls){
+  assert.equal(options.headers.Authorization,'Bearer user-token');
+  assert.equal(options.credentials,'include');
+  assert.equal(options.headers['X-Webshop-Order-Token'],undefined);
+ }
+});
+
+test('account authorization takes precedence over a previous guest capability, even on denial',async()=>{
+ const ref='WEB-2-20260914-ABCDEF';
+ for(const denied of [false,true]){
+  const {api,calls}=setup({ok:true,status:'paid',items:[]},'old-guest-token',true,denied);
+  assert.equal(api.isGuestOrder(ref),false);
+  assert.equal(!!await api.get(ref),!denied);
+  assert.equal((await api.cancel(ref)).ok,!denied);
+  for(const send of [()=>api.pay(ref),()=>api.paymentStatus(ref)]){
+   if(denied)await assert.rejects(send);
+   else await send();
+  }
+  assert.equal(calls.length,4,'no fallback to the guest credential');
+  for(const {options} of calls){
+    assert.equal(options.headers.Authorization,'Bearer user-token');
+    assert.equal(options.headers['X-Webshop-Order-Token'],undefined);
+  }
+ }
+ const {api,calls}=setup({ok:true});
+ assert.equal((await api.cancel(ref)).ok,false);
+ assert.equal(calls.length,0);
 });

@@ -1,0 +1,112 @@
+import './webshop-dietary.css';
+
+// Private to this page. Never merge these values into basket lines, the profile or a request.
+const empty = {pregnant: false, allergies: false, selected: []};
+const DietaryContext = React.createContext(null);
+
+export function DietaryProvider({shopId, clientId, products, children}) {
+  const [preferences, set] = React.useState(empty);
+  const clear = React.useCallback(() => set(empty), []);
+  const previousClient = React.useRef(clientId);
+  React.useLayoutEffect(() => {
+    // Preserve a guest's choices while logging in to finish checkout.
+    if (previousClient.current && previousClient.current !== clientId) clear();
+    previousClient.current = clientId;
+  }, [clientId, clear]);
+  React.useLayoutEffect(() => { clear(); }, [shopId, clear]);
+  React.useEffect(() => {
+    const restore = event => { if (event.persisted) clear(); };
+    window.addEventListener('pagehide', clear);
+    window.addEventListener('pageshow', restore);
+    window.addEventListener('ws:session-ended', clear);
+    return () => {
+      window.removeEventListener('pagehide', clear);
+      window.removeEventListener('pageshow', restore);
+      window.removeEventListener('ws:session-ended', clear);
+    };
+  }, [clear]);
+  const byId = React.useMemo(() => new Map(products.map(p => [String(p.id), p])), [products]);
+  const value = React.useMemo(() => ({...preferences, set, clear, byId}), [preferences, clear, byId]);
+  return <DietaryContext.Provider value={value}>{children}</DietaryContext.Provider>;
+}
+
+export function useDietary() {
+  return React.useContext(DietaryContext);
+}
+
+export function DietaryOptions({t}) {
+  const {pregnant, allergies, selected, clear, set} = useDietary();
+  const active = pregnant || allergies;
+  function toggle(id) {
+    set(current => ({...current, selected: current.selected.includes(id)
+      ? current.selected.filter(item => item !== id) : [...current.selected, id]}));
+  }
+  return <details className="ws-diet" data-private="" data-clarity-mask="true">
+    <summary>
+      <span>{t('diet.title')}</span>
+      {active && <span className="ws-diet__active">{t('diet.active')}</span>}
+    </summary>
+    <div className="ws-diet__options">
+      <p>{t('diet.privacy')}</p>
+      <label><input type="checkbox" autoComplete="off" checked={pregnant}
+        onChange={() => set(current => ({...current, pregnant:!current.pregnant}))}/>
+        {t('diet.pregnancy')}</label>
+      {pregnant && <p role="status">{t('diet.pregnancyHint')}</p>}
+      <label><input type="checkbox" autoComplete="off" checked={allergies}
+        onChange={() => set(current => ({...current, allergies:!current.allergies, selected:[]}))}/>
+        {t('diet.allergies')}</label>
+      {allergies && <fieldset>
+        <legend>{t('diet.choose')}</legend>
+        <div className="ws-diet__choices">
+          {window.ALLERGENS_LIST.map(({id}) => <label key={id}>
+            <input type="checkbox" autoComplete="off" checked={selected.includes(id)} onChange={() => toggle(id)}/>
+            {window.labelAllergen(id)}
+          </label>)}
+        </div>
+        <p>{t('diet.traces')}</p>
+      </fieldset>}
+      {active && <button type="button" className="ws-linkbtn" onClick={clear}>{t('diet.clear')}</button>}
+    </div>
+  </details>;
+}
+
+// Aggregate known warnings even if a different component of the order lacks data.
+export function DietaryWarning({t, products, extraIds = [], incomplete = false}) {
+  const {selected, byId} = useDietary();
+  if (!selected.length) return null;
+  const hits = new Set();
+  let missing = incomplete;
+  for (const product of [...products, ...extraIds.map(id => byId.get(String(id)))]) {
+    if (!Array.isArray(product?.allergens)) { missing = true; continue; }
+    for (const code of product.allergens) {
+      const id = window.resolveAllergen(code);
+      if (!id) missing = true;
+      else if (selected.includes(id)) hits.add(id);
+    }
+  }
+  if (!hits.size && !missing) return null;
+  return <span className="ws-diet-alert" data-private="" data-clarity-mask="true">
+    {hits.size > 0 && <span>{t('diet.contains', {names:[...hits].map(window.labelAllergen).join(', ')})}</span>}
+    {missing && <span>{t('diet.check')}</span>}
+  </span>;
+}
+
+export function BasketDietaryWarning({t, lines}) {
+  const {selected, byId} = useDietary();
+  if (!selected.length) return null;
+  const products = new Set();
+  let incomplete = false;
+  for (const line of lines) {
+    const product = byId.get(String(line.productId));
+    products.add(product);
+    for (const id of line.menu_product_ids || []) products.add(byId.get(String(id)));
+    if (line.bundleOfferId) {
+      const offer = product?.bundleOffer;
+      if (String(offer?.id) === String(line.bundleOfferId) && offer.items?.length) {
+        for (const item of offer.items) products.add(byId.get(String(item.productId)));
+      } else incomplete = true;
+    }
+    if (line.personalization_selection || (line.bundleId && !line.menu_product_ids?.length)) incomplete = true;
+  }
+  return <DietaryWarning t={t} products={products} incomplete={incomplete}/>;
+}

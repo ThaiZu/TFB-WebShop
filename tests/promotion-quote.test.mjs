@@ -14,7 +14,7 @@ function extract(name) {
   assert.notEqual(start, -1, name);
   return source.slice(start, source.indexOf('\n}', start) + 2);
 }
-const context = { React, useState: React.useState, useEffect: React.useEffect,
+const context = { DietaryOptions: () => null, BasketDietaryWarning: () => null, React, useState: React.useState, useEffect: React.useEffect,
   wsUseT: () => ({ t: key => key }), wsText: key => key, wsMessage: value => value,
   wsNumber: value => Number(value).toFixed(2), wsCurrency: value => `€${Number(value).toFixed(2)}`, Pict: () => null, LoyaltyBasketIcons: () => null,
   wsArrondi: value => Math.round(value * 100) / 100 };
@@ -132,7 +132,7 @@ test('product sheet previews every automatic promotion type before the item is a
   assert.match(source, /promotion_suggestions \|\| quote\?\.bundle_suggestions/);
   assert.match(source, /promotion\.promotion_type/);
   assert.match(source, /disabled=\{blocked\}/);
-  assert.match(source, /onAdd\(\{[\s\S]*?\}, selectedPromotion\)/);
+  assert.match(source, /onAdd\(\{[\s\S]*?\}, selectedPromotion, extras\)/);
   assert.match(source, /promotionAdditionLines\(selectedPromotion, lineId, promotionGroup, promotionDisplay\)/);
 });
 test('product sheet waits for promotions and menu options before exposing configurable controls', () => {
@@ -301,7 +301,7 @@ test('item-count promotions keep their existing description', () => {
   assert.equal(promotionSummaryContext.wsFractionalPromotionRule({ ...fractionalOffer, trigger: { quantity: 1, quantity_unit: 'ITEM' } }, fractionalProduct, promotionTranslate), null);
 });
 
-const basketContext = { ...context, DayRow: () => null, wsLongDay: String, isMenuUnavailable, ICONS: { back: null, pin: null }, wsTap: () => ({}) };
+const basketContext = { ...context, OrderNote: () => null, DayRow: () => null, wsLongDay: String, isMenuUnavailable, ICONS: { back: null, pin: null }, wsTap: () => ({}) };
 vm.runInNewContext(transformSync(extract('Basket'), { loader: 'jsx' }).code, basketContext);
 function renderBasketPricing(status) {
   const old = { items: [{ line_key: 'web-1', total_gross_value_after_discount: '59.60' }], totals: { gross_before_discount: '59.60', gross_after_discount: '59.60', discount: '0.00' } };

@@ -25,7 +25,7 @@ const pageData=(items,nextCursor=null)=>({status:'available',asOf:new Date().toI
    else if(url.pathname.endsWith('/clients/auth/refresh'))return route.fulfill({status:401,json:{}});
    else if(url.pathname.endsWith('/config'))data={fidelityTabEnabled:true};
    else if(url.pathname.endsWith('/shops'))data=[{id:2,name:'Shop A',default_lang:'pl',languages:'pl,fr,nl',collect_enabled:1}];
-   else if(url.pathname.endsWith('/products/available'))data=[{id:11,name:'Test bread',id_category:3,is_active:1,webshop_active:1,is_piece_based:1,click_and_collect:1,category:{id:3,name:'Bread',groups:[]},webshop:{price_gross:'10.00',allergen_codes:[],ingredients:''},portions:[],availability_periods:[],webshop_availability:{status:'not_enforced',inventory_enforced:false}}];
+   else if(url.pathname.endsWith('/products/available'))data=[{id:11,name:'Test bread',id_category:3,is_active:1,webshop_active:1,is_piece_based:1,click_and_collect:1,category:{id:3,name:'Bread',groups:[]},webshop:{price_gross:'10.00',allergen_codes:['eggs'],ingredients:''},portions:[],availability_periods:[],webshop_availability:{status:'not_enforced',inventory_enforced:false}}];
    else if(url.pathname.endsWith('/cart/quote')){
     const p=req.postDataJSON();quotes.push(p);const discount=p.voucher_code?'10.00':'0.00',total=p.voucher_code?'0.00':'10.00';
     data={items:p.products.map(line=>({...line,unit_gross_price:'10.00',total_gross_value_before_discount:'10.00',total_gross_value_after_discount:total,item_discount_value:discount})),shopping_context:p.shopping_context,billing:{mode:'person'},totals:{gross_before_discount:'10.00',gross_after_discount:total,discount},promotion_suggestions:[],...(p.voucher_code?{voucher:{code:p.voucher_code,valid:true,matches_cart:true}}:{})};
@@ -42,7 +42,7 @@ const pageData=(items,nextCursor=null)=>({status:'available',asOf:new Date().toI
    else if(url.pathname.endsWith('/webshop/loyalty/cards'))data=pageData([{id:1,name:'Pain',required:10,balance:2,progress:2,debt:0,pendingEvents:0,readyRewards:rewardMode==='none'?0:1,accepting:true,shops:[{id:2,name:'Shop A'}],rewardLabel:'Bread'}]);
    else if(url.pathname.endsWith('/webshop/loyalty/rewards')&&rewardMode==='ready'&&!url.searchParams.has('cursor'))data=pageData([{id:3,status:'EXPIRED',code:null,earnedAt:'2026-01-01T00:00:00Z',expiresAt:'2000-01-01T00:00:00Z',productIds:[11],portionIds:[],stampsCost:10}],'rewards-next');
    else if(url.pathname.endsWith('/webshop/loyalty/rewards'))data=pageData(rewardMode==='none'?[]:[{id:4,status:rewardMode==='reserved'?'RESERVED':'READY',code:rewardMode==='reserved'?null:'A'.repeat(32),earnedAt:'2026-10-01T00:00:00Z',expiresAt:rewardMode==='expired'?'2000-01-01T00:00:00Z':null,productIds:rewardMode==='mismatch'?[12]:[11],portionIds:[],stampsCost:10}]);
-   else if(url.pathname.endsWith('/webshop/orders')&&req.method()==='POST'){const payload=req.postDataJSON();orders.push(payload);data={orderId:44,orderRef:'WEB-2-20261030-ABCDEF',total:payload.voucher?0:10,paymentType:payload.payment.method};}
+   else if(url.pathname.endsWith('/webshop/orders')&&req.method()==='POST'){const payload=req.postDataJSON();orders.push(payload);data={orderId:44,orderRef:'WEB-2-20261030-ABCDEF',total:payload.voucher?0:10,paymentType:payload.payment.method,paymentStatus:payload.voucher?'paid':'pending'};}
    else if(url.pathname.endsWith('/stripe-checkout')){stripeCalls++;data={status:'paid'};}
    else if(url.pathname.endsWith('/privacy-config'))data={schemaVersion:1,scope:'atelierby',policyVersion:'test',consentMode:'basic',choiceLifetimeMonths:6,status:'ready',policies:{},integrations:{}};
    else if(url.pathname.endsWith('/locale'))data={lang:'pl',country:'PL'};
@@ -54,6 +54,7 @@ const pageData=(items,nextCursor=null)=>({status:'available',asOf:new Date().toI
    const config=context.waitForEvent('response',{predicate:response=>new URL(response.url()).pathname.endsWith('/config')});
    await page.goto((local||'https://webshop.test/')+'?shop=2&category=category%3A3');
    await config;
+    await page.locator('.ws-card').first().waitFor();
    await page.waitForFunction(()=>window.WSConsent?.configuration()!==null);
    if(await page.locator('.ws-cookie-panel').count()){await page.locator('.ws-cookie-actions button').last().click();await page.locator('.ws-cookie-panel').waitFor({state:'detached'});}
    await page.locator('.ws-nav__avatar').waitFor({state:'attached'}).catch(async error=>{console.log({width,scenario,errors,auth:await page.evaluate(()=>({auth:!!window.WSAuth,token:!!window.WSSessionStorage?.getItem('ws_auth_token')}))});await page.screenshot({path:'/tmp/checkout-startup-stuck.png'});throw error;});
@@ -61,11 +62,20 @@ const pageData=(items,nextCursor=null)=>({status:'available',asOf:new Date().toI
    if(scenario==='free') {
     await page.locator(width<1024?'.ws-tabbar__btn--account':'.ws-nav__avatar').click();
     await page.getByRole('tab',{name:'Moje Vouchery',exact:true}).click();
+    await page.locator('.ws-vouchers__item summary').filter({hasText:'Test bread'}).click();
     await page.getByRole('region',{name:'Moje Vouchery',exact:true}).getByRole('button',{name:'Wykorzystaj',exact:true}).click();
     await page.getByRole('button',{name:'Wybrany',exact:true}).waitFor();
     await page.locator('.ws-modal__close').click();
     await page.locator('.ws-modal').waitFor({state:'detached'});
     if(await page.locator('.ws-toast__close').count())await page.locator('.ws-toast__close').click();
+   }
+   if(scenario==='none'){
+    const options=page.locator('.ws-main .ws-diet');
+    await options.locator('summary').click();
+    await options.locator('.ws-diet__options > label input').first().check();
+    await options.locator('.ws-diet__options > label input').last().check();
+    await options.getByRole('checkbox',{name:'Jaja',exact:true}).check();
+    await options.locator('summary').click();
    }
    await page.locator('.ws-card .ws-add').first().click();await page.locator('.pdm-cta').click();await page.locator('.pdm-cta').waitFor({state:'detached'});
    if(width<1024)await page.locator('.ws-tabbar__btn--cart').click();
@@ -73,6 +83,7 @@ const pageData=(items,nextCursor=null)=>({status:'available',asOf:new Date().toI
    const next=page.locator('.ws-checkout__foot-actions .ws-cta');
    await page.getByText('15:00 – 15:30',{exact:true}).click().catch(async error=>{await page.screenshot({path:'/tmp/checkout-stuck.png'});console.log({width,mode,errors,checkout:await page.locator('.ws-checkout').innerText().catch(()=>null),button:await next.evaluate(el=>({disabled:el.disabled,conf:!!el.__wsTapConf,press:el.__wsTap})).catch(()=>null)});throw error;});await next.click();await next.click();
    if(!['unavailable','pickup'].includes(scenario))await page.locator('input[name=payment]:checked').waitFor({state:'attached'}).catch(async error=>{await page.screenshot({path:'/tmp/checkout-payment-stuck.png'});console.log({width,mode,errors,checkout:await page.locator('.ws-checkout').innerText().catch(()=>null),button:await next.evaluate(el=>({disabled:el.disabled,conf:!!el.__wsTapConf,press:el.__wsTap})).catch(()=>null)});throw error;});
+   if(scenario==='none')await page.locator('.ws-co-summary__name .ws-diet-alert').getByText(/Jaja/).waitFor();
    return next;
   }
   const pay=await checkout(rewardMode);
@@ -86,7 +97,15 @@ const pageData=(items,nextCursor=null)=>({status:'available',asOf:new Date().toI
    assert.equal(await personal.count(),0);
    assert.equal(await none.isChecked(),true);
    assert.equal(await companies.count(),0);
+   const note=page.locator('.ws-checkout textarea');
+   assert.equal(await note.getAttribute('maxlength'),'250');
    await company.check();
+   assert.equal(await note.getAttribute('maxlength'),'1000');
+   await note.fill('z'.repeat(251));
+   await none.check();
+   assert.equal(await pay.isDisabled(),true);
+   await company.check();
+   assert.equal(await note.inputValue(),'z'.repeat(251));
    assert.equal(await companies.inputValue(),'50');
    assert.ok((await companies.boundingBox()).height>=52);
    assert.equal(await companies.evaluate(node=>getComputedStyle(node).fontSize),'16px');
@@ -95,7 +114,7 @@ const pageData=(items,nextCursor=null)=>({status:'available',asOf:new Date().toI
   const rewardPanel=page.getByRole('region',{name:'Odbiór nagrody',exact:true});
   await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
   assert.equal(await rewardPanel.count(),0,'Legacy reward picker is replaced by the voucher wallet');
-  if(scenario==='free')await page.waitForFunction(()=>document.querySelector('input[name=payment]:checked')?.value==='shop');
+  if(scenario==='free')await page.waitForFunction(()=>document.querySelector('input[name=payment]:checked')?.value==='voucher');
   if(['unavailable','pickup'].includes(scenario)) {
    assert.equal(await pay.isDisabled(),true);
    await page.locator('.ws-checkout__foot [role=alert]').getByText(/Brak dostępnych metod płatności/).waitFor();
@@ -109,10 +128,16 @@ const pageData=(items,nextCursor=null)=>({status:'available',asOf:new Date().toI
    else if(width<600)await pay.tap();else await pay.click();
    await page.waitForFunction(()=>document.querySelector('.ws-checkout')===null,{},{timeout:10000}).catch(async error=>{console.log({width,scenario,errors,orders,alerts:await page.getByRole('alert').allTextContents()});throw error;});
    assert.equal(orders.length,1);
+   if(scenario==='none'){
+    await page.locator('.ws-main .ws-diet').waitFor({state:'attached'});
+    assert.equal(await page.locator('.ws-diet__active').count(),0);
+    assert.doesNotMatch(JSON.stringify({orders,quotes}),/dietary|pregnan|allerg|eggs/i);
+   }
    assert.equal(orders[0].loyalty_reward||null,null);
    assert.equal(orders[0].voucher||null,scenario==='free'?'PERSONAL-4':null);
+   if(scenario==='invoice')assert.equal(orders[0].note,'z'.repeat(251));
    if(scenario==='invoice')assert.deepEqual(orders[0].invoice_request,{type:'company',companyId:51,po:''});
-   assert.equal(orders[0].payment.method,scenario==='free'?'shop':'stripe');
+   assert.equal(orders[0].payment.method,scenario==='free'?'voucher':'stripe');
    assert.equal(stripeCalls,scenario==='free'?0:1);
   } else assert.equal(orders.length,0);
   assert.deepEqual(errors,[]);

@@ -1,11 +1,18 @@
 import { analyticsPurchase } from './webshop-analytics.js';
-import { OrderSummary } from './webshop-order-confirmation.jsx';
+import { OrderSummary, RecoverPoints } from './webshop-order-confirmation.jsx';
 import { useEffect, useState } from 'react';
 import { StripeEmbeddedPayment } from './webshop-stripe-embedded.jsx';
 
 const validReference = value => /^WEB-\d+-\d{8}-[A-F0-9]{6}$/.test(value || '') ? value : '';
 
-export function StripeReturnDialog() {
+function pendingGuestOrder() {
+  try {
+    const ref = validReference(JSON.parse(sessionStorage.getItem('ws.pendingPay'))?.orderRef);
+    return ref && window.WSOrders.isGuestOrder(ref) ? ref : '';
+  } catch { return ''; }
+}
+
+export function StripeReturnDialog({shops = [], onRecover, signedIn}) {
   const t = window.WSI18n.t;
   const [reference, setReference] = useState(() => {
     const params = new URLSearchParams(window.location.search);
@@ -47,14 +54,26 @@ export function StripeReturnDialog() {
     url.searchParams.delete('stripe'); url.searchParams.delete('orderRef');
     window.history.replaceState(window.history.state, '', url.pathname + url.search + url.hash);
   };
-  if (!reference) return null;
+  if (!reference) {
+    const pending = !signedIn && pendingGuestOrder();
+    if (!pending) return null;
+    // A user action opens status reconciliation only. Retrying payment is a
+    // separate action, available once Stripe confirms the order is unpaid.
+    return <aside className="ws-activation-banner ws-resume-payment">
+      <span>{t('quick.pendingPayment')}</span>
+      <button type="button" className="ws-linkbtn" onClick={() => {
+        if (pendingGuestOrder() === pending) setReference(pending);
+      }}>{t('quick.checkPayment')}</button>
+    </aside>;
+  }
+  const shop = shops.find(item => Number(item.id) === Number(reference.split('-')[1]));
   return <div className="ws-office-overlay"><section className="ws-office-modal ws-order-confirmation" role="dialog" aria-modal="true" aria-labelledby="ws-stripe-return-title">
     <div className="ws-office-heading"><h2 id="ws-stripe-return-title">{t('acc.orders.payment')}</h2><button type="button" onClick={close} aria-label={t('common.close2')}>×</button></div>
-    {checkoutSession ? <StripeEmbeddedPayment session={checkoutSession} orderRef={reference} onComplete={() => setCheckoutSession(null)}/> : <StripePaymentStatus key={reference} orderRef={reference}/>}
+    {checkoutSession ? <StripeEmbeddedPayment session={checkoutSession} orderRef={reference} onComplete={() => setCheckoutSession(null)}/> : <StripePaymentStatus key={reference} orderRef={reference} shop={shop} onRecover={onRecover && (() => {close(); onRecover(reference);})}/>}
   </section></div>;
 }
 
-export function StripePaymentStatus({ orderRef, onUpdated }) {
+export function StripePaymentStatus({ orderRef, onUpdated, shop, onRecover, showSummary = true }) {
   const t = window.WSI18n.t;
   const [order, setOrder] = useState(null);
   const [payment, setPayment] = useState(null);
@@ -76,9 +95,9 @@ export function StripePaymentStatus({ orderRef, onUpdated }) {
           Number.isSafeInteger(status.amountMinor) ? status.amountMinor / 100 : undefined);
         try {
           sessionStorage.setItem('ws.lastPay', orderRef);
-          if (status.status === 'paid' && JSON.parse(sessionStorage.getItem('ws.pendingPay') || 'null')?.orderRef === orderRef) sessionStorage.removeItem('ws.pendingPay');
+          if ((status.status === 'paid' || result.payment?.status === 'paid' || result.status === 'cancelled') && JSON.parse(sessionStorage.getItem('ws.pendingPay') || 'null')?.orderRef === orderRef) sessionStorage.removeItem('ws.pendingPay');
         } catch (_) {}
-        if (['pending', 'processing'].includes(status.status) && ++count < 5) timer = setTimeout(check, 2500);
+        if (result.payment?.status !== 'paid' && ['pending', 'processing'].includes(status.status) && ++count < 5) timer = setTimeout(check, 2500);
       } catch (_) { if (alive) { setError(true); setBusy(false); } }
     };
     check();
@@ -88,10 +107,12 @@ export function StripePaymentStatus({ orderRef, onUpdated }) {
   return <div className="ws-stripe-status">
     {busy && <p role="status">{t('stripe.checking')}</p>}
     {error && <p role="alert">{t('stripe.statusUnknown')}</p>}
-    {!error && !busy && status && <div className={'ws-order-result' + (status === 'paid' ? ' ws-order-result--paid' : '')} role="status"><span className="ws-order-result__icon" aria-hidden="true">{status === 'paid' ? '✓' : '…'}</span><div>{status === 'paid' && <strong>{t('confirmation.thanks')}</strong>}<p>{t('stripe.status.' + status)}</p></div></div>}
-    {order && <OrderSummary order={order} total={Number.isFinite(payment?.amountMinor) ? payment.amountMinor / 100 : null}/>}
+    {!error && !busy && status && <div className={'ws-order-result' + (status === 'paid' ? ' ws-order-result--paid' : '')} role="status"><span className="ws-order-result__icon" aria-hidden="true">{status === 'paid' ? '✓' : '…'}</span><div>{status === 'paid' && <strong>{t('confirmation.thanks')}</strong>}<p>{t(status === 'paid' && window.WSOrders.isGuestOrder(orderRef) ? 'quick.paid' : 'stripe.status.' + status)}</p></div></div>}
+    {showSummary && order && <OrderSummary order={order} shop={shop} total={Number.isFinite(payment?.amountMinor) ? payment.amountMinor / 100 : order.total}/>}
+    {onRecover && !busy && !error && status === 'paid' && window.WSOrders.isGuestOrder(orderRef)
+      && <RecoverPoints onClick={onRecover}/>}
     <div className="ws-payment-actions">
-      {!busy && !error && ['unpaid', 'expired', 'not_started'].includes(status) && <StripeRetryButton orderRef={orderRef} onUpdated={() => setRevision(value => value + 1)}/>}
+      {!busy && !error && order?.status !== 'cancelled' && ['unpaid', 'expired', 'not_started'].includes(status) && <StripeRetryButton orderRef={orderRef} onUpdated={() => setRevision(value => value + 1)}/>}
       <button type="button" className="ws-cta ws-payment-refresh" disabled={busy} onClick={() => setRevision(value => value + 1)}>{t('stock.refresh')}</button>
     </div>
   </div>;

@@ -1,15 +1,15 @@
 import {RewardProducts} from './webshop-reward-products.jsx';
 import './webshop-loyalty-catalog.css';
-import {PointsIcon, BingoIcon, SourceIcon} from './webshop-loyalty-icons.jsx';
+import {PointsIcon, SourceIcon} from './webshop-loyalty-icons.jsx';
 const base = () => __WS_API_BASE_URL__ + '/webshop/loyalty/personal';
 const POINT_SOURCES = ['PURCHASE', 'BINGO', 'RETURN'];
 
-function dateLabel(value, lang, withTime = false) {
+function dateLabel(value, lang) {
   let timestamp = value;
   if (value.length === 10) timestamp = value + 'T00:00:00Z';
   else if (value.includes(' ')) timestamp = value.replace(' ', 'T') + 'Z';
   const date = new Date(timestamp);
-  return new Intl.DateTimeFormat(lang, {dateStyle:'medium', ...(withTime ? {timeStyle:'short'} : {}), timeZone:'Europe/Brussels'}).format(date);
+  return new Intl.DateTimeFormat(lang, {dateStyle:'medium', timeZone:'Europe/Brussels'}).format(date);
 }
 
 function WeeklyBoard({season, lang, t}) {
@@ -57,40 +57,6 @@ function WeeklyBoard({season, lang, t}) {
         </React.Fragment>;
       })}</div>
     </div>
-  </section>;
-}
-
-function Bingo({campaign, t, lang, busy, join}) {
-  if (!campaign) return <p>{t('personal.noCampaign')}</p>;
-  const money = new Intl.NumberFormat(lang, {style:'currency', currency:'EUR'});
-  const done = campaign.tasks.filter(task => task.complete).length;
-  return <section className="ws-bingo">
-    <header className="ws-bingo__head">
-      <span className="ws-loyalty-ico"><BingoIcon size={22}/></span>
-      <div className="ws-bingo__title">
-        <h3>{/bingo/i.test(campaign.name || '') ? campaign.name : `${t('personal.BINGO')} · ${campaign.name}`}</h3>
-        <p>{dateLabel(campaign.starts_at, lang, true)} – {dateLabel(campaign.ends_at, lang, true)}</p>
-      </div>
-      {campaign.tasks.length > 0 && <span className="ws-bingo__count" aria-hidden="true">{done} / {campaign.tasks.length}</span>}
-    </header>
-    {campaign.tasks.length > 0 && <div className="ws-bingo__bar" aria-hidden="true"><span style={{ width: `${Math.round(done / campaign.tasks.length * 100)}%` }}/></div>}
-    {!campaign.joined && <button className="ws-btn ws-cta" type="button" disabled={busy}
-      onClick={() => join(campaign.id)}>{t('loyaltyBingo.join')}</button>}
-    <ol>{campaign.tasks.map(task => {
-      const quantity = number => task.type === 'SPEND' ? money.format(number / 100) : number.toLocaleString(lang);
-      const ratio = task.target > 0 ? Math.min(1, task.progress / task.target) : 0;
-      return <li key={task.id} className={task.complete ? 'is-complete' : ''}>
-        <span className="ws-bingo__mark" aria-hidden="true">{task.complete
-          ? <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>
-          : null}</span>
-        <strong className="ws-bingo__name">{task.name}</strong>
-        <span className="ws-bingo__progress">{t('personal.' + task.type)} · {quantity(task.progress)} / {quantity(task.target)}</span>
-        <span className="ws-bingo__track" aria-hidden="true"><span style={{ width: `${Math.round(ratio * 100)}%` }}/></span>
-        {task.min_cents > 0 && <small>{t('personal.minimum')} {money.format(task.min_cents / 100)}</small>}
-        <span className="ws-bingo__reward">{t('personal.reward', { count: task.points })}</span>
-        {task.complete && <strong className="ws-bingo__done">✓ {t('personal.complete')}</strong>}
-      </li>;
-    })}</ol>
   </section>;
 }
 
@@ -205,7 +171,7 @@ export function PersonalLoyalty({view = 'all', clientId}) {
     }
   }
 
-  async function load(campaignId = null) {
+  async function load() {
     current.current?.abort();
     const request = new AbortController();
     current.current = request;
@@ -213,15 +179,8 @@ export function PersonalLoyalty({view = 'all', clientId}) {
     setBusy(true);
     setFailed(false);
     try {
-      if (campaignId !== null) {
-        const joined = await window.WSAuth.authenticatedJson(base() + '/join', {
-          ...options, method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({campaign_id:campaignId}),
-        });
-        if (!joined.response.ok) throw new Error('join');
-      }
       const {response, data} = await window.WSAuth.authenticatedJson(base() + '/wallet', options);
-      if (!response.ok || !Number.isInteger(data?.balance) || !Array.isArray(data.history)
-        || (data.bingo !== null && !Array.isArray(data.bingo?.tasks))) throw new Error('wallet');
+      if (!response.ok || !Number.isInteger(data?.balance) || !Array.isArray(data.history)) throw new Error('wallet');
       if (!request.signal.aborted) setWallet(data);
     } catch {
       if (!request.signal.aborted) setFailed(true);
@@ -264,9 +223,8 @@ export function PersonalLoyalty({view = 'all', clientId}) {
         pending={pending} redeem={redeem} lang={lang} t={t}/> : <PointsHistory wallet={wallet} t={t} lang={lang}/>}
       {notice && <p role="status">{t('personal.' + notice)}</p>}
     </section>}
-    {view !== 'programs' && <>
-      {wallet.weekly_bingo && <WeeklyBoard season={wallet.weekly_bingo} t={t} lang={lang}/>}
-      {(wallet.bingo || !wallet.weekly_bingo) && <Bingo campaign={wallet.bingo} t={t} lang={lang} busy={busy} join={load}/>}
-    </>}
+    {view !== 'programs' && (wallet.weekly_bingo?.weeks?.length
+      ? <WeeklyBoard season={wallet.weekly_bingo} t={t} lang={lang}/>
+      : <p className="ws-loyalty-empty">{t('personal.noCampaign')}</p>)}
   </>;
 }
