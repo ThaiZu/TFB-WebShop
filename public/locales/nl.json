@@ -254,6 +254,7 @@
   "auth.min4": "minimaal 4 tekens",
   "auth.myAccount": "Mijn account",
   "auth.password": "Wachtwoord",
+  "auth.resetPassword": "Mijn wachtwoord opnieuw instellen",
   "auth.setPassword": "Stel je wachtwoord in om aan te melden.",
   "auth.signinWith": "Aanmelden met",
   "auth.welcomeBack": "Welkom __terug__.",

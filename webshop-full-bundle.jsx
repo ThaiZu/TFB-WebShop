@@ -3302,7 +3302,7 @@ function LoginModal({ open, onClose, onLogin, onRegister, onGoToAccount, shopId,
   }, [open, initialTab]);
   const [form, setForm] = useState({ identifier: '', email: '', phone: '', phonePrefix: '+32', password: '', firstName: '', lastName: '', postalCode: '', locality: '', authMethod: 'email' });
   const [err, setErr] = useState('');
-  const [canResendActivation, setCanResendActivation] = useState(false);
+  const [duplicateAccount, setDuplicateAccount] = useState(false);
   const [activation, setActivation] = useState(null);
   const [activationNotice, setActivationNotice] = useState('');
   const registrationLogin = React.useRef(null);
@@ -3334,7 +3334,7 @@ function LoginModal({ open, onClose, onLogin, onRegister, onGoToAccount, shopId,
   function set(k, v) { setForm((f) => ({ ...f, [k]: v })); setErr(''); }
   async function submit(e) {
     e.preventDefault();
-    setLoading(true); setErr('');
+    setLoading(true); setErr(''); setDuplicateAccount(false);
     try {
       if (tab === 'login') {
         if (!form.identifier || !form.password) { setErr(wsText("error.loginRequired")); return; }
@@ -3365,7 +3365,7 @@ function LoginModal({ open, onClose, onLogin, onRegister, onGoToAccount, shopId,
           ? await window.WSAuth.register({ ...form, shopId })
           : SRV_REQUIRED("d'inscription");
         if (!r.ok) {
-          setCanResendActivation(Boolean(r.exists));
+          setDuplicateAccount(Boolean(r.exists));
           // Keep the failed registration visible; never turn a duplicate into success.
           setErr(r.error || wsText("error.register")); return;
         }
@@ -3411,6 +3411,16 @@ function LoginModal({ open, onClose, onLogin, onRegister, onGoToAccount, shopId,
     const byPhone = form.authMethod === 'phone';
     setForgotChannel(byPhone ? 'sms' : 'email');
     setForgotIdent(!byPhone && (form.identifier || '').includes('@') ? form.identifier.trim() : '');
+    setForgot(true); setErr(''); setLoginNotice('');
+  }
+  /* Inscription refusée car l'e-mail ou le téléphone est déjà connu (compte ou
+     commande invité) : la réinitialisation donne accès à cette fiche. Le
+     code par SMS est proposé d'abord, avec le numéro saisi ; l'e-mail reste
+     disponible dans l'autre onglet, pré-rempli lui aussi. */
+  function resetDuplicateAccount() {
+    const email = form.email.trim();
+    setForm(f => ({ ...f, authMethod: 'email', identifier: email, password: '' }));
+    setForgotChannel('sms'); setForgotIdent(email);
     setForgot(true); setErr(''); setLoginNotice('');
   }
   /* Retour à la connexion. Après un changement par SMS, le numéro est
@@ -3570,7 +3580,8 @@ function LoginModal({ open, onClose, onLogin, onRegister, onGoToAccount, shopId,
         )}
         {loginNotice && tab === 'login' && <p className="ws-pw-done" role="status"><span aria-hidden="true">✓</span> {loginNotice}</p>}
         {err && <p className="ws-form__err" role="alert">{wsMessage(err)}</p>}
-        {canResendActivation && tab === 'register' && <button type="button" className="ws-linkbtn" onClick={() => { setActivation({ email: form.email, existing: true }); setErr(''); }}>{t('activation.resend')}</button>}
+        {duplicateAccount && err && tab === 'register' && <button type="button" className="ws-linkbtn" onClick={resetDuplicateAccount}>{t('auth.resetPassword')}</button>}
+        {duplicateAccount && err && tab === 'register' && <button type="button" className="ws-linkbtn" onClick={() => { setActivation({ email: form.email, existing: true }); setErr(''); }}>{t('activation.resend')}</button>}
         {tab !== 'login' && <p className="ws-registration-privacy">{wsText("privacy.notice")} <PolicyLinks/></p>}
         <button type="submit" className="ws-cta ws-cta--block" disabled={loading}>{loading ? wsText("common.loading2") : (tab === 'login' ? wsText("ui.login") : wsText("ui.register"))}</button>
       </form>
