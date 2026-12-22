@@ -702,7 +702,7 @@ function ModePills({ shopId, mode, onChange, collectCutoffPassed, collectCutoffL
         title={collTitle}>
         <Pict d={ICONS.bag} s={14}/>
         <span className="ws-mode__lbl-full">{t('nav.mode.collect')}</span>
-        {collectCutoffPassed && <span className="ws-mode__cutoff"> · {t('nav.mode.closed')}</span>}
+        {collectCutoffPassed && <span className="ws-mode__cutoff">{t('nav.mode.closedDay')}</span>}
       </button>
       {/* Pas d'attribut `disabled` : un bouton désactivé n'émet aucun clic, donc
           le motif du refus ne pouvait jamais s'afficher : on retombait sur le
@@ -715,7 +715,7 @@ function ModePills({ shopId, mode, onChange, collectCutoffPassed, collectCutoffL
         title={delivTitle}>
         <Pict d={ICONS.truck} s={14}/>
         <span className="ws-mode__lbl-full">{t('nav.mode.delivery')}</span>
-        {deliveryCutoffPassed && <span className="ws-mode__cutoff"> · {t('nav.mode.closed')}</span>}
+        {deliveryCutoffPassed && <span className="ws-mode__cutoff">{t('nav.mode.closedDay')}</span>}
       </button>
       </div>
       {/* « i » apricot : pas encore de bureau ? → ouvre le formulaire zone (landing).
@@ -2189,7 +2189,7 @@ function PromotionReceiptProgress({ promotion, t }) {
 }
 
 function Basket({ hidePrices, contextLabel, officeName, shop, mode, basket, quoteState, onClose, onCheckout, onRemove, onQty, onNote, notesEnabled, deliveryFeeResult,
-                  date, slotTime, onCrossAdd }) {
+                  date, slotTime, onCrossAdd, onDate, onShop }) {
   // Display the authoritative API quote for this cart.
   const { t } = wsUseT();
   const deliveryFee = (mode === 'delivery' && deliveryFeeResult) ? (deliveryFeeResult.fee_amount || 0) : 0;
@@ -2210,13 +2210,12 @@ function Basket({ hidePrices, contextLabel, officeName, shop, mode, basket, quot
 
       {/* Mode, day and shop on one line under the title (the address used to sit
           at the very bottom, under the order button). */}
-      <div className={`ws-basket__mode ws-basket__mode--${mode}`}>
-        <span className="ws-basket__mode-dot"/>
-        <span className="ws-basket__mode-txt">
-          <strong>{t(mode === 'collect' ? 'cart.mode.collect' : 'cart.mode.delivery')}{date instanceof Date ? ' · ' + wsCap(date.toLocaleDateString(wsLocale(), { weekday: 'short', day: 'numeric', month: 'short' })) : ''}</strong>
-          {mode === 'collect' && shop?.address && <span>{shop.name} · {shop.address}</span>}
-        </span>
-      </div>
+      <DayRow mode={mode} shopId={shop?.id} date={date} basket={basket} onPick={basket.length ? onDate : null}
+        title={date instanceof Date
+          ? (mode === 'collect' ? t('cart.pickupOn', { date: wsLongDay(date) }) : `${t('cart.mode.delivery')}, ${wsLongDay(date)}`)
+          : t(mode === 'collect' ? 'cart.mode.collect' : 'cart.mode.delivery')}
+        sub={mode === 'collect' && shop?.address ? `${shop.name}, ${shop.address}` : null}
+        extra={mode === 'collect' && typeof onShop === 'function' && <button type="button" className="ws-btn-ghost" onClick={onShop}>{t('nav.changeShop')}</button>}/>
 
       {mode === 'delivery' && officeName && <div className="ws-basket__office">{officeName}</div>}
 
@@ -2274,13 +2273,7 @@ function Basket({ hidePrices, contextLabel, officeName, shop, mode, basket, quot
                 aria-label={t('cart.removeItem', { name: displayName })}
                 title={t('cart.remove')}
               >
-                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
-                  <path d="M5 7h14"/>
-                  <path d="M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/>
-                  <path d="M7 7l1 12a2 2 0 0 0 2 2h4a2 2 0 0 0 2-2l1-12"/>
-                  <path d="M10 11v6"/>
-                  <path d="M14 11v6"/>
-                </svg>
+                {t('cart.removeShort')}
               </button>
             )}
           </div>;
@@ -2368,7 +2361,7 @@ function Basket({ hidePrices, contextLabel, officeName, shop, mode, basket, quot
       {quoteState.status === 'loading' && <p className="ws-basket__empty">{wsText("ui.updatingPrices")}</p>}
       {['error','voucherError'].includes(quoteState.status) && <p className="ws-basket__empty" role="alert">{wsMessage(quoteState.error)}</p>}
       <button className="ws-cta" style={{ background: 'var(--color-primary)' }} {...wsTap(onCheckout, { shield: true })} disabled={!basket.length || quoteState.status !== 'ready' || !quoteState.quote?.totals} aria-busy={quoteState.status === 'loading'}>
-        {t('cart.checkout')}
+        {t(mode === 'collect' ? 'cart.chooseTime' : 'cart.checkout')}
         <Pict d={<path d="M5 12h14M13 5l7 7-7 7"/>} s={13}/>
       </button>
 
@@ -4479,13 +4472,19 @@ function CheckoutWizard({ open, onClose, shop, mode, basket, quoteState, user, o
                           deliveryFeeResult, deliveryFeeErr, officeSites, selectedSiteId, setSelectedSiteId, onQuoteChanged }) {
   const { t } = wsUseT();
   const [step, setStep] = useState(1);
+  // Click & Collect: the time comes before the account, so nobody signs in to find no slot left.
+  // Office delivery keeps the site first, because its slots depend on the site.
+  const steps = mode === 'delivery' ? ['contact', 'slot', 'payment'] : ['slot', 'contact', 'payment'];
+  const contactStep = steps.indexOf('contact') + 1;
+  const slotStep = steps.indexOf('slot') + 1;
+  const current = steps[step - 1];
   const shoppingContext = basketShoppingContext(basket);
   const officeContext = shoppingContext.mode !== 'standard';
   const billing = quoteState.quote?.billing;
   const companyBilling = officeContext && billing?.mode === 'company';
   const payerName = billing?.company?.company_name || billing?.company?.name || billing?.company?.company || '';
 
-  useEffect(() => { if (!user) setStep(1); }, [user]);
+  useEffect(() => { if (!user) setStep((s) => Math.min(s, contactStep)); }, [user, contactStep]);
   const [forceAuth, setForceAuth] = useState(false);
   const [paying, setPaying] = useState(false);
   const [payErr, setPayErr] = useState(null);
@@ -4505,6 +4504,9 @@ function CheckoutWizard({ open, onClose, shop, mode, basket, quoteState, user, o
 
   // Slot
   const [slot, setSlot] = useState(null);
+  // A slot belongs to one shop and one mode.
+  useEffect(() => { setSlot(null); setStep(1); }, [shop?.id, mode]);
+  useEffect(() => { if (!slot) setStep((s) => Math.min(s, slotStep)); }, [slot, slotStep, step]);
 
   const [invoiceBuyer, setInvoiceBuyer] = useState({type: 'none'});
   const [orderNote, setOrderNote] = useState('');
@@ -4581,9 +4583,8 @@ function CheckoutWizard({ open, onClose, shop, mode, basket, quoteState, user, o
   const subtotal = T.sousTotal;
   const total = T.total;
 
-  // Step 1 validity
-  function step1Valid() { return Boolean(user) && (mode !== 'delivery' || Boolean(office && selectedSiteId && !deliveryFeeErr)); }
-  function step2Valid() { return Boolean(slot); }
+  function contactValid() { return Boolean(user) && (mode !== 'delivery' || Boolean(office && selectedSiteId && !deliveryFeeErr)); }
+  function slotValid() { return Boolean(slot); }
   // Étape 3 : un moyen de paiement doit être proposé ET choisi. Sans ce test, le
   // bouton « Payer » restait actif alors que l'écran affichait « moyens
   // indisponibles », et la commande partait avec un moyen vide.
@@ -4670,7 +4671,7 @@ function CheckoutWizard({ open, onClose, shop, mode, basket, quoteState, user, o
         setPayErr(t('error.shopDisabled'));
       } else if (isMenuUnavailable(ex.code)) {
         onQuoteChanged?.();
-        setStep(2);
+        setStep(slotStep);
         setPayErr(t('menu.dateUnavailable'));
       } else setPayErr(ex.code?.startsWith("BILLING_") ? billingError(new Error(ex.code)) : (ex.message || wsText("error.payment")));
     } finally {
@@ -4695,7 +4696,7 @@ function CheckoutWizard({ open, onClose, shop, mode, basket, quoteState, user, o
         setPendingOrder(null);
         setPayKey(newPayKey());
         onQuoteChanged?.();
-        setStep(2);
+        setStep(slotStep);
         setPayErr(t('menu.dateUnavailable'));
       } else setPayErr(error.message || wsText('error.payment'));
     } finally { setPaying(false); }
@@ -4752,13 +4753,14 @@ function CheckoutWizard({ open, onClose, shop, mode, basket, quoteState, user, o
   function next() {
     if (paying) return;
     if (quoteState.status !== 'ready' || !quoteState.quote?.totals) { setPayErr(wsText('error.quote')); return; }
-    if (!user) { onLogin(); return; }
-    if (step === 1) {
-      if (!step1Valid()) return;
-      setStep(2);
-    } else if (step === 2) {
-      if (!step2Valid()) return;
-      setStep(3);
+    if (current === 'slot') {
+      if (!slotValid()) return;
+      setStep(step + 1);
+    } else if (!user) {
+      onLogin();
+    } else if (current === 'contact') {
+      if (!contactValid()) return;
+      setStep(step + 1);
     } else {
       if (!step3Valid()) { setPayErr(wsText("error.pickPayment")); return; }
       handlePay();
@@ -4775,14 +4777,10 @@ function CheckoutWizard({ open, onClose, shop, mode, basket, quoteState, user, o
       </header>
 
       <ol className="ws-stepper">
-        {[
-          { n: 1, label: t('co.step1') },
-          { n: 2, label: t('co.step2') },
-          { n: 3, label: t('co.step3') },
-        ].map((s) => (
-          <li key={s.n} className={`ws-stepper__step${step === s.n ? ' is-current' : ''}${step > s.n ? ' is-done' : ''}`}>
-            <span className="ws-stepper__num">{step > s.n ? <Pict d={<path d="M5 12l4 4 10-10"/>} s={11}/> : s.n}</span>
-            <span className="ws-stepper__lbl">{s.label}</span>
+        {steps.map((key, index) => ({ n: index + 1,
+          label: t(key === 'slot' ? 'co.step2' : key === 'payment' ? 'co.step3' : mode === 'delivery' ? 'co.step1' : 'co.stepAccount') })).map((s) => (
+          <li key={s.n} className={`ws-stepper__step${step === s.n ? ' is-current' : ''}${step > s.n ? ' is-done' : ''}`} aria-current={step === s.n ? 'step' : undefined}>
+            {s.n}. {s.label}
           </li>
         ))}
       </ol>
@@ -4790,7 +4788,10 @@ function CheckoutWizard({ open, onClose, shop, mode, basket, quoteState, user, o
       <div className="ws-checkout__body">
         {mode === 'delivery' && deliveryFeeErr && <p className="ws-co-error" role="alert">{wsMessage(deliveryFeeErr)}</p>}
 
-        {step === 1 && (
+        {current === 'contact' && mode === 'collect' && slot && (
+          <DayRow title={`${wsCap(wsLongDay(date))}, ${slot.label || slot}`} onChange={() => setStep(slotStep)}/>
+        )}
+        {current === 'contact' && (
           <CheckoutStep1
             mode={mode} shop={shop} user={user} office={office} tour={tour}
             contact={contact} setContact={setContact}
@@ -4799,10 +4800,10 @@ function CheckoutWizard({ open, onClose, shop, mode, basket, quoteState, user, o
             deliveryFeeResult={deliveryFeeResult}
           />
         )}
-        {step === 2 && (
+        {current === 'slot' && (
           <CheckoutStep2 minLeadDays={Math.max(0, ...basket.map(line => Number(line.lead_time) || 0))} basket={basket} mode={mode} shop={shop} office={office} tour={tour} slot={slot} setSlot={setSlot} date={date} onDate={nextDate => { setPayErr(null); onDate(nextDate); }} selectedSiteId={selectedSiteId}/>
         )}
-        {step === 3 && (
+        {current === 'payment' && (
           <>
           <CheckoutStep3
             mode={mode} basket={basket} subtotal={subtotal} totaux={T} total={total}
@@ -4834,24 +4835,25 @@ function CheckoutWizard({ open, onClose, shop, mode, basket, quoteState, user, o
 
       <footer className="ws-checkout__foot">
         {(unavailableMenu || payErr) && <div className="ws-checkout__pay-err" role="alert">{unavailableMenu ? t('menu.dateUnavailable') : wsMessage(payErr)}</div>}
-        {step === 3 && paymentMethods.length === 0 && <div className="ws-checkout__pay-err" role="alert">{t('error.noPayments')}</div>}
+        {current === 'payment' && paymentMethods.length === 0 && <div className="ws-checkout__pay-err" role="alert">{t('error.noPayments')}</div>}
         <div className="ws-checkout__foot-total">
           <span className="ws-checkout__foot-k">{t('sum.total')}</span>
           <span className="ws-checkout__foot-v">{unavailableMenu ? '—' : wsCurrency(total)}</span>
         </div>
-        {!!user && step === 2 && !step2Valid() && <p className="ws-checkout__hint" role="status">{t('co.slot.pickToContinue')}</p>}
-        <div className="ws-checkout__foot-actions">
+        {current === 'slot' && !slotValid() && <p className="ws-checkout__hint" role="status">{t('co.slot.pickToContinue')}</p>}
+        {/* Signed out, the account step already shows its two buttons. */}
+        {(user || current !== 'contact') && <div className="ws-checkout__foot-actions">
           {step > 1 && <button className="ws-btn-ghost" {...wsTap(() => setStep((s) => s - 1), { shield: true })} disabled={paying}>{t('co.prev')}</button>}
           <button
             type="button"
             className="ws-cta ws-cta--block"
-            disabled={paying || quoteState.status !== 'ready' || (!!user && ((step === 1 && !step1Valid()) || (step === 2 && !step2Valid()) || (step === 3 && !step3Valid())))}
+            disabled={paying || quoteState.status !== 'ready' || (current === 'contact' && !contactValid()) || (current === 'slot' && !slotValid()) || (current === 'payment' && !step3Valid())}
             onClick={next}
           >
-            {!user ? t('co.auth.signin') : paying ? t('co.processing') : step === 3 ? (companyBilling || payment === 'voucher' ? t('officeAccess.confirmOrder') : t('co.payAmount', { amount: wsCurrency(total) })) : t('co.continue')}
+            {paying ? t('co.processing') : current === 'payment' ? (companyBilling || payment === 'voucher' ? t('officeAccess.confirmOrder') : t('co.payAmount', { amount: wsCurrency(total) })) : t('co.continue')}
             {!paying && step < 3 && <Pict d={<path d="M5 12h14M13 5l7 7-7 7"/>} s={13}/>}
           </button>
-        </div>
+        </div>}
       </footer>
     </aside>
   );
@@ -4942,7 +4944,7 @@ function CheckoutStep1({ mode, shop, user, office, tour, contact, setContact, fo
     return (
       <div className="ws-co-step">
         <h3 className="ws-co-step__title">{t('co.auth.title')}</h3>
-        <p className="ws-co-step__lede">{t('co.auth.lede')}</p>
+        <p className="ws-co-step__lede">{t(mode === 'collect' ? 'co.auth.kept' : 'co.auth.lede')}</p>
         <div className="ws-co-authwall">
           <button className="ws-cta ws-cta--block" onClick={onLoginNow}>{t('co.auth.signin')}</button>
           <button className="ws-btn-ghost" onClick={onLoginNow}>{t('auth.createAccount')}</button>
@@ -5048,6 +5050,31 @@ function SlotChangeModal({ items, targetLabel, onConfirm, onCancel }) {
   );
 }
 
+function wsLongDay(date) {
+  return date.toLocaleDateString(wsLocale(), { weekday: 'long', day: 'numeric', month: 'long' });
+}
+
+// The chosen day (and place) on one line, with « Changer » opening the day choice under it.
+function DayRow({ mode, shopId, date, minLeadDays, basket, title, sub, onPick, onChange, extra }) {
+  const { t } = wsUseT();
+  const [open, setOpen] = React.useState(false);
+  const canChange = typeof onPick === 'function' || typeof onChange === 'function';
+  const shown = open && typeof onPick === 'function';
+  const leadDays = minLeadDays ?? Math.max(0, ...(basket || []).map(line => Number(line.lead_time) || 0));
+  return <div className="ws-dayrow">
+    <div className="ws-dayrow__line">
+      <span className="ws-dayrow__txt"><strong>{title}</strong>{sub && <span>{sub}</span>}</span>
+      {canChange && <button type="button" className="ws-dayrow__change" aria-expanded={onChange ? undefined : shown}
+        onClick={onChange || (() => setOpen(value => !value))}>{t('common.change')}</button>}
+    </div>
+    {shown && <div className="ws-dayrow__choice">
+      <CheckoutDayStrip mode={mode} shopId={shopId} date={date} minLeadDays={leadDays} basket={basket}
+        onPick={d => { setOpen(false); onPick(d); }} label={t(mode === 'delivery' ? 'co.slot.changeDateDelivery' : 'co.slot.changeDate')}/>
+      {extra}
+    </div>}
+  </div>;
+}
+
 // Seven days from the earliest possible pickup, same tiles as the header date picker.
 function CheckoutDayStrip({ mode, shopId, date, minLeadDays, basket, onPick, label }) {
   const [closed, setClosed] = React.useState({});
@@ -5089,6 +5116,8 @@ function CheckoutStep2({ mode, shop, office, tour, slot, setSlot, date, onDate, 
   const [failed, setFailed] = React.useState(false);
   React.useEffect(() => {
     let alive = true;
+    // Coming back to this step keeps the chosen time while it is still free.
+    const kept = slot;
     setSlot(null); setSlots([]); setLoading(true); setFailed(false);
     (async () => {
       // Use the parent-selected date, not hardcoded today
@@ -5110,7 +5139,11 @@ function CheckoutStep2({ mode, shop, office, tour, slot, setSlot, date, onDate, 
           const window = available ? {...available, label: available.delivery_window_label} : null;
           setSlots(window ? [window] : []);
           setSlot(window ? {id: window.id, label: window.label} : null);
-        } else setSlots(list || []);
+        } else {
+          setSlots(list || []);
+          const free = kept && (list || []).find(s => String(s.id) === String(kept.id) && s.available !== false && !(s.current_orders >= s.capacity));
+          if (free) setSlot({ id: free.id, label: free.label });
+        }
       }
     })().catch(() => { if (alive) setFailed(true); }).finally(() => { if (alive) setLoading(false); });
     return () => { alive = false; };
@@ -5127,21 +5160,16 @@ function CheckoutStep2({ mode, shop, office, tour, slot, setSlot, date, onDate, 
 
   return (
     <div className="ws-co-step">
-      <h3 className="ws-co-step__title">{t(mode === 'delivery' ? 'co.slot.titleDelivery' : 'co.slot.titleCollect')}</h3>
+      <h3 className="ws-co-step__title">{t(mode === 'delivery' ? 'co.slot.titleDelivery' : 'co.slot.ask')}</h3>
       <p className="ws-co-step__lede">
         {mode === 'delivery'
           ? <>{wsText('ui.deliveryTo')} <strong>{office?.name}</strong></>
           : <>{t('co.pickup.at')} <strong>{shop.name}</strong>, {shop.address}.</>
         }
       </p>
-      <div className="ws-co-day">
-        <Pict d={ICONS.cal} s={13}/> <span>{dateLabel}</span>
-      </div>
-      <CheckoutDayStrip mode={mode} shopId={shop?.id} date={date} minLeadDays={minLeadDays} basket={basket}
-        onPick={d => { setSlot(null); onDate?.(d); }} label={t(mode === 'delivery' ? 'co.slot.changeDateDelivery' : 'co.slot.changeDate')}/>
-      <details className="ws-co-otherday"><summary>{t('common.seeMore')}</summary>
-      <label className="ws-field"><span>{t('co.slot.changeDate')}</span><input type="date" value={window.WSAvailability.isoOf(date)} onChange={event=>{if(event.target.value){setSlot(null);onDate?.(new Date(event.target.value+'T12:00:00'));}}}/></label>
-      </details>
+      <DayRow mode={mode} shopId={shop?.id} date={date} minLeadDays={minLeadDays} basket={basket} title={dateLabel}
+        onPick={d => { setSlot(null); onDate?.(d); }}
+        extra={<label className="ws-field"><span>{t(mode === 'delivery' ? 'co.slot.changeDateDelivery' : 'co.slot.changeDate')}</span><input type="date" value={window.WSAvailability.isoOf(date)} onChange={event=>{if(event.target.value){setSlot(null);onDate?.(new Date(event.target.value+'T12:00:00'));}}}/></label>}/>
       {loading && <p role="status">{t('common.loading2')}</p>}
       {!loading && (failed || noAvailableSlots) && <p role={failed?'alert':'status'}>{t(failed?'co.slot.loadError':'co.slot.noneAvailable')}</p>}
       {noAvailableSlots && mode === 'collect' && <p className="ws-co-step__lede" role="status">{t('co.slot.cartRestriction')}</p>}
@@ -6575,6 +6603,11 @@ function ShopFrame({ variant }) {
       });
     }
   }
+  // Changing the day from the basket keeps its lines, like the checkout does: the quote says what is no longer possible.
+  function handleBasketDate(next) {
+    datePickedByHand.current = true;
+    setDate(next);
+  }
   function handleAccount() {
     if (user) setAccountOpen(true);
     else setAuthOpen(true);
@@ -6930,7 +6963,7 @@ function ShopFrame({ variant }) {
           <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M6 9l6 6 6-6"/></svg>
         </button>
 
-        <Basket hidePrices={hidePrices} contextLabel={basket.length ? contextLabel : null} officeName={userOffice?.name || ''} shop={cartShop} mode={mode} basket={basket} quoteState={quoteState} onCheckout={handleCheckout} onRemove={handleRemove} onQty={handleQty} onNote={handleNote} notesEnabled={lineNotesEnabled} deliveryFeeResult={deliveryFeeResult} date={date} slotTime={crossSlotTime} onCrossAdd={Number(cartShopId) === Number(shopId) && cartContext.mode === 'standard' && browseContext.mode === 'standard' ? handleCrossAdd : undefined}/>
+        <Basket hidePrices={hidePrices} contextLabel={basket.length ? contextLabel : null} officeName={userOffice?.name || ''} shop={cartShop} mode={mode} basket={basket} quoteState={quoteState} onCheckout={handleCheckout} onRemove={handleRemove} onQty={handleQty} onNote={handleNote} notesEnabled={lineNotesEnabled} deliveryFeeResult={deliveryFeeResult} date={date} slotTime={crossSlotTime} onCrossAdd={Number(cartShopId) === Number(shopId) && cartContext.mode === 'standard' && browseContext.mode === 'standard' ? handleCrossAdd : undefined} onDate={handleBasketDate} onShop={() => { setCartDrawerOpen(false); openShopSwitcher(); }}/>
       </div>
 
       {/* Mobile navigation with direct access to the customer loyalty QR. */}
@@ -6967,7 +7000,7 @@ function ShopFrame({ variant }) {
           <div className="ws-drawer__panel">
             <button className="ws-drawer__close" onClick={() => setCartDrawerOpen(false)} aria-label={t('common.close2')}>×</button>
             <div className="ws-drawer__handle" aria-hidden="true"/>
-            <Basket hidePrices={hidePrices} contextLabel={basket.length ? contextLabel : null} officeName={userOffice?.name || ''} shop={cartShop} mode={mode} basket={basket} quoteState={quoteState} onCheckout={handleCheckout} onRemove={handleRemove} onQty={handleQty} onNote={handleNote} notesEnabled={lineNotesEnabled} date={date} slotTime={crossSlotTime} onCrossAdd={Number(cartShopId) === Number(shopId) && cartContext.mode === 'standard' && browseContext.mode === 'standard' ? handleCrossAdd : undefined}/>
+            <Basket hidePrices={hidePrices} contextLabel={basket.length ? contextLabel : null} officeName={userOffice?.name || ''} shop={cartShop} mode={mode} basket={basket} quoteState={quoteState} onCheckout={handleCheckout} onRemove={handleRemove} onQty={handleQty} onNote={handleNote} notesEnabled={lineNotesEnabled} date={date} slotTime={crossSlotTime} onCrossAdd={Number(cartShopId) === Number(shopId) && cartContext.mode === 'standard' && browseContext.mode === 'standard' ? handleCrossAdd : undefined} onDate={handleBasketDate} onShop={() => { setCartDrawerOpen(false); openShopSwitcher(); }}/>
           </div>
         </div>
       )}

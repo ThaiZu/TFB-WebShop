@@ -1352,7 +1352,6 @@ body { background: var(--color-bg); }
 @media (min-width: 768px) { .ws-nav--A .ws-nav__date-m { display: inline; } }
 
 /* 6 · Checkout step 2: open slots first, expired ones quiet at the end; same day tiles as the header */
-.ws-co-day { text-transform: none; }
 .ws-slots { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .ws-slot { border-radius: 10px; }
 .ws-slot.is-past { order: 2; min-height: 0; padding-block: 6px; opacity: .55; background: transparent; border-style: dashed; }
@@ -1362,10 +1361,6 @@ body { background: var(--color-bg); }
 .ws-co-daystrip__label { font-size: 11px; font-weight: 500; letter-spacing: 0.08em; text-transform: uppercase; color: var(--color-text-muted); }
 .ws-co-daystrip .ws-datepop__strip { gap: 6px; }
 .ws-co-daystrip .ws-daytile__n { font-size: 17px; }
-.ws-co-otherday { margin: 4px 0 14px; }
-.ws-co-otherday summary { cursor: pointer; color: var(--color-primary); font-size: 13px; font-weight: 500; padding: 6px 0; list-style: none; }
-.ws-co-otherday summary::-webkit-details-marker { display: none; }
-.ws-co-otherday .ws-field { margin-top: 8px; }
 .ws-checkout__hint { margin: 0 0 10px; font-size: 13px; color: var(--color-text-muted); }
 
 /* =========================================================================
@@ -1571,7 +1566,6 @@ body { background: var(--color-bg); }
 
 /* 20 · Checkout steps: done = brand colour (no off-palette ochre); totals in sentence case */
 .ws-stepper { gap: 12px; }
-.ws-stepper__step.is-done .ws-stepper__num { background: var(--color-bg-secondary); color: var(--color-primary); box-shadow: inset 0 0 0 1.5px var(--color-primary); }
 .ws-stepper__step { font-size: 12px; }
 .ws-checkout__foot-k { text-transform: none; letter-spacing: 0; font-size: 14px; color: var(--color-text); }
 
@@ -2126,15 +2120,6 @@ body { background: var(--color-bg); }
 
 /* 22 · Basket: mode, day and shop in one line under the title; − / + on each simple
    line; a single hairline before the subtotal. */
-.ws .ws-basket .ws-basket__mode {
-  display: flex; align-items: flex-start; gap: 10px; margin: 4px 0 6px;
-  padding: 10px 12px; border-radius: 12px; background: var(--color-bg-secondary);
-  letter-spacing: 0; text-transform: none; font-weight: 400; font-size: 12.5px; line-height: 1.35;
-}
-.ws .ws-basket .ws-basket__mode-dot { margin-top: 5px; flex: none; }
-.ws-basket__mode-txt { display: grid; gap: 1px; min-width: 0; }
-.ws-basket__mode-txt strong { font-weight: 500; color: var(--color-text); }
-.ws-basket__mode-txt span { color: var(--color-text-muted); }
 .ws .ws-basket .ws-basket__sums { border-top: 0; }
 .ws .ws-basket .ws-line__stepper {
   display: inline-flex; align-items: center; height: 30px; border-radius: 9px;
@@ -2374,3 +2359,59 @@ body { background: var(--color-bg); }
 .ws-pw-current { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
 .ws-pw-current > .ws-acc__field { align-self: stretch; }
 .ws-pw-forgot { font-size: 12.5px; padding: 0; }
+
+/* 30 · Basket and checkout, December 2026: 44 px controls, rounded squares, the day on one
+   line with « Changer », steps as plain tiles. */
+.ws .ws-card .ws-add { width: 44px; height: 44px; border-radius: 8px; font-size: 20px; }
+.ws .ws-card .ws-add::before { border-radius: 8px; inset: 0; }
+.ws .ws-card .ws-iconcircle { border-radius: 6px; }
+.ws .ws-drawer__close, .ws .pdm-close { width: 44px; height: 44px; border-radius: 8px; }
+.ws-dayrow { padding: 12px 14px; border-radius: 8px; background: var(--color-bg-secondary); color: var(--color-text); }
+.ws-dayrow__line { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.ws-dayrow__txt { display: grid; gap: 2px; min-width: 0; font-size: 13px; line-height: 1.4; }
+.ws-dayrow__txt strong { font-size: 14px; font-weight: 500; }
+.ws-dayrow__txt span { color: #6b645c; }
+.ws-dayrow__change {
+  flex: none; min-height: 44px; margin: -8px -8px -8px 0; padding: 0 8px; border: 0; background: none;
+  color: var(--color-primary); font: 500 14px var(--font-ui); cursor: pointer;
+}
+.ws-dayrow__choice { display: grid; gap: 12px; margin-top: 8px; }
+.ws-dayrow__choice .ws-co-daystrip { margin: 0; }
+.ws-dayrow__choice .ws-co-daystrip__label { font-size: 13px; letter-spacing: 0; text-transform: none; color: #6b645c; }
+.ws-dayrow__choice .ws-daytile { border-radius: 8px; }
+.ws-checkout__body > .ws-dayrow { margin-bottom: 20px; }
+
+.ws .ws-basket .ws-line {
+  grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "body price" "qty remove"; gap: 8px 12px; padding: 14px 0;
+}
+.ws .ws-basket .ws-line__body { grid-area: body; }
+.ws .ws-basket .ws-line__price { grid-area: price; align-self: start; }
+.ws .ws-basket .ws-line__stepper, .ws .ws-basket .ws-line__qty { grid-area: qty; justify-self: start; }
+.ws .ws-basket .ws-line__stepper { height: 44px; border-radius: 0; background: none; gap: 2px; }
+.ws .ws-basket .ws-line__stepper button { width: 44px; height: 44px; border-radius: 8px; background: var(--color-bg-secondary); font-size: 20px; }
+.ws .ws-basket .ws-line__stepper button::after { content: none; }
+.ws .ws-basket .ws-line__stepper span { min-width: 34px; font-size: 15px; }
+.ws .ws-basket .ws-line__remove {
+  grid-area: remove; justify-self: end; width: auto; min-height: 44px; padding: 0; background: none;
+  color: var(--color-primary); font: 500 14px var(--font-ui); opacity: 1;
+}
+
+.ws-stepper { gap: 8px; }
+.ws-stepper__step {
+  justify-content: center; min-height: 44px; padding: 4px 6px; border: 1px solid #cfc5ba; border-radius: 8px;
+  color: var(--color-text); font-size: 13px; line-height: 1.15; text-align: center;
+}
+.ws-stepper__step.is-current { border-color: var(--color-primary); background: #f9eef0; color: var(--color-primary); font-weight: 500; }
+.ws-slot { justify-content: center; min-height: 48px; border-color: #cfc5ba; border-radius: 8px; }
+.ws-slot__lbl { font-size: 13px; }
+.ws-checkout .ws-slots { grid-template-columns: repeat(auto-fill, minmax(108px, 1fr)); }
+.ws-basket .ws-cta:disabled, .ws-checkout .ws-cta:disabled { color: #6b645c; }
+
+/* A closed mode says so under its name instead of cutting the name. */
+.ws .ws-mode.is-disabled:not(.is-active) { opacity: 1; color: #6b645c; }
+.ws .ws-mode__cutoff { font-size: 12px; opacity: 1; }
+@media (max-width: 760px) {
+  .ws .ws-mode.is-disabled { flex-wrap: wrap; align-content: center; gap: 0 6px; line-height: 1.2; }
+  .ws .ws-mode.is-disabled .ws-mode__cutoff { flex-basis: 100%; text-align: center; }
+  .ws .ws-mode.is-disabled:not(.is-active) > svg { display: none; }
+}

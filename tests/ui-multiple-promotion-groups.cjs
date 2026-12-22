@@ -45,7 +45,7 @@ for(const width of [1440,390]){
  await hide();await choose(0);await page.locator('.pdm-cta').click();await page.locator('.pdm-cta').waitFor({state:'detached'});
  await show();await basket.locator('.ws-cta').click();
  const next=page.locator('.ws-checkout__foot-actions .ws-cta');
- await next.click();await page.getByText('15:00 – 15:30',{exact:true}).click();await next.click();
+ await page.getByText('15:00 – 15:30',{exact:true}).click();await next.click();await next.click();
  await page.locator('input[name=payment]:checked').waitFor({state:'attached'});await next.click();
  await page.locator('.ws-checkout').waitFor({state:'detached'});
  assert.equal(orders.length,1);assert.deepEqual(orders[0].basket.map(l=>l.promotion_id),[57,56]);

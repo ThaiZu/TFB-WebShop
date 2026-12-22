@@ -28,12 +28,13 @@ function setup({method='voucher',rejectFirst=true}={}) {
   wsUseT:()=>({t:key=>key}),wsText:key=>key,wsMessage:v=>v,wsCurrency:String,wsNumber:String,
   wsQuoteTotals:q=>q?{bon:0,sousTotal:Number(q.totals.gross_after_discount),total:Number(q.totals.gross_after_discount)}:null,
   wsQuoteLineKey:line=>'web-'+line.line,wsCheckoutQuoteComparable:q=>q,wsSelectedAutomaticPromotionId:()=>null,wsTap:fn=>({onClick:fn}),usePaymentMethods:()=>[{id:'stripe',method:'stripe',family:'stripe',label:'Card'}],
-  CheckoutStep1:'CheckoutStep1',CheckoutStep2:'CheckoutStep2',CheckoutStep3:'CheckoutStep3',InvoiceBuyerFields:'InvoiceBuyerFields',Pict:'Pict'};
+  CheckoutStep1:'CheckoutStep1',CheckoutStep2:'CheckoutStep2',CheckoutStep3:'CheckoutStep3',InvoiceBuyerFields:'InvoiceBuyerFields',Pict:'Pict',DayRow:'DayRow',wsCap:v=>v,wsLongDay:String};
  vm.createContext(context);vm.runInContext(validBuyer.replace('export ', '')+buyerPayload.replace('export ', '')+code,context);
  const render=()=>{index=0;return context.CheckoutWizard(props);};
  const find=predicate=>nodes(render()).find(predicate);
  const next=()=>find(n=>n.props.className==='ws-cta ws-cta--block').props.onClick();
- async function submit(buyer){next();find(n=>n.type==='CheckoutStep2').props.setSlot({id:'slot1',label:'10:00–11:00'});next();find(n=>n.type==='CheckoutStep3').props.setPayment(method);if(buyer) find(n=>n.type==='InvoiceBuyerFields').props.setBuyer(buyer);next();await flush();}
+ // Click & Collect: time, then account, then payment.
+ async function submit(buyer){find(n=>n.type==='CheckoutStep2').props.setSlot({id:'slot1',label:'10:00–11:00'});next();assert.ok(find(n=>n.type==='CheckoutStep1'));next();find(n=>n.type==='CheckoutStep3').props.setPayment(method);if(buyer) find(n=>n.type==='InvoiceBuyerFields').props.setBuyer(buyer);next();await flush();}
  return {props,calls,confirmed,payments,submit,find,render,quotes:()=>quotes,setFailure:e=>{failure=e;}};
 }
 test('lost creation response replays exact voucher request without requoting',async()=>{
@@ -112,4 +113,16 @@ test('scheduled menu rejection on idempotent retry releases the pending checkout
   assert.deepEqual(h.calls[1], h.calls[0]);
   assert.ok(h.find(n => n.type === 'CheckoutStep2'));
   assert.deepEqual(h.payments, []);
+});
+
+test('steps: time before account for pickup, site before time for office delivery', () => {
+  const labels = h => h.find(n => n.props.className === 'ws-stepper').children.flat(Infinity).map(n => n.children.join(''));
+  const pickup = setup();
+  assert.deepEqual(labels(pickup), ['1. co.step2', '2. co.stepAccount', '3. co.step3']);
+  assert.ok(pickup.find(n => n.type === 'CheckoutStep2'));
+  const delivery = setup();
+  delivery.props.mode = 'delivery';
+  assert.deepEqual(labels(delivery), ['1. co.step1', '2. co.step2', '3. co.step3']);
+  assert.ok(delivery.find(n => n.type === 'CheckoutStep1'));
+  assert.ok(!delivery.find(n => n.type === 'CheckoutStep2'));
 });

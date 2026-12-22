@@ -20,7 +20,7 @@ else if(u.pathname.endsWith('/config')||u.pathname.endsWith('/brand'))data={};
 return route.fulfill({status:200,contentType:'application/json',body:JSON.stringify(data)});});
 const page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));await page.goto('https://webshop.tfbuddy.local/?shop=2');
 await page.locator('.ws-card .ws-add').click();await page.locator('.pdm-cta').click();await page.locator('.pdm-cta').waitFor({state:'detached'});
-await page.locator('.ws-basket:visible .ws-cta').click();await page.locator('.ws-checkout__foot-actions .ws-cta').click();await page.waitForFunction(()=>document.querySelectorAll('.ws-pickup-dates button').length===3);
+await page.locator('.ws-basket:visible .ws-cta').click();await page.waitForFunction(()=>document.querySelectorAll('.ws-pickup-dates button').length===3);
 const suggested=page.locator('.ws-pickup-dates button');assert.equal(await suggested.count(),3);
 assert.equal(await page.getByRole('button',{name:'Odśwież terminy',exact:true}).count(),0);
 const warning=page.getByText('Brak dostępnych godzin na ten dzień. Wybierz inny dzień.',{exact:true});
@@ -29,7 +29,7 @@ await suggested.nth(1).click();
 await page.locator('.ws-slot').first().waitFor();
 assert.equal(await page.locator('.ws-pickup-dates').count(),0);
 
-await page.locator('.ws-slot').first().click();await page.locator('.ws-checkout__foot-actions .ws-cta').click();await page.locator('.ws-pay input[value="stripe"]').waitFor();assert.equal(await page.locator('.ws-pay input[value="stripe"]').isChecked(),true,'online payment must be selected even if pickup is first');
+await page.locator('.ws-slot').first().click();await page.locator('.ws-checkout__foot-actions .ws-cta').click();await page.locator('.ws-checkout__foot-actions .ws-cta').click();await page.locator('.ws-pay input[value="stripe"]').waitFor();assert.equal(await page.locator('.ws-pay input[value="stripe"]').isChecked(),true,'online payment must be selected even if pickup is first');
 await page.locator('.ws-checkout__foot-actions .ws-cta').click();
 const modal=page.getByRole('dialog',{name:'Płatność',exact:true});await modal.waitFor();await modal.getByRole('button',{name:'Przejdź do płatności',exact:true}).waitFor();
 await modal.getByText('Saved baguette',{exact:true}).waitFor();assert.equal(await modal.locator('.ws-order-result--paid').count(),0);

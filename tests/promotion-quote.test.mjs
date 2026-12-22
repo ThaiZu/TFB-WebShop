@@ -301,7 +301,7 @@ test('item-count promotions keep their existing description', () => {
   assert.equal(promotionSummaryContext.wsFractionalPromotionRule({ ...fractionalOffer, trigger: { quantity: 1, quantity_unit: 'ITEM' } }, fractionalProduct, promotionTranslate), null);
 });
 
-const basketContext = { ...context, isMenuUnavailable, ICONS: { back: null, pin: null }, wsTap: () => ({}) };
+const basketContext = { ...context, DayRow: () => null, wsLongDay: String, isMenuUnavailable, ICONS: { back: null, pin: null }, wsTap: () => ({}) };
 vm.runInNewContext(transformSync(extract('Basket'), { loader: 'jsx' }).code, basketContext);
 function renderBasketPricing(status) {
   const old = { items: [{ line_key: 'web-1', total_gross_value_after_discount: '59.60' }], totals: { gross_before_discount: '59.60', gross_after_discount: '59.60', discount: '0.00' } };

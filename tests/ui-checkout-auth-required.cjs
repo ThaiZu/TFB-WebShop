@@ -1,6 +1,6 @@
 const {chromium}=require('playwright');const assert=require('node:assert/strict');
 (async()=>{const browser=await chromium.launch({headless:true,args:['--no-sandbox','--host-resolver-rules=MAP webshop.tfbuddy.local 127.0.0.1']});try{
-const context=await browser.newContext({ignoreHTTPSErrors:true,viewport:{width:1440,height:1000}});
+const context=await browser.newContext({serviceWorkers:'block',ignoreHTTPSErrors:true,viewport:{width:1440,height:1000}});
 await context.addInitScript(()=>{sessionStorage.setItem('ws.session.v1:' + 'ws.lang', ((createdAt)=>JSON.stringify({value:'pl', createdAt, expiresAt:createdAt+43200000}))(Date.now()));});
 let orderWrites=0,checkoutCalls=0,statusCalls=0,paymentStatus='not_started',statusError=false;const errors=[];
 await context.route('**/*',async route=>{const req=route.request(),u=new URL(req.url());if(!['webshop.tfbuddy.local','tfb.tfbuddy.local'].includes(u.hostname))return route.abort();if(!u.pathname.includes('/api/v1/'))return route.continue();let data=[];
@@ -18,13 +18,14 @@ else if(u.pathname.endsWith('/webshop/orders/WEB-2-20260914-ABCDEF'))data={order
 else if(u.pathname.endsWith('/config')||u.pathname.endsWith('/brand'))data={};
 return route.fulfill({status:200,contentType:'application/json',body:JSON.stringify(data)});});
 const page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));await page.goto('https://webshop.tfbuddy.local/?shop=2');
-await page.locator('.ws-card .ws-add').click();await page.locator('.pdm-cta').click();await page.locator('.pdm-cta').waitFor({state:'detached'});
+await page.locator('.ws-cookie-actions button').last().click();await page.locator('.ws-category-card').first().click();await page.locator('.ws-card .ws-add').click();await page.locator('.pdm-cta').click();await page.locator('.pdm-cta').waitFor({state:'detached'});
 await page.locator('.ws-basket:visible .ws-cta').click();
+await page.locator('.ws-slot').first().click();await page.locator('.ws-checkout__foot-actions .ws-cta').click();
 await page.getByText('Zaloguj się, aby kontynuować',{exact:true}).waitFor();
 assert.equal(await page.locator('.ws-co-guest__banner').count(),0);
-assert.equal(await page.locator('.ws-checkout__foot-actions .ws-cta').isEnabled(),true);
+assert.equal(await page.locator('.ws-checkout__foot-actions').count(),0,'the sign-in button is shown once');
 assert.equal(orderWrites,0);assert.equal(checkoutCalls,0);
-await page.locator('.ws-checkout__foot-actions .ws-cta').click();
+await page.locator('.ws-co-authwall .ws-cta').click();
 await page.locator('input[type="password"]').first().waitFor();
 assert.equal(orderWrites,0);assert.deepEqual(errors,[]);
 console.log('PASS: guest checkout requires authentication, opens login, no order or payment writes');
