@@ -61,7 +61,7 @@ const ga4Id=process.env.GA4_TEST_ID||'';
   assert.deepEqual(errors,[]);assert.equal(orders,0);
   releaseQuote();
   await page.locator('.ws-basket:visible .ws-cta').click();
-  await page.locator('.ws-checkout__foot-actions .ws-cta').click();await page.locator('.ws-slot').first().click();
+  await page.locator('.ws-slot').first().click();await page.locator('.ws-checkout__foot-actions .ws-cta').click();
   await page.locator('.ws-checkout__foot-actions .ws-cta').click();await page.locator('.ws-pay input[value="stripe"]').waitFor();
   await page.locator('.ws-checkout__foot-actions .ws-cta').click();
   const modal=page.getByRole('dialog',{name:'Płatność',exact:true});

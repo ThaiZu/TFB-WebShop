@@ -71,8 +71,7 @@ const pageData=(items,nextCursor=null)=>({status:'available',asOf:new Date().toI
    if(width<1024)await page.locator('.ws-tabbar__btn--cart').click();
    await page.locator('.ws-basket:visible .ws-cta').click();
    const next=page.locator('.ws-checkout__foot-actions .ws-cta');
-   await next.click();
-   await page.getByText('15:00 – 15:30',{exact:true}).click().catch(async error=>{await page.screenshot({path:'/tmp/checkout-stuck.png'});console.log({width,mode,errors,checkout:await page.locator('.ws-checkout').innerText().catch(()=>null),button:await next.evaluate(el=>({disabled:el.disabled,conf:!!el.__wsTapConf,press:el.__wsTap})).catch(()=>null)});throw error;});await next.click();
+   await page.getByText('15:00 – 15:30',{exact:true}).click().catch(async error=>{await page.screenshot({path:'/tmp/checkout-stuck.png'});console.log({width,mode,errors,checkout:await page.locator('.ws-checkout').innerText().catch(()=>null),button:await next.evaluate(el=>({disabled:el.disabled,conf:!!el.__wsTapConf,press:el.__wsTap})).catch(()=>null)});throw error;});await next.click();await next.click();
    if(!['unavailable','pickup'].includes(scenario))await page.locator('input[name=payment]:checked').waitFor({state:'attached'}).catch(async error=>{await page.screenshot({path:'/tmp/checkout-payment-stuck.png'});console.log({width,mode,errors,checkout:await page.locator('.ws-checkout').innerText().catch(()=>null),button:await next.evaluate(el=>({disabled:el.disabled,conf:!!el.__wsTapConf,press:el.__wsTap})).catch(()=>null)});throw error;});
    return next;
   }

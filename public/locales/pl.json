@@ -298,7 +298,7 @@
   "cart.removeItem": "Usuń {name} z koszyka",
   "cart.shopDiscount": "Rabat sklepu",
   "cart.subtotal": "Suma częściowa",
-  "cart.title": "Podsumowanie zamówienia",
+  "cart.title": "Twój koszyk",
   "cart.less": "Odejmij jeden",
   "cart.more": "Dodaj jeden",
   "cart.quantityOf": "Ilość: {name}",
@@ -1333,5 +1333,13 @@
   "pw.noEmailOnAccount": "Brak e-maila na tym koncie. Wyloguj się i użyj „Nie pamiętasz hasła?” przez SMS.",
   "pw.currentRequired": "Wpisz obecne hasło.",
   "pw.sameAsCurrent": "Nowe hasło musi różnić się od obecnego.",
-  "page.requestNewLink": "Poproś o nowy link"
+  "page.requestNewLink": "Poproś o nowy link",
+  "cart.chooseTime": "Wybierz godzinę odbioru",
+  "cart.pickupOn": "Odbiór: {date}",
+  "cart.removeShort": "Usuń",
+  "common.change": "Zmień",
+  "co.slot.ask": "O której przyjdziesz?",
+  "co.stepAccount": "Konto",
+  "co.auth.kept": "Twój koszyk i godzina odbioru pozostaną zapisane.",
+  "nav.mode.closedDay": "Zamknięte dzisiaj"
 }
