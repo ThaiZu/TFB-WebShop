@@ -2353,7 +2353,7 @@ body { background: var(--color-bg); }
   clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap;
 }
 
-.ws-pw-channel-label { margin: 0 0 -8px; font-size: 13px; color: var(--color-text-muted); }
+.ws-pw-channel-label { margin: 0 0 12px; font-size: 13px; color: var(--color-text-muted); }
 .ws-pw-sent { margin: 0; font-size: 13px; line-height: 1.45; color: var(--color-text-muted); overflow-wrap: anywhere; }
 .ws-pw-sent strong { color: var(--color-text); font-weight: 600; }
 .ws-pw-steps {
