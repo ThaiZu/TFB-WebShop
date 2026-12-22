@@ -27,7 +27,7 @@
     { id: 'celery',      label: 'Céleri',          aliases: ['celery','celeri','céleri'] },
     { id: 'mustard',     label: 'Moutarde',        aliases: ['mustard','moutarde'] },
     { id: 'sesame',      label: 'Sésame',          aliases: ['sesame','sésame', 'sesame_seeds', 'graines de sesame', 'graines de sésame', 'sesame seeds'] },
-    { id: 'sulphites',   label: 'Sulfites',        aliases: ['sulphite','sulphites','sulfite','sulfites','so2'] },
+    { id: 'sulphites',   label: 'Sulfites',        aliases: ['sulphur_dioxide_sulphites','sulphite','sulphites','sulfite','sulfites','so2'] },
     { id: 'lupin',       label: 'Lupin',           aliases: ['lupin','lupine'] },
     { id: 'molluscs',    label: 'Mollusques',      aliases: ['mollusc','molluscs','mollusque','mollusques'] },
   ];

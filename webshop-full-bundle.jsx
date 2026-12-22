@@ -1,3 +1,7 @@
+import {beginQuickOrder, quickValid, quickError, quickPhone} from './webshop-quick.js';
+import {useSuggestions, Suggestions, trackSuggestion} from './webshop-cross-sell.jsx';
+import './webshop-checkout.css';
+import {DietaryProvider, DietaryOptions, DietaryWarning, BasketDietaryWarning, useDietary} from './webshop-dietary.jsx';
 import {planVoucherBasket} from './webshop-voucher-basket.js';
 import {PersonalLoyalty} from './webshop-personal-loyalty.jsx';
 import { searchProducts } from './webshop-product-search.js';
@@ -139,7 +143,8 @@ document.addEventListener('pointerdown', (e) => {
   __wsPressTarget = e.target; __wsPressAt = performance.now();
 }, { capture: true, passive: true });
 document.addEventListener('click', (e) => {
-  if (performance.now() - __wsOpenedAt > 400) return;
+  // Native keyboard and assistive-technology activation has no pointer sequence.
+  if (e.detail === 0 || performance.now() - __wsOpenedAt > 400) return;
   const t = __wsPressTarget;
   if (t && __wsPressAt <= performance.now() && t.isConnected
       && (t === e.target || t.contains(e.target) || e.target.contains(t))) return;
@@ -202,7 +207,7 @@ function wsTap(fn, opts) {
         const now = performance.now();
         if (p.handled && now - p.handled < 400) return;
         const sawPress = (p.t && now - p.t < 600) || (p.tt && now - p.tt < 600);
-        if (!sawPress && now - __wsOpenedAt < 250) return;
+        if (e.detail !== 0 && !sawPress && now - __wsOpenedAt < 250) return;
         fire();
       });
     },
@@ -1003,9 +1008,28 @@ function ProductQuantityControl({ quantity, stockLimit, onChange, t, bulkQuantit
   </>;
 }
 
-function ProductDetail({ open, product, mode, activeVoucher, onClose, onAdd, onPromotionPreview, promotionSuggestions = [], upcomingPromotionSuggestions = [], promotionLocked = false, promotionPreviewPending = false, optionsLoading = false, promotionProducts = [], stock, basketUnits = 0 }) {
+function ProductDetail({ open, product, recommendations, mode, activeVoucher, onClose, onAdd, onPromotionPreview, promotionSuggestions = [], upcomingPromotionSuggestions = [], promotionLocked = false, promotionPreviewPending = false, optionsLoading = false, promotionProducts = [], stock, basketUnits = 0 }) {
   const { t, lang } = wsUseT();
   const voucherPortions=voucherProductPortions(activeVoucher,product);
+  const [note, setNote] = useState('');
+  const [chosen, setChosen] = useState([]);
+  const suggestions = useSuggestions({...recommendations, mode, placement:'product', productId:open && product?.id});
+  const extras = suggestions.filter(item => !item.complex && chosen.includes(item.productId));
+  const configureNext = suggestions.find(item => item.complex && chosen.includes(item.productId));
+  const extrasTotal = extras.reduce((sum, item) => sum + item.price, 0);
+  useEffect(() => { setNote(''); setChosen([]); }, [open, product?.id]);
+  useEffect(() => {
+    setChosen(current => current.filter(id => suggestions.some(item => item.productId === id)));
+  }, [suggestions.map(item => item.productId).join(',')]);
+  function pickSuggestion(item) {
+    setChosen(current => {
+      if (current.includes(item.productId)) return current.filter(id => id !== item.productId);
+      // One configurable item can follow the base product. Simple selections
+      // still go into the basket together with the base product.
+      const keep = item.complex ? current.filter(id => id !== configureNext?.productId) : current;
+      return [...keep, item.productId];
+    });
+  }
   // ── Hooks (must run unconditionally; never gate behind early-return) ──
   const initSelections = React.useMemo(() => {
     const out = {};
@@ -1172,6 +1196,10 @@ function ProductDetail({ open, product, mode, activeVoucher, onClose, onAdd, onP
   const personalGroups = product?.personalization?.groups || [];
   const personalEnabled = !activeBundle && !selectedPromotion && !offerPicked && !portOpt?.id_product_portion && !product?.is_weighted;
   const personalOptions = personalEnabled ? personalGroups.flatMap(g => g.options.filter(o => personalChoices.includes(o.id))) : [];
+  // Include the selected composition. The base product already has a permanent missing-data message.
+  const extraIds = offerPicked ? bundleOffer.items.map(item => item.productId)
+    : selectedPromotion ? (selectedPromotion.items || []).map(item => item.id_product)
+    : (activeBundle?.slots || []).flatMap(slot => slotPicked(slot).map(id => slot.choices.find(c => c.id === id)?.product_id));
   const personalDelta = personalOptions.reduce((sum,o)=>sum+Number(o.price_delta),0);
   const unitTotal = offerPicked ? bundleOffer.price : (unit + bundleDelta + upsellDelta + personalDelta);
   const grossTotal = unitTotal * qty;
@@ -1344,7 +1372,8 @@ function ProductDetail({ open, product, mode, activeVoucher, onClose, onAdd, onP
     setAddError('');
     try {
       const accepted = await onAdd({
-        productId: product.id,
+        productId: product.id, note: note.trim(),
+        ...(product.cross_sell_rule_id ? {cross_sell_rule_id:product.cross_sell_rule_id, crossSellDate:product.crossSellDate} : {}),
         ...(personalEnabled && personalChoices.length>0 ? {personalization_selection:{version:product.personalization.version,option_ids:personalChoices}} : {}),
         ...(activeBundle?.menu_id ? {
           menu_selection: { menu_id: activeBundle.menu_id, version: activeBundle.version, formula_id: activeBundle.id,
@@ -1374,8 +1403,10 @@ function ProductDetail({ open, product, mode, activeVoucher, onClose, onAdd, onP
         cat: product.cat,
         crossPortion: !!product.crossPortion,
         basePrice: product.price,
-      }, selectedPromotion);
-      if (accepted !== false || !selectedPromotion) onClose();
+      }, selectedPromotion, extras);
+      if (accepted && configureNext) recommendations.onPick(configureNext);
+      else if (accepted !== false || (!selectedPromotion && !extras.length && !configureNext)) onClose();
+      else if (extras.length || configureNext) setAddError(t('stock.unavailable'));
       else if (selectedPromotion) setAddError(t('error.promotionConditions'));
     } catch (error) {
       setAddError(selectedPromotion ? t('error.promotionAddFailed') : wsMessage(error.message || 'error.quote'));
@@ -1460,7 +1491,11 @@ function ProductDetail({ open, product, mode, activeVoucher, onClose, onAdd, onP
                   liste = connus · [] = recette évaluée, aucun · null = NON
                   RENSEIGNÉ (on le dit, on ne laisse jamais croire « aucun »). */}
               {Array.isArray(product.allergens) && product.allergens.length > 0 && (
-                <div className="pdm-allergens"><Allergens list={product.allergens}/></div>
+                <div className="pdm-allergens ws-allergen-copy">
+                  <strong>{t('allergen.title2')}</strong>
+                  <span>{[...new Set(product.allergens.filter(window.resolveAllergen).map(window.labelAllergen))].join(', ')}</span>
+                  {product.allergens.some(code => !window.resolveAllergen(code)) && <span>{t('pd.allergenUnknown')}</span>}
+                </div>
               )}
               {Array.isArray(product.allergens) && product.allergens.length === 0 && (
                 <p className="pdm-allergens pdm-allergens--none">{t('pd.noAllergen')}</p>
@@ -1468,6 +1503,9 @@ function ProductDetail({ open, product, mode, activeVoucher, onClose, onAdd, onP
               {!Array.isArray(product.allergens) && (
                 <p className="pdm-allergens pdm-allergens--unknown">{t('pd.allergenUnknown')}</p>
               )}
+              <DietaryWarning t={t} products={Array.isArray(product.allergens) ? [product] : []}
+                extraIds={extraIds.filter(id => String(id) !== String(product.id))}
+                incomplete={personalOptions.length > 0 || (!offerPicked && Object.values(upsellIds).some(Boolean))}/>
               {product.portions && (
                 <PortionOptions
                   value={portion}
@@ -1477,6 +1515,7 @@ function ProductDetail({ open, product, mode, activeVoucher, onClose, onAdd, onP
               )}
             </div>
 
+            <DietaryOptions t={t}/>
             {voucherPortions.length>0&&<div className="pdm-voucher" role="status">
               <span>{t(voucherPortions.some(item=>!item.label)?'vouchers.productActiveAny':'vouchers.productActive',{portion:voucherPortions.map(item=>item.label).filter(Boolean).join(' / ')})}</span>
               {voucherPortions.filter(item=>item.value&&item.value!==portion).map(item=><button type="button" className="ws-linkbtn" key={item.value} onClick={()=>{setPortion(item.value);setBundleId(null);setBundleSlots({});}}>{t('vouchers.choosePortion',{portion:item.label})}</button>)}
@@ -1747,6 +1786,16 @@ function ProductDetail({ open, product, mode, activeVoucher, onClose, onAdd, onP
             </div>}
             {(product?.personalization_error || product?.personalization?.unavailable) && <p role="alert">{t('personalization.unavailable')}</p>}
 
+            <label className="ws-note" data-private="" data-clarity-mask="true">
+              <span>{t('note.product')}</span>
+              <input value={note} onChange={event => setNote(event.target.value)} maxLength={255}
+                autoComplete="off" placeholder={t('cart.notePlaceholder')}/>
+            </label>
+            <Suggestions items={suggestions} shopId={recommendations?.shopId} chosen={chosen}
+              onPick={pickSuggestion} t={t} currency={wsCurrency} disabled={adding}/>
+            {configureNext && <p className="ws-configure-next" role="status">{t('xsell.configureNext', {
+              product:product.name, extra:configureNext.product.name,
+            })}</p>}
           </div>
 
           {/* In-place swipe hint */}
@@ -1784,9 +1833,9 @@ function ProductDetail({ open, product, mode, activeVoucher, onClose, onAdd, onP
               quantity={qty} stockLimit={deliveryStockLeft} onChange={changeQuantity} t={t}
               bulkQuantityEnabled={product.webshop_bulk_quantity_enabled}/>}
             <button className="pdm-cta" aria-busy={adding} disabled={adding || (selectedPromotion && promotionPreviewPending) || product.is_weighted || !valid || deliveryBlocked || (deliveryStockLeft !== null && qty > deliveryStockLeft)} {...wsTap(handleConfirm, { shield: true })}>
-              <span>{deliveryBlocked ? t('pd.notForDelivery') : (uninitialized ? t('stock.checkAvailability') : deliveryStockLeft === 0 ? t('pd.outOfStock') : (valid ? (selectedPromotion || offerPicked ? t('pd.offerAdd') : t('pd.addToCart')) : t('pd.chooseOptions')))}</span>
-              <span className="pdm-cta__total" key={pulse}>
-                <span className="pdm-cta__total-anim">{wsCurrency(product.is_weighted ? product.price : displayedTotal)}{product.is_weighted ? ' / kg' : ''}</span>
+              <span>{deliveryBlocked ? t('pd.notForDelivery') : (uninitialized ? t('stock.checkAvailability') : deliveryStockLeft === 0 ? t('pd.outOfStock') : (valid ? (configureNext ? t('xsell.addContinue') : selectedPromotion || offerPicked ? t('pd.offerAdd') : t('pd.addToCart')) : t('pd.chooseOptions')))}</span>
+              <span className="pdm-cta__total" aria-live="polite" key={pulse}>
+                <span className="pdm-cta__total-anim">{wsCurrency(product.is_weighted ? product.price : displayedTotal + extrasTotal)}{product.is_weighted ? ' / kg' : ''}</span>
               </span>
             </button>
           </div>
@@ -1878,6 +1927,9 @@ const ProductCard = React.memo(function ProductCard({ p, onAdd, onOpen, mode, ba
           </div>
         )}
         <div className="ws-card__name">{p.name}</div>
+        {(!Array.isArray(p.allergens) || p.allergens.some(code => !window.resolveAllergen(code)))
+          && <small className="ws-card__unknown">{t('note.missing')}</small>}
+        <DietaryWarning t={t} products={[p]}/>
         <div className="ws-card__meta">
           <span className="ws-card__price">{wsCurrency(price)}{p.is_weighted ? ' / kg' : ''}{hasOptions && <span className="ws-card__from"> · {t('card.fromPrice')}</span>}</span>
           {p.bundleOffer && (
@@ -2076,62 +2128,19 @@ function wsRemoveBasketLines(basket, lineIds) {
   return (Array.isArray(basket) ? basket : []).filter((line) => !ids.has(line.line));
 }
 
-function CrossSell({ shopId, mode, date, time, basket, placement, onAdd }) {
-  const { t } = wsUseT();
-  const [items, setItems] = React.useState([]);
-  const ids = basket.map((l) => l.productId).filter(Boolean);
-  const key = ids.slice().sort().join(',') + '|' + (date || '') + '|' + (time || '') + '|' + mode;
-  React.useEffect(() => {
-    let alive = true;
-    const base = window.WSCatalog && window.WSCatalog.crossSellEndpoint;
-    if (!base || !shopId || ids.length === 0) { setItems([]); return; }
-    fetch(base, {
-      method: 'POST', credentials: 'include',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ shopId, mode, date: date || null, time: time || null, placement, productIds: ids }),
-    })
-      .then((r) => (r.ok ? r.json() : Promise.reject(new Error('HTTP ' + r.status))))
-      .then((list) => { if (alive) setItems(Array.isArray(list) ? list : []); })
-      // Recommendation failures are reported independently of the basket.
-      .catch((e) => { if (alive) { setItems([]); bug('cross-sell', wsText("error.service"), e); } });
-    return () => { alive = false; };
-  }, [key, shopId, placement]);
+function CrossSell(props) {
+  const {t} = wsUseT();
+  const items = useSuggestions(props);
+  return <Suggestions items={items} shopId={props.shopId} onPick={props.onAdd} t={t} currency={wsCurrency}/>;
+}
 
-  // Track impressions only when a statistics endpoint is configured.
-  React.useEffect(() => {
-    const base = window.WSCatalog && window.WSCatalog.crossSellStatsEndpoint;
-    if (!base || !items.length) return;
-    for (const it of items) {
-      fetch(base, {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ event: 'impression', ruleId: it.ruleId, productId: it.productId, shopId }),
-      }).catch(() => {});
-    }
-  }, [items.map((i) => i.productId).join(','), shopId]);
-
-  if (!items.length) return null;
-  return (
-    <div className="ws-xsell">
-      <div className="ws-xsell__h">{t('xsell.title')}</div>
-      {items.map((it) => (
-        <div className="ws-xsell__i" key={it.productId}>
-          {it.img ? <img className="ws-xsell__img" src={it.img} alt="" onError={(e) => { e.currentTarget.style.visibility = 'hidden'; }}/>
-                  : <span className="ws-xsell__img"/>}
-          <span className="ws-xsell__n">{it.name}</span>
-          <span className="ws-xsell__p">{wsCurrency(Number(it.price))}</span>
-          <button type="button" className="ws-xsell__add" aria-label={t('xsell.addItem', { name: it.name })} title={t('xsell.add')}
-            onClick={() => {
-              const base = window.WSCatalog && window.WSCatalog.crossSellStatsEndpoint;
-              if (base) fetch(base, {
-                method: 'POST', headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ event: 'add', ruleId: it.ruleId, productId: it.productId, shopId }),
-              }).catch(() => {});
-              onAdd(it);
-            }}>+</button>
-        </div>
-      ))}
-    </div>
-  );
+function OrderNote({value, onChange, limit = 250, disabled, t}) {
+  return <label className="ws-note" data-private="" data-clarity-mask="true">
+    <span>{t('note.order')}</span>
+    <textarea value={value} onChange={event => onChange(event.target.value)} rows={2}
+      autoComplete="off" maxLength={limit} disabled={disabled} aria-invalid={value.length > limit}/>
+    <small>{value.length} / {limit}</small>
+  </label>;
 }
 
 function PromotionGiftIcon() {
@@ -2188,7 +2197,7 @@ function PromotionReceiptProgress({ promotion, t }) {
   </span>;
 }
 
-function Basket({ hidePrices, contextLabel, officeName, shop, mode, basket, quoteState, onClose, onCheckout, onRemove, onQty, onNote, notesEnabled, deliveryFeeResult,
+function Basket({ drawer, hidePrices, contextLabel, officeName, shop, mode, basket, quoteState, onClose, onCheckout, onRemove, onQty, onNote, orderNote, setOrderNote, deliveryFeeResult,
                   date, slotTime, onCrossAdd, onDate, onShop }) {
   // Display the authoritative API quote for this cart.
   const { t } = wsUseT();
@@ -2203,10 +2212,10 @@ function Basket({ hidePrices, contextLabel, officeName, shop, mode, basket, quot
   const total = T.total;
   return (
     <aside className="ws-basket">
-      <div className="ws-basket__head">
+      {!drawer && <div className="ws-basket__head">
         {onClose && <button className="ws-basket__back" onClick={onClose}><Pict d={ICONS.back} s={11}/> {t('cart.back')}</button>}
         <span className="ws-basket__title">{t('cart.title')}</span>
-      </div>
+      </div>}
 
       {/* Mode, day and shop on one line under the title (the address used to sit
           at the very bottom, under the order button). */}
@@ -2238,6 +2247,7 @@ function Basket({ hidePrices, contextLabel, officeName, shop, mode, basket, quot
               : <div className="ws-line__qty">×{groupedPromotion ? 1 : row.quantity}</div>}
             <div className="ws-line__body">
               <div className="ws-line__name">{displayName}</div>
+              <BasketDietaryWarning t={t} lines={row.lines}/>
               {groupedPromotion
                 ? row.lines.map((line) => <div key={line.line} className="ws-line__opt" hidden>×{line.qty} {line.portion_label || (line.options || []).map(option => option.label).join(', ')} {line.name}</div>)
                 : l.options.map((o, i) => (<div key={i} className="ws-line__opt">{o.label}</div>))}
@@ -2250,19 +2260,23 @@ function Basket({ hidePrices, contextLabel, officeName, shop, mode, basket, quot
                   {t('sum.weekdayDiscount')} {row.weekdayPercent > 0 && `(${wsNumber(row.weekdayPercent)}%)`} · −{wsCurrency(row.weekdayDiscount)}
                 </div>
               )}
-              {notesEnabled && typeof onNote === 'function' && (
-                <div className="ws-line__notewrap">
-                  <svg className="ws-line__note-ic" viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                    <path d="M12 20h9"/>
-                    <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/>
-                  </svg>
-                  <input
-                    className="ws-line__note" type="text" defaultValue={l.note || ''} maxLength={255}
-                    placeholder={t('cart.notePlaceholder')}
-                    onBlur={(e) => onNote(l.line, e.target.value)}
-                  />
-                </div>
-              )}
+              {typeof onNote === 'function' && row.lines.map(item => (
+                <label key={item.line}>
+                  {groupedPromotion && <small className="ws-line__opt">{item.name}</small>}
+                  <span className="ws-line__notewrap">
+                    <svg className="ws-line__note-ic" viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <path d="M12 20h9"/>
+                      <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/>
+                    </svg>
+                    <input
+                      className="ws-line__note" type="text" value={item.note || ''} maxLength={255}
+                      data-private="" data-clarity-mask="true" autoComplete="off" aria-label={t('note.edit', {name:item.name})}
+                      placeholder={t('note.short')}
+                      onChange={(e) => onNote(item.line, e.target.value)}
+                    />
+                  </span>
+                </label>
+              ))}
             </div>
             <div className="ws-line__price">{pricesReady ? `${wsCurrency(row.price)}` : '—'}</div>
             {typeof onRemove === 'function' && (
@@ -2282,6 +2296,10 @@ function Basket({ hidePrices, contextLabel, officeName, shop, mode, basket, quot
           <CrossSell shopId={shop && shop.id} mode={mode} date={date} time={slotTime}
                      basket={basket} placement="cart" onAdd={onCrossAdd}/>
         )}
+        {basket.length > 0 && <>
+          <DietaryOptions t={t}/>
+          <OrderNote value={orderNote} onChange={setOrderNote} t={t}/>
+        </>}
       </div>
 
       {hidePrices ? (
@@ -2989,11 +3007,11 @@ function phonePrefixOptions() {
 
 // The closed field shows only « 🇧🇪 +32 » so country and number fit on one row;
 // the native list underneath keeps the country names.
-function PhonePrefixSelect({ value, onChange, label }) {
+function PhonePrefixSelect({ value, onChange, label, disabled }) {
   const flag = ((PHONE_PREFIXES.find(([v]) => v === value) || [])[1] || '').split(' ')[0];
   return <span className="ws-phone__pfxwrap">
     <span className="ws-phone__pfxshow" aria-hidden="true">{flag} {value}</span>
-    <select className="ws-phone__pfx" autoComplete="tel-country-code" value={value} onChange={onChange} aria-label={label}>
+    <select className="ws-phone__pfx" disabled={disabled} autoComplete="tel-country-code" value={value} onChange={onChange} aria-label={label}>
       {phonePrefixOptions()}
     </select>
   </span>;
@@ -3190,7 +3208,7 @@ function EmailPasswordReset({ initialEmail = '', onBack, onUseSms }) {
   </form>;
 }
 
-function SmsPasswordReset({ onBack, onDone, initialPhone = '', initialPrefix = '+32' }) {
+function SmsPasswordReset({ onBack, onDone, onVerified, initialPhone = '', initialPrefix = '+32' }) {
   const { t } = wsUseT();
   const [phone, setPhone] = useState(initialPhone);
   const [prefix, setPrefix] = useState(initialPrefix || '+32');
@@ -3242,7 +3260,17 @@ function SmsPasswordReset({ onBack, onDone, initialPhone = '', initialPrefix = '
     try {
       const result = await window.WSAuth.otpSetPassword({ requestToken: request.request_token, code, password, passwordConfirm: confirm });
       if (!mounted.current) return;
-      if (result.ok) { setDone(true); setPassword(''); setConfirm(''); setCode(''); setRequest(null); }
+      if (result.ok) {
+        setPassword(''); setConfirm(''); setCode(''); setRequest(null);
+        if (onVerified) {
+          const login = await window.WSAuth.login({identifier:phone, phonePrefix:prefix, authMethod:'phone', password});
+          if (!mounted.current) return;
+          if (login.ok && login.user) { onVerified(login.user); return; }
+          // The password was saved, so a failed network login only needs sign-in.
+          onDone({method:'phone', phone, phonePrefix:prefix}); return;
+        }
+        setDone(true);
+      }
       else { setError(errorText(result.error)); if (result.error === 'SMS_RESET_INVALID') focusLater(codeRef); }
     } catch { if (mounted.current) setError(errorText('SMS_RESET_UNAVAILABLE')); }
     finally { inFlight.current = false; if (mounted.current) setBusy(false); }
@@ -3252,7 +3280,7 @@ function SmsPasswordReset({ onBack, onDone, initialPhone = '', initialPrefix = '
     <button ref={doneRef} type="button" className="ws-cta ws-cta--block" onClick={() => (onDone || onBack)({ method: 'phone', phone: String(phone).trim(), phonePrefix: prefix })}>{t('pw.loginNow')}</button>
   </div>;
   return <form className="ws-form ws-pw-flow" onSubmit={request ? save : send} noValidate>
-    <p className="ws-modal__lede" role="status">{request ? t('smsReset.sent') : t('smsReset.hint')}</p>
+    <p className="ws-modal__lede" role="status">{request ? t('smsReset.sent') : t(onVerified ? 'quick.sms' : 'smsReset.hint')}</p>
     {!request && <label className="ws-field"><span>{t('form.phone')}</span>
       <span className="ws-phone">
         <PhonePrefixSelect value={prefix} onChange={e => setPrefix(e.target.value)} label={t('smsReset.prefix')}/>
@@ -3274,7 +3302,7 @@ function SmsPasswordReset({ onBack, onDone, initialPhone = '', initialPrefix = '
         passwordRef={passwordRef} confirmRef={confirmRef} disabled={busy} rulesId="ws-sms-pw-rules"/>
     </>}
     {error && <p className="ws-form__err" role="alert">{error}</p>}
-    <button type="submit" className="ws-cta ws-cta--block" disabled={busy || (!request && cooldown > 0)}>{busy ? t('smsReset.working') : t(request ? 'smsReset.save' : 'smsReset.send')}</button>
+    <button type="submit" className="ws-cta ws-cta--block" disabled={busy || (!request && cooldown > 0)}>{busy ? t('smsReset.working') : t(request ? (onVerified ? 'quick.save' : 'smsReset.save') : 'smsReset.send')}</button>
     {!request && cooldown > 0 && <p className="ws-form__hint">{t('smsReset.retry', { seconds: cooldown })}</p>}
     {request && <button type="button" className="ws-linkbtn" disabled={busy || cooldown > 0} onClick={send}>
       {cooldown > 0 ? t('pw.resendCodeIn', { seconds: cooldown }) : t('smsReset.resend')}</button>}
@@ -3283,7 +3311,7 @@ function SmsPasswordReset({ onBack, onDone, initialPhone = '', initialPrefix = '
   </form>;
 }
 
-function LoginModal({ open, onClose, onLogin, onRegister, onGoToAccount, shopId, initialTab = 'login', invitationRegistration = false }) {
+function LoginModal({ open, onClose, recoveryPhone, onLogin, onRegister, onGoToAccount, shopId, initialTab = 'login', invitationRegistration = false }) {
   const { t } = wsUseT();
   const [tab, setTab] = useState('login');
   useEffect(() => {
@@ -3291,7 +3319,12 @@ function LoginModal({ open, onClose, onLogin, onRegister, onGoToAccount, shopId,
     // ?auth=forgot (lien « Demander un nouveau lien » de la page reset) ouvre
     // directement l'écran d'oubli.
     setTab(initialTab === 'register' ? 'register' : 'login');
-    setForgot(initialTab === 'forgot'); setForgotChannel('email'); setErr(''); setLoginNotice('');
+    const points = initialTab === 'points';
+    if (points) {
+      const {phone, phonePrefix} = splitPhoneInput(recoveryPhone || '', '+32');
+      setForm(f => ({...f, authMethod:'phone', identifier:phone, phonePrefix, password:''}));
+    }
+    setForgot(initialTab === 'forgot' || points); setForgotChannel(points ? 'sms' : 'email'); setErr(''); setLoginNotice('');
   }, [open, initialTab]);
   const [form, setForm] = useState({ identifier: '', email: '', phone: '', phonePrefix: '+32', password: '', firstName: '', lastName: '', postalCode: '', locality: '', authMethod: 'email' });
   const [err, setErr] = useState('');
@@ -3512,14 +3545,17 @@ function LoginModal({ open, onClose, onLogin, onRegister, onGoToAccount, shopId,
         </>
       ) : forgot ? (
         <>
-          <h2 className="ws-modal__title">{wsText("ui.forgotTitle")}</h2>
+          <h2 className="ws-modal__title">{t(initialTab === 'points' ? 'quick.recover' : 'ui.forgotTitle')}</h2>
+          {initialTab !== 'points' && <>
           <p className="ws-pw-channel-label" id="ws-pw-channel">{t('pw.channelQuestion')}</p>
           <div className="ws-tabs" role="tablist" aria-labelledby="ws-pw-channel">
             <button type="button" role="tab" aria-selected={forgotChannel === 'email'} className={`ws-tab${forgotChannel === 'email' ? ' is-active' : ''}`} onClick={() => { setForgotChannel('email'); setErr(''); }}>{wsText('form.email')}</button>
             <button type="button" role="tab" aria-selected={forgotChannel === 'sms'} className={`ws-tab${forgotChannel === 'sms' ? ' is-active' : ''}`} onClick={() => { setForgotChannel('sms'); setErr(''); }}>SMS</button>
           </div>
+          </>}
           {forgotChannel === 'sms'
             ? <SmsPasswordReset key="sms" onBack={fermerOubli} onDone={fermerOubli}
+                onVerified={initialTab === 'points' ? u => {onLogin(u); onClose();} : null}
                 initialPhone={form.authMethod === 'phone' ? form.identifier : (form.phone || '')} initialPrefix={form.phonePrefix}/>
             : <EmailPasswordReset key="email" initialEmail={forgotIdent} onBack={fermerOubli} onUseSms={() => setForgotChannel('sms')}/>}
         </>
@@ -4478,10 +4514,12 @@ function usePaymentMethods(shopId, mode, deliveryFeeResult, profile, companyId) 
 }
 
 function CheckoutWizard({ open, onClose, shop, mode, basket, quoteState, user, onLogin, onPlaced,
+                          quickEnabled, orderNote = '', setOrderNote,
                           voucherInput, setVoucherInput, voucherApplied, setVoucherApplied,
                           office, tour, date, onDate,
                           deliveryFeeResult, deliveryFeeErr, officeSites, selectedSiteId, setSelectedSiteId, onQuoteChanged }) {
   const { t } = wsUseT();
+  const {clear: clearDietary} = useDietary();
   const [step, setStep] = useState(1);
   // Click & Collect: the time comes before the account, so nobody signs in to find no slot left.
   // Office delivery keeps the site first, because its slots depend on the site.
@@ -4496,7 +4534,10 @@ function CheckoutWizard({ open, onClose, shop, mode, basket, quoteState, user, o
   const payerName = billing?.company?.company_name || billing?.company?.name || billing?.company?.company || '';
 
   useEffect(() => { if (!user) setStep((s) => Math.min(s, contactStep)); }, [user, contactStep]);
-  const [forceAuth, setForceAuth] = useState(false);
+  const [accountOnly, setAccountOnly] = useState(false);
+  const quick = quickEnabled && !accountOnly && !user && mode === 'collect' && !officeContext && !voucherApplied?.ok;
+  const [quickSession, setQuickSession] = useState(null);
+  const submitting = React.useRef(false);
   const [paying, setPaying] = useState(false);
   const [payErr, setPayErr] = useState(null);
   // Keep the exact request while its outcome is unknown: quoting again would
@@ -4511,7 +4552,37 @@ function CheckoutWizard({ open, onClose, shop, mode, basket, quoteState, user, o
   const [payKey, setPayKey] = useState(newPayKey);
 
   // Guest contact (collect only)
-  const [contact, setContact] = useState({ firstName: '', lastName: '', email: '', phone: '' });
+  const emptyContact = {firstName:'', lastName:'', phone:'', phonePrefix:'+32'};
+  const [contact, setContact] = useState(emptyContact);
+  useEffect(() => {
+    setQuickSession(null);
+    setContact(emptyContact);
+  }, [open, shop?.id, user?.id, mode]);
+  useEffect(() => setAccountOnly(false), [shop?.id]);
+  useEffect(() => {
+    if (!quickSession || pendingOrder || paying) return;
+    const timer = setTimeout(expireSession, Math.max(0, quickSession.expiresAt - Date.now()));
+    return () => clearTimeout(timer);
+  }, [quickSession, pendingOrder, paying]);
+
+  function expireSession() {
+    setQuickSession(null); setStep(contactStep); setPayErr(t('quick.expired'));
+  }
+
+  async function startQuick() {
+    if (submitting.current) return;
+    if (quickSession && quickSession.expiresAt > Date.now()) { setStep(contactStep + 1); return; }
+    submitting.current = true;
+    setPaying(true); setPayErr(null);
+    try {
+      const session = await beginQuickOrder(shop.id, contact, crypto.randomUUID());
+      setQuickSession(session);
+      setStep(contactStep + 1);
+    } catch (error) {
+      if (error.code === 'WEBSHOP_QUICK_DISABLED') setAccountOnly(true);
+      setPayErr(t(quickError(error.code)));
+    } finally { submitting.current = false; setPaying(false); }
+  }
 
   // Slot
   const [slot, setSlot] = useState(null);
@@ -4520,7 +4591,7 @@ function CheckoutWizard({ open, onClose, shop, mode, basket, quoteState, user, o
   useEffect(() => { if (!slot) setStep((s) => Math.min(s, slotStep)); }, [slot, slotStep, step]);
 
   const [invoiceBuyer, setInvoiceBuyer] = useState({type: 'none'});
-  const [orderNote, setOrderNote] = useState('');
+  const noteLimit = user && !officeContext && invoiceBuyer.type !== 'none' ? 1000 : 250;
   const [poNumber, setPoNumber] = useState('');
 
   // Payment : reset to 'deferred' for deferred sites, 'bancontact' otherwise
@@ -4543,9 +4614,8 @@ function CheckoutWizard({ open, onClose, shop, mode, basket, quoteState, user, o
   // Reset when reopened
   useEffect(() => {
     if (open) {
-      setStep(1); setSlot(null); setInvoiceBuyer({type: 'none', name: [user?.firstName, user?.lastName].filter(Boolean).join(' ')}); setForceAuth(false); setPaying(false); setPayErr(null);
+      setStep(1); setSlot(null); setInvoiceBuyer({type: 'none', name: [user?.firstName, user?.lastName].filter(Boolean).join(' ')}); setPaying(false); setPayErr(null);
       setPayKey(newPayKey());
-      setOrderNote('');
       setPoNumber('');
       setPayment('');
     }
@@ -4558,10 +4628,10 @@ function CheckoutWizard({ open, onClose, shop, mode, basket, quoteState, user, o
     shop && shop.id, mode, deliveryFeeResult,
     user ? 'registered' : 'guest', null,
   ).filter((method) => method.method !== 'shop' && method.family !== 'shop');
-  const freeVoucherOrder = mode === 'collect' && (quoteState.quote?.voucher?.valid === true && quoteState.quote?.voucher?.matches_cart === true) && Number(quoteState.quote?.totals?.gross_after_discount) === 0;
+  const freeVoucherOrder = !!user && mode === 'collect' && (quoteState.quote?.voucher?.valid === true && quoteState.quote?.voucher?.matches_cart === true) && Number(quoteState.quote?.totals?.gross_after_discount) === 0;
   const paymentMethods = freeVoucherOrder ? [{id:'voucher',method:'voucher',family:'voucher',label:t('loyaltyUse.noPayment'),sub:t('loyaltyUse.collect')}] : companyBilling
     ? [{ id: 'company_invoice', method: 'company_invoice', label: t('payment.method.company_invoice'), family: 'deferred', sub: t('officeAccess.companyNote') }]
-    : ordinaryPaymentMethods;
+    : quick ? ordinaryPaymentMethods.filter(method => method.id === 'stripe') : ordinaryPaymentMethods;
   React.useEffect(() => {
     if (companyBilling) setPayment('company_invoice');
     else if (payment === 'company_invoice') setPayment('');
@@ -4572,6 +4642,7 @@ function CheckoutWizard({ open, onClose, shop, mode, basket, quoteState, user, o
 
   if (pendingOrder) return <aside className="ws-checkout" role="dialog" aria-label={t('co.subtitle')}>
     <div className="ws-checkout__body">
+      <button type="button" className="ws-checkout__back" disabled={paying} onClick={onClose}>{t('co.backToCart')}</button>
       <p role="status">{t('loyaltyUse.orderPending')}</p>
       <p>{pendingOrder.shopName} · {wsCurrency(pendingOrder.total)}</p>
       {payErr && <p role="alert">{wsMessage(payErr)}</p>}
@@ -4594,22 +4665,25 @@ function CheckoutWizard({ open, onClose, shop, mode, basket, quoteState, user, o
   const subtotal = T.sousTotal;
   const total = T.total;
 
-  function contactValid() { return Boolean(user) && (mode !== 'delivery' || Boolean(office && selectedSiteId && !deliveryFeeErr)); }
+  function contactValid() { return quick ? quickValid(contact) : Boolean(user) && (mode !== 'delivery' || Boolean(office && selectedSiteId && !deliveryFeeErr)); }
   function slotValid() { return Boolean(slot); }
   // Étape 3 : un moyen de paiement doit être proposé ET choisi. Sans ce test, le
   // bouton « Payer » restait actif alors que l'écran affichait « moyens
   // indisponibles », et la commande partait avec un moyen vide.
-  function step3Valid() { return paymentMethods.some((method) => method.id === payment) && (officeContext || validInvoiceBuyer(invoiceBuyer)); }
+  function step3Valid() { return orderNote.length <= noteLimit && paymentMethods.some((method) => method.id === payment) && (officeContext || validInvoiceBuyer(invoiceBuyer)); }
 
   async function handlePay() {
-    if (!user) { onLogin(); return; }
+    if (submitting.current) return;
+    if (!user && !quick) { onLogin(); return; }
+    if (quick && (!quickSession || quickSession.expiresAt <= Date.now())) { expireSession(); return; }
     if (quoteState.status !== 'ready') { setPayErr(wsText("error.quote")); return; }
     // Livraison bureau sans frais résolus : on REFUSE au lieu de facturer 0 €
     // et de forcer un paiement immédiat à un bureau en facturation différée.
     if (mode === 'delivery' && deliveryFeeErr) { setPayErr(deliveryFeeErr); return; }
+    submitting.current = true;
     setPaying(true); setPayErr(null);
     try {
-      const freshQuote = await window.WSQuote.quote({ shopId: shop.id, mode, basket, shoppingContext, deliveryDate: date,
+      const freshQuote = await window.WSQuote.quote({ shopId: shop.id, mode, publicOnly:!!quick, basket, shoppingContext, deliveryDate: date,
         voucherCode: voucherApplied?.ok ? voucherApplied.voucher?.code : null });
       if (voucherApplied?.ok && (freshQuote.voucher?.valid !== true || freshQuote.voucher?.matches_cart !== true)) {
         onQuoteChanged?.(freshQuote); setPayErr(t(freshQuote.voucher?.valid?'vouchers.cartMismatch':'error.codeInvalid')); return;
@@ -4627,7 +4701,7 @@ function CheckoutWizard({ open, onClose, shop, mode, basket, quoteState, user, o
       const payload = {
         shopId: shop && shop.id,
         locale: (window.WSI18n && window.WSI18n.getLang) ? window.WSI18n.getLang() : 'en',
-        requestKey: payKey,
+        requestKey: quick ? quickSession.requestKey : payKey,
         shopping_context: shoppingContext,
         selected_automatic_promotion_id: wsSelectedAutomaticPromotionId(basket),
         expected_total: freshQuote.totals.gross_after_discount,
@@ -4636,11 +4710,11 @@ function CheckoutWizard({ open, onClose, shop, mode, basket, quoteState, user, o
         slot: typeof slot === 'object' && slot
           ? { slotId: slot.id, label: slot.label, date: deliveryDate }
           : { slotId: slot, label: slot, date: deliveryDate },
-        basket: basket.map((l, index) => ({ line_key: wsQuoteLineKey(l, index), shopping_context: normaliseShoppingContext(l.shopping_context), productId: l.productId, qty: l.qty, portion: l.portion || null, id_product_portion: l.id_product_portion ?? null, ...(l.weight_grams != null ? { weight_grams: l.weight_grams } : {}), note: l.note || null, options: l.options || [], bundleId: l.bundleId || null, bundleOfferId: l.bundleOfferId || null, bundleSlots: l.bundleSlots || {}, ...(l.promotion_group && Number(l.promotion_id) > 0 ? { promotion_group: l.promotion_group, promotion_id: Number(l.promotion_id) } : {}), ...(l.personalization_selection ? {personalization_selection:l.personalization_selection} : {}), ...(l.menu_selection ? {menu_selection:l.menu_selection} : {}) })),
+        basket: basket.map((l, index) => ({ line_key: wsQuoteLineKey(l, index), shopping_context: normaliseShoppingContext(l.shopping_context), productId: l.productId, qty: l.qty, portion: l.portion || null, id_product_portion: l.id_product_portion ?? null, ...(l.weight_grams != null ? { weight_grams: l.weight_grams } : {}), note: l.note?.trim() || null, ...(l.cross_sell_rule_id ? {cross_sell_rule_id:l.cross_sell_rule_id} : {}), options: l.options || [], bundleId: l.bundleId || null, bundleOfferId: l.bundleOfferId || null, bundleSlots: l.bundleSlots || {}, ...(l.promotion_group && Number(l.promotion_id) > 0 ? { promotion_group: l.promotion_group, promotion_id: Number(l.promotion_id) } : {}), ...(l.personalization_selection ? {personalization_selection:l.personalization_selection} : {}), ...(l.menu_selection ? {menu_selection:l.menu_selection} : {}) })),
         voucher: voucherApplied && voucherApplied.ok ? voucherApplied.voucher.code : null,
-        note: orderNote || null,
+        note: orderNote.trim() || null,
         onAccount: officeContext && companyBilling,
-        customer: user ? { id: user.id, email: user.email, firstName: user.firstName, lastName: user.lastName, phone: user.phone || null, officeId: user.officeId || null } : { ...contact },
+        ...(user ? {customer: { id: user.id, email: user.email, firstName: user.firstName, lastName: user.lastName, phone: user.phone || null, officeId: user.officeId || null }} : {}),
         payment: { method: freeVoucherOrder ? 'voucher' : companyBilling ? 'company_invoice' : payment },
         delivery: mode === 'delivery' && office ? {
           office_client_id:            office.id,
@@ -4664,11 +4738,18 @@ function CheckoutWizard({ open, onClose, shop, mode, basket, quoteState, user, o
       // commande qui n'existait nulle part. Sans module → erreur, jamais de
       // confirmation inventée.
       if (!window.WSOrders) throw new Error(wsText("error.orderUnavailable"));
-      const attempt = JSON.parse(JSON.stringify({ payload, client: String(user.id), shopName: shop.name,
+      if (quick) {
+        delete payload.invoice_request;
+        delete payload.voucher;
+        delete payload.onAccount;
+        delete payload.delivery;
+      }
+      const attempt = JSON.parse(JSON.stringify({ payload, client: String(user?.id || ''), shopName: shop.name,
+        quickSession:quick ? quickSession : null,
         slot, payment: payload.payment.method, total, paymentMethods, freeVoucherOrder }));
       setPendingOrder(attempt);
       let result;
-      try { result = await window.WSOrders.place(attempt.payload); }
+      try { result = await window.WSOrders.place(attempt.payload, attempt.quickSession); }
       catch (error) {
         if (error.orderRejected) setPendingOrder(null);
         throw error;
@@ -4676,7 +4757,13 @@ function CheckoutWizard({ open, onClose, shop, mode, basket, quoteState, user, o
       setPendingOrder(null);
       await finishOrder(attempt, result);
     } catch (ex) {
-      if (ex.code === 'WEBSHOP_QUOTE_CHANGED' && ex.quote) {
+      if (quick && ex.code?.startsWith('WEBSHOP_QUICK_')) {
+        setQuickSession(null); setStep(contactStep);
+        if (ex.code === 'WEBSHOP_QUICK_DISABLED') setAccountOnly(true);
+        setPayErr(t(quickError(ex.code)));
+      } else if (ex.code === 'WEBSHOP_SLOT_UNAVAILABLE' || ex.code === 'WEBSHOP_SLOT_REQUIRED') {
+        setSlot(null); setStep(slotStep); setPayErr(t('error.slotUnavailable'));
+      } else if (ex.code === 'WEBSHOP_QUOTE_CHANGED' && ex.quote) {
         onQuoteChanged?.(ex.quote); setPayErr(t('officeAccess.priceChanged'));
       } else if (ex.code === 'WEBSHOP_SHOP_DISABLED') {
         setPayErr(t('error.shopDisabled'));
@@ -4686,21 +4773,35 @@ function CheckoutWizard({ open, onClose, shop, mode, basket, quoteState, user, o
         setPayErr(t('menu.dateUnavailable'));
       } else setPayErr(ex.code?.startsWith("BILLING_") ? billingError(new Error(ex.code)) : (ex.message || wsText("error.payment")));
     } finally {
+      submitting.current = false;
       setPaying(false);
     }
   }
 
   async function retryOrder() {
-    if (paying || !pendingOrder || String(user?.id || '') !== pendingOrder.client) return;
+    if (submitting.current || paying || !pendingOrder || String(user?.id || '') !== pendingOrder.client) return;
+    submitting.current = true;
     setPaying(true); setPayErr(null);
     try {
-      const result = await window.WSOrders.place(pendingOrder.payload);
+      const result = await window.WSOrders.place(pendingOrder.payload, pendingOrder.quickSession);
       const attempt = pendingOrder;
       setPendingOrder(null);
       await finishOrder(attempt, result);
     } catch (error) {
-      // Menu rejection follows the idempotency lookup for this exact order key.
-      if (error.code === 'WEBSHOP_SHOP_DISABLED') {
+      // Only unlock after definitive rejection of this exact order key.
+      if (pendingOrder.quickSession && (error.code === 'WEBSHOP_QUICK_SESSION_INVALID' || error.status === 401)) {
+        // An unknown response may hide an accepted order. Never issue a new key here.
+        setPayErr(t('quick.unknown'));
+      } else if (pendingOrder.quickSession && error.code === 'WEBSHOP_QUICK_DISABLED') {
+        setPendingOrder(null); setQuickSession(null); setStep(contactStep);
+        setAccountOnly(true); setPayErr(t('quick.disabled'));
+      } else if (error.code === 'WEBSHOP_SLOT_UNAVAILABLE' || error.code === 'WEBSHOP_SLOT_REQUIRED') {
+        setPendingOrder(null); setSlot(null);
+        setStep(slotStep);
+        setPayErr(t('error.slotUnavailable'));
+      } else if (error.code === 'WEBSHOP_QUOTE_CHANGED' && error.quote) {
+        setPendingOrder(null); onQuoteChanged?.(error.quote); setPayErr(t('officeAccess.priceChanged'));
+      } else if (error.code === 'WEBSHOP_SHOP_DISABLED') {
         setPendingOrder(null);
         setPayErr(t('error.shopDisabled'));
       } else if (isMenuUnavailable(error.code)) {
@@ -4710,10 +4811,13 @@ function CheckoutWizard({ open, onClose, shop, mode, basket, quoteState, user, o
         setStep(slotStep);
         setPayErr(t('menu.dateUnavailable'));
       } else setPayErr(error.message || wsText('error.payment'));
-    } finally { setPaying(false); }
+    } finally { submitting.current = false; setPaying(false); }
   }
 
   async function finishOrder(attempt, result) {
+    clearDietary();
+    setQuickSession(null);
+    if (attempt.quickSession) result = {...result, recoveryPhone:quickPhone(contact)};
     const {slot, payment, total, paymentMethods, freeVoucherOrder} = attempt;
     /* PAIEMENT EN LIGNE (famille « stripe », servie par /payment-methods).
        La commande vient d'être ENREGISTRÉE ; l'encaissement se fait sur la
@@ -4767,10 +4871,11 @@ function CheckoutWizard({ open, onClose, shop, mode, basket, quoteState, user, o
     if (current === 'slot') {
       if (!slotValid()) return;
       setStep(step + 1);
-    } else if (!user) {
+    } else if (!user && !quick) {
       onLogin();
     } else if (current === 'contact') {
       if (!contactValid()) return;
+      if (quick) { startQuick(); return; }
       setStep(step + 1);
     } else {
       if (!step3Valid()) { setPayErr(wsText("error.pickPayment")); return; }
@@ -4781,7 +4886,7 @@ function CheckoutWizard({ open, onClose, shop, mode, basket, quoteState, user, o
   return (
     <aside className="ws-checkout" role="dialog" aria-label={t('co.title')}>
       <header className="ws-checkout__head">
-        <button className="ws-checkout__back" onClick={onClose}>
+        <button className="ws-checkout__back" disabled={paying} onClick={onClose}>
           <Pict d={<path d="M15 6l-6 6 6 6"/>} s={12}/> {t('co.backToCart')}
         </button>
         <span className="ws-checkout__title">{t('co.subtitle')}</span>
@@ -4796,7 +4901,7 @@ function CheckoutWizard({ open, onClose, shop, mode, basket, quoteState, user, o
         ))}
       </ol>
 
-      <div className="ws-checkout__body">
+      <div className="ws-checkout__body" key={step}>
         {mode === 'delivery' && deliveryFeeErr && <p className="ws-co-error" role="alert">{wsMessage(deliveryFeeErr)}</p>}
 
         {current === 'contact' && mode === 'collect' && slot && (
@@ -4805,8 +4910,8 @@ function CheckoutWizard({ open, onClose, shop, mode, basket, quoteState, user, o
         {current === 'contact' && (
           <CheckoutStep1
             mode={mode} shop={shop} user={user} office={office} tour={tour}
-            contact={contact} setContact={setContact}
-            forceAuth={!user || forceAuth} onLoginNow={() => onLogin()}
+            contact={contact} setContact={value => { setQuickSession(null); setPayErr(null); setContact(value); }}
+            disabled={paying} forceAuth={!user && !quick} onLoginNow={() => {setQuickSession(null); onLogin();}}
             officeSites={officeSites} selectedSiteId={selectedSiteId} setSelectedSiteId={setSelectedSiteId}
             deliveryFeeResult={deliveryFeeResult}
           />
@@ -4816,7 +4921,13 @@ function CheckoutWizard({ open, onClose, shop, mode, basket, quoteState, user, o
         )}
         {current === 'payment' && (
           <>
-          <CheckoutStep3
+          {quick && <div className="ws-quick-summary" data-private="" data-clarity-mask="true">
+            <strong>{contact.firstName} {contact.lastName}</strong>
+            <span>{quickPhone(contact)}</span>
+            <span>{t('quick.guest')} · {t('acc.orders.pickup')} · {shop.name}</span>
+            <span>{date.toLocaleDateString(wsLocale(), {dateStyle:'medium'})} · {slot?.label || slot}</span>
+          </div>}
+          <CheckoutStep3 quick={quick}
             mode={mode} basket={basket} subtotal={subtotal} totaux={T} total={total}
             quoteState={quoteState} shoppingContext={shoppingContext} companyBilling={companyBilling} deliveryDate={date}
             deliveryFee={deliveryFee} deliveryFeeResult={deliveryFeeResult} deliveryFeeErr={wsMessage(deliveryFeeErr)}
@@ -4826,7 +4937,6 @@ function CheckoutWizard({ open, onClose, shop, mode, basket, quoteState, user, o
             voucherInput={voucherInput} setVoucherInput={setVoucherInput}
             voucherApplied={voucherApplied} setVoucherApplied={setVoucherApplied}
             voucherDiscount={voucherDiscount}
-            giftEmail={user ? (user.email || null) : ((contact && contact.email) || null)}
             customerId={user ? user.id : null}
           />
           {user && !officeContext && <div className="ws-b2b">
@@ -4835,11 +4945,9 @@ function CheckoutWizard({ open, onClose, shop, mode, basket, quoteState, user, o
               <label className="ws-acc__field"><span>{t('co.company.po')}</span>
                 <input className="ws-acc__input" value={poNumber} onChange={event => setPoNumber(event.target.value)} maxLength={100} disabled={paying}/>
               </label>
-              <label className="ws-acc__field"><span>{t('co.company.note')}</span>
-                <textarea className="ws-acc__input" value={orderNote} onChange={event => setOrderNote(event.target.value)} maxLength={1000} disabled={paying}/>
-              </label>
             </>}
           </div>}
+          <OrderNote value={orderNote} onChange={setOrderNote} limit={noteLimit} disabled={paying} t={t}/>
           </>
         )}
       </div>
@@ -4851,9 +4959,10 @@ function CheckoutWizard({ open, onClose, shop, mode, basket, quoteState, user, o
           <span className="ws-checkout__foot-k">{t('sum.total')}</span>
           <span className="ws-checkout__foot-v">{unavailableMenu ? '—' : wsCurrency(total)}</span>
         </div>
+        {step === 3 && orderNote.length > noteLimit && <p role="alert">{t('note.shorten',{limit:noteLimit})}</p>}
         {current === 'slot' && !slotValid() && <p className="ws-checkout__hint" role="status">{t('co.slot.pickToContinue')}</p>}
         {/* Signed out, the account step already shows its two buttons. */}
-        {(user || current !== 'contact') && <div className="ws-checkout__foot-actions">
+        {(user || quick || current !== 'contact') && <div className="ws-checkout__foot-actions">
           {step > 1 && <button className="ws-btn-ghost" {...wsTap(() => setStep((s) => s - 1), { shield: true })} disabled={paying}>{t('co.prev')}</button>}
           <button
             type="button"
@@ -4870,7 +4979,7 @@ function CheckoutWizard({ open, onClose, shop, mode, basket, quoteState, user, o
   );
 }
 
-function CheckoutStep1({ mode, shop, user, office, tour, contact, setContact, forceAuth, onLoginNow,
+function CheckoutStep1({ mode, shop, user, office, tour, contact, setContact, disabled, forceAuth, onLoginNow,
                          officeSites, selectedSiteId, setSelectedSiteId, deliveryFeeResult }) {
   const { t } = wsUseT();
   // Office Shop: site selector + read-only delivery info
@@ -4950,7 +5059,7 @@ function CheckoutStep1({ mode, shop, user, office, tour, contact, setContact, fo
     );
   }
 
-  // Guest collect : fields, then forced login at the gate
+  // Outside quick collect, sign-in is mandatory.
   if (forceAuth) {
     return (
       <div className="ws-co-step">
@@ -4963,28 +5072,32 @@ function CheckoutStep1({ mode, shop, user, office, tour, contact, setContact, fo
       </div>
     );
   }
-  // Guest collect : contact fields, optional login
   return (
-    <div className="ws-co-step">
-      <div className="ws-co-guest__banner">
-        <span className="ws-co-guest__check" aria-hidden="true">
-          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
-        </span>
-        <div className="ws-co-guest__banner-copy">
-          <strong>{t('co.guest.title')}</strong>
-          <span>{t('co.guest.hint')}</span>
-        </div>
+    <div className="ws-co-step ws-quick" data-private="" data-clarity-mask="true">
+      <div className="ws-toggle" role="group" aria-label={t('co.step1')}>
+        <button type="button" className="ws-toggle__opt is-active" aria-pressed="true" disabled={disabled}>{t('quick.guest')}</button>
+        <button type="button" className="ws-toggle__opt" onClick={onLoginNow} disabled={disabled}>{t('quick.member')}</button>
       </div>
       <h3 className="ws-co-step__title">{t('co.contact.title')}</h3>
       <div className="ws-form">
         <div className="ws-form__row2">
-          <label className="ws-field"><span>{t('form.firstName')}</span><input value={contact.firstName} onChange={(e) => setContact((c) => ({ ...c, firstName: e.target.value }))} autoComplete="given-name"/></label>
-          <label className="ws-field"><span>{t('form.lastName')}</span><input value={contact.lastName} onChange={(e) => setContact((c) => ({ ...c, lastName: e.target.value }))} autoComplete="family-name"/></label>
+          {['firstName','lastName'].map(name => <label key={name} className="ws-field"><span>{t('form.'+name)}</span>
+            <input maxLength={255} required value={contact[name]} disabled={disabled}
+              onChange={event => setContact({...contact, [name]:event.target.value})}
+              autoComplete={name === 'firstName' ? 'given-name' : 'family-name'}/>
+          </label>)}
         </div>
-        <label className="ws-field"><span>{t('form.email')}</span><input type="email" value={contact.email} onChange={(e) => setContact((c) => ({ ...c, email: e.target.value }))} autoComplete="email"/></label>
-        <label className="ws-field"><span>{t('form.phone')}</span><input value={contact.phone} onChange={(e) => setContact((c) => ({ ...c, phone: e.target.value }))} autoComplete="tel"/></label>
+        <div className="ws-field"><label htmlFor="quick-phone">{t('form.phone')}</label>
+          <span className="ws-phone">
+            <PhonePrefixSelect value={contact.phonePrefix} disabled={disabled}
+              onChange={event => setContact({...contact, phonePrefix:event.target.value})} label={t('form.phonePrefix')}/>
+            <input id="quick-phone" type="tel" value={contact.phone} disabled={disabled} required maxLength={32}
+              autoComplete="tel-national" placeholder="470 00 00 02"
+              onChange={event => setContact({...contact, ...splitPhoneInput(event.target.value, contact.phonePrefix)})}/>
+          </span>
+        </div>
       </div>
-      <p className="ws-co-guest__login">{t('co.guest.already')} <button type="button" className="ws-linkbtn" onClick={onLoginNow}>{t('co.auth.signin')}</button> {wsText("ui.prefill")}</p>
+      <p className="ws-co-step__lede">{t('quick.notice')} <PolicyLinks/></p>
     </div>
   );
 }
@@ -5210,12 +5323,12 @@ function CheckoutStep2({ mode, shop, office, tour, slot, setSlot, date, onDate, 
   );
 }
 
-function CheckoutStep3({ basket, subtotal, totaux, total, payment, setPayment, shop,
+function CheckoutStep3({ quick, basket, subtotal, totaux, total, payment, setPayment, shop,
                          shopId, mode, voucherInput, setVoucherInput, voucherApplied, setVoucherApplied, voucherDiscount,
                          deliveryFee, deliveryFeeResult, deliveryFeeErr, customerId, quoteState,
                          paymentMethods, shoppingContext, companyBilling, deliveryDate }) {
   const { t } = wsUseT();
-  const allowVoucher = shoppingContext?.mode !== 'office_offer';
+  const allowVoucher = !quick && shoppingContext?.mode !== 'office_offer';
   const voucherLoading = quoteState?.status === 'loading';
   const voucherErr = quoteState?.status === 'error' ? quoteState.error : null;
   const displayRows = wsBasketDisplayRows(basket, quoteState?.quote || null);
@@ -5247,7 +5360,7 @@ function CheckoutStep3({ basket, subtotal, totaux, total, payment, setPayment, s
       <h3 className="ws-co-step__title">{t('sum.payment')}</h3>
       <p className="ws-co-step__lede">{t('co.pay.subtitle')}</p>
 
-      {!allowVoucher && <p className="ws-office-context">{t('officeAccess.noVoucher')}</p>}
+      {!quick && !allowVoucher && <p className="ws-office-context">{t('officeAccess.noVoucher')}</p>}
       {allowVoucher && <div className="ws-co-voucher">
         <div className="ws-co-voucher__head">
           <span className="ws-co-voucher__lbl">{t('co.promo.title')}</span>
@@ -5295,6 +5408,8 @@ function CheckoutStep3({ basket, subtotal, totaux, total, payment, setPayment, s
             <li key={row.key}>
               <span className="ws-co-summary__qty">×{row.isPromotion ? 1 : row.quantity}</span>
               <span className="ws-co-summary__name">{row.isPromotion && row.promotion ? row.promotion.display_name : row.line.name}
+                <BasketDietaryWarning t={t} lines={row.lines}/>
+                {row.lines.map(line => line.note && <small className="ws-co-summary__portion ws-summary-note" data-private="" data-clarity-mask="true" key={'note-'+line.line}>{row.isPromotion && <strong>{line.name} · </strong>}{line.note}</small>)}
                 {row.isPromotion && row.lines.map(line => <small className="ws-co-summary__portion" key={line.line}>{line.qty} × {(line.portion_label || (line.options || []).map(option => option.label).join(', ')).replace(/^1\/1$/, '')} {line.name}</small>)}
               </span>
               <span className="ws-co-summary__amt">{wsCurrency(row.price)}</span>
@@ -5446,6 +5561,10 @@ function OrderingShopConfirmation({ open, shop, onConfirm, onChange }) {
 // =========================================================================
 // SHOP FRAME : full storefront
 // =========================================================================
+function withoutLineNotes(lines) {
+  return lines.map(({note, ...line}) => line);
+}
+
 function ShopFrame({ variant }) {
   const { t, lang } = wsUseT();   // i18n réactif : coquille + rechargement des catégories
   // Deep-link: read URL params once at mount so admin direct links
@@ -5496,14 +5615,14 @@ function ShopFrame({ variant }) {
           || !saved.basket.some(line => line?.promotion_group)
           || saved.basket.some(line => !line || !Array.isArray(line.options) || !Number.isFinite(Number(line.qty))
             || Number(line.qty) <= 0 || normaliseShoppingContext(line.shopping_context).mode !== 'standard')) return [];
-      return saved.basket;
+      return withoutLineNotes(saved.basket);
     } catch (_) { return []; }
   });
   React.useEffect(() => {
     // Only composition is restored. Every price and eligibility decision requires a fresh API quote.
     try {
       if (basket.some(line => line.promotion_group) && basketShoppingContext(basket).mode === 'standard') {
-        window.WSSessionStorage?.setItem('ws.promotionBasket', JSON.stringify({shopId: basket[0]?.shop_id || shopId, basket}));
+        window.WSSessionStorage?.setItem('ws.promotionBasket', JSON.stringify({shopId: basket[0]?.shop_id || shopId, basket:withoutLineNotes(basket)}));
       } else window.WSSessionStorage?.removeItem('ws.promotionBasket');
     } catch (_) {}
   }, [basket, shopId]);
@@ -5563,7 +5682,7 @@ function ShopFrame({ variant }) {
     return () => window.removeEventListener('ws:session-ended',clear);
   }, []);
   const [quoteRevision, setQuoteRevision] = useState(0);
-  const quoteKey = JSON.stringify([cartShopId, mode, basket, date, user?.id, loyaltyEnabled, quoteRevision, voucherApplied?.ok ? voucherApplied.voucher?.code : '']);
+  const quoteKey = JSON.stringify([cartShopId, mode, withoutLineNotes(basket), date, user?.id, loyaltyEnabled, quoteRevision, voucherApplied?.ok ? voucherApplied.voucher?.code : '']);
   // Invalidate synchronously: effects run after rendering, so a previous ready
   // quote must not enable checkout for a basket which has just changed.
   const quoteState = (['ready','voucherError'].includes(quoteResult.status) || isMenuUnavailable(quoteResult.error)) && quoteResult.key !== quoteKey
@@ -5599,7 +5718,7 @@ function ShopFrame({ variant }) {
         productId: Number(productId), qty: Number(quantity),
         id_product_portion: id_product_portion ?? null, shopping_context: context,
       };
-      window.WSQuote.quote({ shopId, mode, basket: [...basket, previewLine], promotionPreviewLineKey: previewLine.line,
+      window.WSQuote.quote({ shopId, mode, publicOnly:!user, basket: [...basket, previewLine], promotionPreviewLineKey: previewLine.line,
         shoppingContext: context, deliveryDate: date, signal: controller.signal })
         .then(quote => {
           if (requestId !== detailPromotionRequest.current) return;
@@ -5636,7 +5755,7 @@ function ShopFrame({ variant }) {
     const controller = new AbortController();
     setQuoteState((current) => ({ status: 'loading', quote: current.quote, error: '' }));
     const voucherCode = voucherApplied?.ok ? voucherApplied.voucher?.code : null;
-    window.WSQuote.quote({ shopId: cartShopId, mode, basket, voucherCode, shoppingContext: cartContext, deliveryDate: date, includeLoyalty: loyaltyEnabled && cartContext.mode === 'standard', signal: controller.signal })
+    window.WSQuote.quote({ shopId: cartShopId, mode, publicOnly:!user, basket, voucherCode, shoppingContext: cartContext, deliveryDate: date, includeLoyalty: loyaltyEnabled && cartContext.mode === 'standard', signal: controller.signal })
       .then((quote) => {
         if (controller.signal.aborted) return;
         const valid = !voucherCode || (quote.voucher?.valid === true && quote.voucher?.matches_cart === true);
@@ -5648,7 +5767,7 @@ function ShopFrame({ variant }) {
         setQuoteState((current) => ({ status: 'error', quote: current.quote, error: isMenuUnavailable(error?.code) ? error.code : (error?.message || wsText("error.quote")), unavailableMenuLineKey: error?.details?.line_key, key: quoteKey }));
       });
     return () => controller.abort();
-  }, [cartShopId, mode, basket, date, user?.id, loyaltyEnabled, quoteRevision, voucherApplied?.ok ? voucherApplied.voucher?.code : '']);
+  }, [quoteKey]);
   React.useEffect(() => {
     if (quoteResult.status !== 'ready' || !quoteResult.quote?.next_recalculation_at) return;
     const delay = Date.parse(quoteResult.quote.next_recalculation_at) - Date.parse(quoteResult.quote.server_time);
@@ -5668,7 +5787,9 @@ function ShopFrame({ variant }) {
   const availabilityShopId = shopId == null ? '' : String(shopId);
   // No settings from another shop may affect this render.
   const activeSettings = availabilitySettings?.shopKey === availabilityShopId ? availabilitySettings.value : null;
-  const lineNotesEnabled = false; // No backend configuration for line notes yet.
+  const [orderNote, setOrderNote] = useState('');
+  useEffect(() => { if (!basket.length) setOrderNote(''); }, [basket.length]);
+  useEffect(() => { setOrderNote(''); }, [cartShopId, cartContext.mode]);
   // ── DELIVERY SLOTS (midi / soir) ────────────────────────────────────
   // The slot is an ATTRIBUTE of the order, resolved server-side from the
   // route that serves the office. Front only renders /slots + /next-slot.
@@ -6069,7 +6190,21 @@ function ShopFrame({ variant }) {
     analyticsEvent('begin_checkout', basket, Number(quoteState.quote.totals.gross_after_discount));
     setCheckoutOpen(true);
   }
+  // Prefill only within this document. A hosted Stripe redirect asks for the number again.
+  const [recovery, setRecovery] = useState(null);
+  function openRecovery(orderRef) {
+    if (user) { setRequestedAccountTab('fidelite'); setAccountOpen(true); return; }
+    if (recovery?.orderRef !== orderRef) setRecovery(null);
+    setAuthInitialTab('points'); setAuthOpen(true);
+  }
   function handlePlaced(payload) {
+    if (payload.recoveryPhone) setRecovery({orderRef:payload.orderRef, phone:payload.recoveryPhone});
+    if (payload.paymentPending !== true && payload.paymentType === 'stripe') {
+      try {
+        if (JSON.parse(sessionStorage.getItem('ws.pendingPay') || 'null')?.orderRef === payload.orderRef)
+          sessionStorage.removeItem('ws.pendingPay');
+      } catch (_) {}
+    }
     setCheckoutOpen(false);
     if (payload.paymentPending) {
       // The placed order owns its reservation; only clear this browser's display.
@@ -6078,7 +6213,7 @@ function ShopFrame({ variant }) {
       return;
     }
     // Analytics uses the saved order fetched by OrderConfirmation.
-    setOrderToast({ ...payload, ts: Date.now() });
+    setOrderToast({ orderRef:payload.orderRef, total:payload.total, ts:Date.now() });
     setBasket([]);
     setCatalogueRefresh(value => value + 1); // Accepted orders may change availability.
 
@@ -6243,12 +6378,24 @@ function ShopFrame({ variant }) {
 
   // ── Nav catégories : icônes des touches « Tout » / retour (ws_param via
   //    /config : pas de fichier en dur dans le composant), et synchro URL. ──
+  const [quickShop, setQuickShop] = useState(null);
+  const [inlineBasket, setInlineBasket] = useState(() => window.matchMedia('(min-width:1025px)').matches);
+  useEffect(() => {
+    const media = window.matchMedia('(min-width:1025px)');
+    const update = () => setInlineBasket(media.matches);
+    media.addEventListener('change', update);
+    return () => media.removeEventListener('change', update);
+  }, []);
+  const quickEnabled = !!quickShop && Number(quickShop) === Number(cartShopId) && Number(quickShop) === Number(shopId);
   const [navIcons, setNavIcons] = React.useState({ all: null, back: null });
   React.useEffect(() => {
     let alive = true;
     if (window.WSAuth && typeof window.WSAuth.config === 'function') {
-      window.WSAuth.config().then((c) => {
-        if (alive && c) setNavIcons({ all: c.categoryNavAllIcon || null, back: c.categoryNavBackIcon || null });
+      setQuickShop(null);
+      window.WSAuth.config(shopId).then((c) => {
+        if (!alive || !c) return;
+        setNavIcons({ all: c.categoryNavAllIcon || null, back: c.categoryNavBackIcon || null });
+        if (c.quickOrderEnabled === true && shopId) setQuickShop(shopId);
       }).catch(() => {});
     }
     return () => { alive = false; };
@@ -6327,15 +6474,15 @@ function ShopFrame({ variant }) {
      bascule automatique de mode, panier vidé, boutique changée. Une app qui
      agit sans le dire oblige à deviner, et sur un panier perdu, à recommencer. */
   const [notice, setNotice] = React.useState(null);
-  function appendContextLine(line) {
+  function appendContextLine(line, extras = []) {
     if (browseContext.mode !== 'standard' && hasUnsupportedOfficeConfiguration(line)) {
       setStockErr(t('officeAccess.configurationUnsupported')); return false;
     }
     const candidate = { ...line, shop_id: shopId, shopping_context: normaliseShoppingContext(browseContext),
       context_label: { office_name: catalogueContextData?.office?.name, offer_name: catalogueContextData?.offer?.name } };
     if (needsCartReplacement(basket, candidate.shopping_context, shopId)) { setPendingContextLine(candidate); return false; }
-    setBasket(current => [...current, candidate]);
-    analyticsEvent('add_to_cart', [candidate]);
+    setBasket(current => [...current, candidate, ...extras]);
+    analyticsEvent('add_to_cart', [candidate, ...extras]);
     return true;
   }
   function confirmContextReplacement() {
@@ -6498,7 +6645,14 @@ function ShopFrame({ variant }) {
     });
   }
 
-  async function handleAddConfigured(line, selectedPromotion = null) {
+  async function handleAddConfigured(line, selectedPromotion = null, extras = []) {
+    if (extras.some(item => !canAddProduct(item.productId, 1, null))) return false;
+    const additions = extras.map(crossSellLine);
+    function reportAdditions() {
+      for (const added of [line, ...additions]) {
+        if (added.cross_sell_rule_id) trackSuggestion('add', {productId:added.productId, ruleId:added.cross_sell_rule_id, date:added.crossSellDate}, shopId);
+      }
+    }
     const product = allProducts.find((p) => p.id === line.productId);
     if (!canAddProduct(line.productId, line.qty || 1, line.portion)) return false;
     const lineId = line.line != null ? line.line : `${Date.now()}-${crypto.randomUUID().slice(0, 8)}`;
@@ -6527,15 +6681,24 @@ function ShopFrame({ variant }) {
       // them into one promotion object and the API validates the composition.
       if (selectedPromotion.is_available === false) throw new Error('error.promotionConditions');
       const snapshot = latestBasket.current;
-      const nextBasket = [...snapshot, ...promotionAdditionLines(selectedPromotion, lineId, promotionGroup, promotionDisplay)];
-      await window.WSQuote.quote({ shopId, mode, basket: nextBasket,
+      const parts = promotionAdditionLines(selectedPromotion, lineId, promotionGroup, promotionDisplay);
+      if (parts.length) {
+        const origin = parts.find(part => Number(part.productId) === Number(line.productId));
+        if (origin) origin.note = line.note;
+        if (origin && line.cross_sell_rule_id) origin.cross_sell_rule_id = line.cross_sell_rule_id;
+      }
+      const nextBasket = [...snapshot, ...parts, ...additions];
+      await window.WSQuote.quote({ shopId, mode, publicOnly:!user, basket: nextBasket,
         shoppingContext: normaliseShoppingContext(browseContext), deliveryDate: date });
       if (latestBasket.current !== snapshot) throw new Error('error.quote');
       setBasket(nextBasket);
       analyticsEvent('add_to_cart', nextBasket.slice(snapshot.length));
+      reportAdditions();
       return true;
     }
-    return appendContextLine(candidate);
+    const accepted = appendContextLine(candidate, additions);
+    if (accepted) reportAdditions();
+    return accepted;
   }
 
   /* Heure de RETRAIT du créneau choisi, décision validée : c'est elle que les
@@ -6550,20 +6713,24 @@ function ShopFrame({ variant }) {
     return m ? m[0] : null;
   }, [officeSlots, selectedSlot]);
 
-  // Cross-sell uses the same availability check as ordinary additions.
-  function handleCrossAdd(it) {
-    const p = allProducts.find((x) => String(x.id) === String(it.productId));
-    handleAddConfigured({
-      productId: it.productId,
-      name: p ? p.name : it.name,
-      qty: 1,
-      price: Number(it.price) || (p ? p.price : 0),
-      options: [],
-      portion: null,
-      cat: p ? p.cat : null,
-      basePrice: p ? p.price : Number(it.price) || 0,
-    });
+  function crossSellLine({product, ruleId, price, date}) {
+    return {
+      line:crypto.randomUUID(), productId:product.id, name:product.name, cross_sell_rule_id:ruleId, crossSellDate:date,
+      qty:1, price, options:[], portion:null, cat:product.cat, basePrice:product.price,
+      lead_time:product.lead_time, no_delivery:product.no_delivery, available_slots:product.available_slots,
+      shop_id:shopId, shopping_context:normaliseShoppingContext(browseContext),
+    };
   }
+  function handleCrossAdd(item) {
+    if (item.complex) {
+      setCartDrawerOpen(false);
+      openProductDetail({...item.product, cross_sell_rule_id:item.ruleId, crossSellDate:item.date});
+      return;
+    }
+    return handleAddConfigured(crossSellLine(item));
+  }
+  const offerExtras = Number(cartShopId) === Number(shopId) && cartContext.mode === 'standard'
+    && browseContext.mode === 'standard';
 
   const Nav = variant === 'A' ? NavbarA : variant === 'B' ? NavbarB : NavbarC;
 
@@ -6663,7 +6830,8 @@ function ShopFrame({ variant }) {
     else clearAccountContext();
   }
   function clearAccountContext() {
-    setUser(null); setPendingContextLine(null); setOfficeAccessOpen(false);
+    setOrderNote(''); setBasket(withoutLineNotes); setDetailProduct(null); setOrderToast(null);
+    setRecovery(null); setUser(null); setPendingContextLine(null); setOfficeAccessOpen(false);
     setAccountOpen(false); setRequestedReceipt(null); setCheckoutOpen(false);
     setQuoteState({status:'idle',quote:null,error:''});
     setBrowseContext(normaliseShoppingContext(null)); setPendingMenu(null);
@@ -6688,10 +6856,16 @@ function ShopFrame({ variant }) {
     return () => window.removeEventListener('ws:session-ended', clearAccountContext);
   }, [mode, cartContext.mode, basket.length]);
 
-  const loginDialog = <LoginModal open={authOpen} initialTab={authInitialTab}
+  function loginFromModal(u) {
+    if (authInitialTab !== 'points') { handleLogin(u); return; }
+    setUser(u);
+    setRecovery(null);
+    setRequestedAccountTab('fidelite'); setAccountOpen(true);
+  }
+  const loginDialog = <LoginModal open={authOpen} initialTab={authInitialTab} recoveryPhone={recovery?.phone}
     invitationRegistration={!!inviteToken && inviteAuthPending}
     onClose={() => { setAuthOpen(false); setAuthInitialTab('login'); }}
-    onLogin={handleLogin} onRegister={handleLogin}
+    onLogin={loginFromModal} onRegister={handleLogin}
     onGoToAccount={u => { handleLogin(u); if (inviteToken) inviteAccountAfterJoin.current = true; else setAccountOpen(true); }}
     shopId={shopId}/>;
   const accountProps = {
@@ -6787,7 +6961,7 @@ function ShopFrame({ variant }) {
         </main>
         <footer className="ws-shopselect__footer">© {new Date().getFullYear()} L'Atelier By</footer>
         {shopChangeDialog}
-        {shopsLoaded && <StripeReturnDialog />}
+        {shopsLoaded && sessionRestored && <StripeReturnDialog key={user?.id} signedIn={!!user} shops={shops} onRecover={openRecovery}/>}
         {loginDialog}
         <AccountModal {...accountProps}/>
       </div><PwaInstallPrompt /></>
@@ -6857,6 +7031,7 @@ function ShopFrame({ variant }) {
               </div>{allowOfficeLinking && <button type="button" className="ws-office-manage" onClick={() => setOfficeAccessOpen(true)}><img className={hasOfficeMembership ? 'is-linked' : undefined} src={hasOfficeMembership ? linkedOfficeIcon : noLinkedOfficeIcon} alt="" aria-hidden="true"/><span>{t('officeAccess.manage')}</span></button>}
             </div>) : null;
   return (
+    <DietaryProvider shopId={shopId} clientId={user?.id} products={allProducts}>
     <div className={`ws ws--${variant}${hidePrices ? ' ws-noprice' : ''}`} data-mode={mode}>
       {invitationDialog}
       <Nav productSearch={<ProductSearchField query={productQuery} onChange={setProductQuery} disabled={accountOpen}/>}
@@ -6874,6 +7049,7 @@ function ShopFrame({ variant }) {
            deliveryCutoffPassed={deliveryCutoffPassed} deliveryCutoffLabel={deliveryCutoffLabel}
            minLeadDays={minLeadDays}/>
       {variant !== 'A' && officeMenus}
+      {sessionRestored && <StripeReturnDialog key={user?.id} signedIn={!!user} shops={shops} onRecover={openRecovery}/>}
       {user?.activationRequired === true && <aside className="ws-activation-banner" role="status">
         <span>{t('activation.accountWarning')}</span>
         <button type="button" className="ws-linkbtn" onClick={handleAccount}>{t('activation.accountSettings')}</button>
@@ -6914,6 +7090,7 @@ function ShopFrame({ variant }) {
           {mobileSearchOpen && <ProductSearchField mobile query={productQuery} onChange={setProductQuery} disabled={accountOpen}/>}
           <CategoryRow active={cat} sub={subCat} onSelect={selectCat} onSelectSub={selectSub} onBack={backToCats} navIcons={navIcons} accent={mode === 'delivery' ? '#c17a2a' : 'var(--color-primary)'} tint={mode === 'delivery' ? 'invert(45%) sepia(60%) saturate(600%) hue-rotate(5deg)' : 'invert(15%) sepia(85%) saturate(2400%) hue-rotate(335deg)'} categories={navCats} assortments={hideOfficePeriods ? [] : seasonChips}/>
 
+          <DietaryOptions t={t}/>
           {catalogueError && <div className="ws-catalogue-loading" role="alert">
             <span>{t('serviceProblem.message')}</span>
             <button type="button" className="ws-linkbtn" onClick={() => setCatalogueRefresh(value => value + 1)}>{t('stock.refresh')}</button>
@@ -6974,7 +7151,7 @@ function ShopFrame({ variant }) {
           <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M6 9l6 6 6-6"/></svg>
         </button>
 
-        <Basket hidePrices={hidePrices} contextLabel={basket.length ? contextLabel : null} officeName={userOffice?.name || ''} shop={cartShop} mode={mode} basket={basket} quoteState={quoteState} onCheckout={handleCheckout} onRemove={handleRemove} onQty={handleQty} onNote={handleNote} notesEnabled={lineNotesEnabled} deliveryFeeResult={deliveryFeeResult} date={date} slotTime={crossSlotTime} onCrossAdd={Number(cartShopId) === Number(shopId) && cartContext.mode === 'standard' && browseContext.mode === 'standard' ? handleCrossAdd : undefined} onDate={handleBasketDate} onShop={() => { setCartDrawerOpen(false); openShopSwitcher(); }}/>
+        <Basket hidePrices={hidePrices} contextLabel={basket.length ? contextLabel : null} officeName={userOffice?.name || ''} shop={cartShop} mode={mode} basket={basket} quoteState={quoteState} onCheckout={handleCheckout} onRemove={handleRemove} onQty={handleQty} onNote={handleNote} orderNote={orderNote} setOrderNote={setOrderNote} deliveryFeeResult={deliveryFeeResult} date={date} slotTime={crossSlotTime} onCrossAdd={offerExtras && inlineBasket && !cartDrawerOpen ? handleCrossAdd : undefined} onDate={handleBasketDate} onShop={() => { setCartDrawerOpen(false); openShopSwitcher(); }}/>
       </div>
 
       {/* Mobile navigation with direct access to the customer loyalty QR. */}
@@ -7011,7 +7188,8 @@ function ShopFrame({ variant }) {
           <div className="ws-drawer__panel">
             <button className="ws-drawer__close" onClick={() => setCartDrawerOpen(false)} aria-label={t('common.close2')}>×</button>
             <div className="ws-drawer__handle" aria-hidden="true"/>
-            <Basket hidePrices={hidePrices} contextLabel={basket.length ? contextLabel : null} officeName={userOffice?.name || ''} shop={cartShop} mode={mode} basket={basket} quoteState={quoteState} onCheckout={handleCheckout} onRemove={handleRemove} onQty={handleQty} onNote={handleNote} notesEnabled={lineNotesEnabled} date={date} slotTime={crossSlotTime} onCrossAdd={Number(cartShopId) === Number(shopId) && cartContext.mode === 'standard' && browseContext.mode === 'standard' ? handleCrossAdd : undefined} onDate={handleBasketDate} onShop={() => { setCartDrawerOpen(false); openShopSwitcher(); }}/>
+            <h2 className="ws-basket__title ws-drawer__heading">{t('cart.title')}</h2>
+            <Basket drawer hidePrices={hidePrices} contextLabel={basket.length ? contextLabel : null} officeName={userOffice?.name || ''} shop={cartShop} mode={mode} basket={basket} quoteState={quoteState} onCheckout={handleCheckout} onRemove={handleRemove} onQty={handleQty} onNote={handleNote} orderNote={orderNote} setOrderNote={setOrderNote} date={date} slotTime={crossSlotTime} onCrossAdd={offerExtras ? handleCrossAdd : undefined} onDate={handleBasketDate} onShop={() => { setCartDrawerOpen(false); openShopSwitcher(); }}/>
           </div>
         </div>
       )}
@@ -7027,8 +7205,7 @@ function ShopFrame({ variant }) {
       {loginDialog}
       {/* Rattrapage CP : s'affiche seule après toute connexion (login, handoff
           PWA, session restaurée) tant que le code postal manque en base. */}
-      <PostcodeCatchupModal user={accountOpen && requestedAccountTab === 'transactions' ? null : user} onUpdateUser={(u) => setUser(u)}/>
-      <StripeReturnDialog />
+      <PostcodeCatchupModal user={accountOpen && ['transactions','fidelite'].includes(requestedAccountTab) ? null : user} onUpdateUser={(u) => setUser(u)}/>
       {loyaltyWalletOpen && user && loyaltyEnabled && <LoyaltyWallet catalogue={allProducts} key={`${user.id}:${shopId}`} identity={loyaltyIdentity} user={user} shopId={shopId} onUseVoucher={handleUseVoucher} activeVoucherCode={activeVoucher?.code} onClearVoucher={clearActiveVoucher} onVouchersViewed={voucherNotifications.markViewed} onBrowseVoucher={browseVoucherTarget} voucherBasketAction={voucherBasketAction} onClose={()=>setLoyaltyWalletOpen(false)}/>}
       <AccountModal {...accountProps}
         onRequestOffice={allowOfficeLinking ? () => setOfficeAccessOpen(true) : undefined}
@@ -7064,15 +7241,16 @@ function ShopFrame({ variant }) {
         onChange={() => { setShopConfirmationOpen(false); openShopSwitcher(); }}
       />
       {shopChangeDialog}
-      <ProductDetail open={!!detailProduct} product={detailWithMenus} mode={mode} activeVoucher={browseContext.mode==='standard'?activeVoucher:null} onClose={closeProductDetail} onAdd={handleAddConfigured}
+      <ProductDetail key={detailProduct?.id} open={!!detailProduct} product={detailWithMenus} mode={mode} activeVoucher={browseContext.mode==='standard'?activeVoucher:null} onClose={closeProductDetail} onAdd={handleAddConfigured}
         onPromotionPreview={previewPromotionsForDetail} promotionSuggestions={Number(detailPromotionPreview.productId) === Number(detailProduct?.id) ? detailPromotionPreview.suggestions : []}
         upcomingPromotionSuggestions={Number(detailPromotionPreview.productId) === Number(detailProduct?.id) ? detailPromotionPreview.upcomingSuggestions : []}
+        recommendations={offerExtras && !detailProduct?.is_weighted ? {shopId, date, time:crossSlotTime, basket, onPick:handleCrossAdd} : undefined}
         promotionProducts={allProducts}
         promotionPreviewPending={Number(detailPromotionPreview.productId) === Number(detailProduct?.id) && detailPromotionPreview.status === 'loading'}
         optionsLoading={Number(detailOptionsState.productId) === Number(detailProduct?.id) && ((canLoadDetailMenus && !currentDetailMenus) || !detailOptionsState.promotionsReady || detailOptionsState.personalizationReady===false)}
         stock={detailProduct ? allProducts.find(p => p.id === detailProduct.id)?.availability : null} basketUnits={detailProduct && Number(cartShopId) === Number(shopId) && sameShoppingContext(cartContext, browseContext) ? basketProductUnits(basket, detailProduct.id) : 0}/>
       {window.AllergensModal && <window.AllergensModal open={allergensOpen} onClose={() => setAllergensOpen(false)}/>}
-      <CheckoutWizard open={checkoutOpen} onClose={() => setCheckoutOpen(false)} shop={cartShop} mode={mode} basket={basket} quoteState={quoteState} user={user} onLogin={() => setAuthOpen(true)} onPlaced={handlePlaced} onQuoteChanged={() => setQuoteRevision(value => value + 1)}
+      <CheckoutWizard quickEnabled={quickEnabled} orderNote={orderNote} setOrderNote={setOrderNote} open={checkoutOpen} onClose={() => setCheckoutOpen(false)} shop={cartShop} mode={mode} basket={basket} quoteState={quoteState} user={user} onLogin={() => setAuthOpen(true)} onPlaced={handlePlaced} onQuoteChanged={() => setQuoteRevision(value => value + 1)}
         voucherInput={voucherInput} setVoucherInput={setVoucherInput}
         voucherApplied={voucherApplied} setVoucherApplied={setVoucherApplied}
         office={userOffice} tour={userTour} date={date} onDate={setDate}
@@ -7125,9 +7303,10 @@ function ShopFrame({ variant }) {
             style={{ marginLeft: 'auto', background: 'transparent', border: 0, color: 'inherit', cursor: 'pointer', font: '600 13px var(--font-ui)' }}>{t('common.close2')}</button>
         </div>
       )}
-      {orderToast && <OrderConfirmation orderRef={orderToast.orderRef} total={orderToast.total} shop={cartShop} onClose={() => setOrderToast(null)}/>}
+      {orderToast && <OrderConfirmation onRecover={openRecovery} orderRef={orderToast.orderRef} total={orderToast.total} shop={cartShop} onClose={() => setOrderToast(null)}/>}
       <PwaInstallPrompt />
     </div>
+    </DietaryProvider>
   );
 }
 

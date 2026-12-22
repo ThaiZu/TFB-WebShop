@@ -1,0 +1,114 @@
+// Exercise the built storefront as a guest. All traffic, including suggestions, is intercepted.
+const {chromium} = require('playwright');
+const assert = require('node:assert/strict');
+const serveBuild = require('./helpers/static-build.cjs');
+const build = process.env.FIDELITY_BUILD || 'dist';
+const product = (id, name, codes) => ({
+  id, name, id_category:3, is_active:1, webshop_active:1, is_piece_based:1, click_and_collect:1,
+  category:{id:3,name:'Bread',groups:[]}, webshop:{price_gross:'10.00',allergen_codes:codes,ingredients:''},
+  portions:[], availability_periods:[], webshop_availability:{status:'not_enforced',inventory_enforced:false}
+});
+const products = [product(11,'Brioche',['eggs','sulphur_dioxide_sulphites']), product(12,'Unknown',null),
+  product(13,'Plain',[]), product(14,'Unmapped',['future_code'])];
+const forbidden = /pregnan|dietary|allerg|eggs|sulphites|siarczyny|jaja|ciąży/i;
+async function run(browser, width) {
+  const context = await browser.newContext({viewport:{width,height:900},isMobile:width<600,hasTouch:width<600,serviceWorkers:'block'});
+  const page = await context.newPage();
+  const errors = [], sent = [];
+  page.setDefaultTimeout(7500);
+  page.on('pageerror', e => errors.push(e.message));
+  await page.addInitScript(() => {
+    const now = Date.now();
+    sessionStorage.setItem('ws.session.v1:ws.lang',JSON.stringify({value:'pl',createdAt:now,expiresAt:now+43200000}));
+  });
+  await context.route('**/*',async route=>{
+    const req = route.request(), url = new URL(req.url());
+    if (url.hostname==='webshop.test') return serveBuild(route,build);
+    sent.push([req.url(),req.postData()]);
+    if (url.hostname!=='api.example.invalid') return route.abort();
+    let data = [];
+    if (url.pathname.endsWith('/shops')) data=[{id:2,name:'Shop A',default_lang:'pl',languages:'pl,fr,nl',collect_enabled:1}];
+    else if (url.pathname.endsWith('/products/available')) data=products;
+    else if (url.pathname.endsWith('/cart/quote')) {
+      const p=req.postDataJSON();
+      data={items:p.products.map(line=>({...line,unit_gross_price:'10.00',total_gross_value_before_discount:'10.00',
+        total_gross_value_after_discount:'10.00',item_discount_value:'0.00'})),shopping_context:p.shopping_context,
+        billing:{mode:'person'},totals:{gross_before_discount:'10.00',gross_after_discount:'10.00',discount:'0.00'},promotion_suggestions:[]};
+    }
+    else if (url.pathname==='/suggestions') data=products.map(p=>({ruleId:1,productId:p.id,price:10,name:p.name,allergen_codes:p.webshop.allergen_codes}));
+    else if (url.pathname.endsWith('/config')) data={fidelityTabEnabled:false};
+    else if (url.pathname.endsWith('/privacy-config')) data={schemaVersion:1,scope:'atelierby',policyVersion:'test',consentMode:'basic',choiceLifetimeMonths:6,status:'ready',policies:{},integrations:{}};
+    else if (url.pathname.endsWith('/locale')) data={lang:'pl',country:'PL'};
+    await route.fulfill({json:data});
+  });
+  try {
+    await page.goto('https://webshop.test/?shop=2&category=category%3A3');
+    await page.locator('.ws-card').first().waitFor();
+    await page.waitForFunction(()=>window.WSConsent?.configuration()!=null);
+    if(await page.locator('.ws-cookie-panel').count())await page.locator('.ws-cookie-actions button').last().click();
+    const options = page.locator('.ws-main .ws-diet');
+    const card = name => page.locator('.ws-card').filter({hasText:name});
+    await card('Brioche').waitFor();
+    await page.evaluate(()=>{
+      window.WSCatalog.crossSellEndpoint='https://api.example.invalid/suggestions';
+      window.WSCatalog.crossSellStatsEndpoint='https://api.example.invalid/stats';
+    });
+    await options.locator('summary').click();
+    assert.match(await options.innerText(),/nie przekazujemy sklepowi/);
+    assert.equal(await options.locator(':checked').count(),0);
+    const toggles=options.locator('.ws-diet__options > label input');
+    await toggles.first().check();
+    await options.locator('[role=status]').waitFor();
+    assert.equal(await page.locator('.ws-card').count(),4);
+    await toggles.last().check();
+    assert.equal(await options.locator('fieldset input').count(),14);
+    await options.getByLabel('Jaja',{exact:true}).check();
+    await options.getByLabel('Siarczyny',{exact:true}).check();
+    assert.ok(await options.evaluate(n=>n.scrollWidth<=n.clientWidth+1));
+    await options.locator('summary').click();
+    const alert=card('Brioche').locator('.ws-diet-alert');
+    assert.match(await alert.innerText(),/Jaja, Siarczyny/);
+    for(const name of ['Unknown','Unmapped'])assert.match(await card(name).locator('.ws-diet-alert').innerText(),/Zapytaj/);
+    assert.equal(await card('Plain').locator('.ws-diet-alert').count(),0);
+    await card('Brioche').locator('.ws-add').click();
+    await page.locator('.pdm-scroll .ws-diet summary').click();
+    assert.equal(await page.locator('.pdm-scroll .ws-diet :checked').count(),4);
+    assert.match(await page.locator('.pdm-scroll .ws-diet-alert').innerText(),/Siarczyny/);
+    await page.locator('.pdm-cta').click();
+    await page.locator('.pdm-cta').waitFor({state:'detached'});
+    if (width<1024) await page.locator('.ws-tabbar__btn--cart').click();
+    const cart=page.locator('.ws-basket:visible');
+    assert.match(await cart.locator('.ws-line .ws-diet-alert').innerText(),/Jaja/);
+    await cart.locator('.ws-xsell__n').first().waitFor();
+    assert.deepEqual(await cart.locator('.ws-xsell__n').allTextContents(),['Plain']);
+    assert.ok(!sent.some(([url])=>url.endsWith('/stats')));
+    const stored=await page.evaluate(()=>JSON.stringify([localStorage,sessionStorage,document.cookie,location.href,window.dataLayer]));
+    assert.doesNotMatch(stored,forbidden);
+    assert.doesNotMatch(JSON.stringify(sent),forbidden);
+    await cart.locator('summary').first().click();
+    await cart.locator('.ws-diet .ws-linkbtn').click();
+    assert.equal(await page.locator('.ws-diet__active,.ws-diet-alert').count(),0);
+    assert.equal(await cart.locator('.ws-xsell__n').count(),2);
+    const pregnancy=cart.locator('.ws-diet input').first();
+    for (const event of ['ws:session-ended','pagehide']) {
+      await pregnancy.check();
+      await page.evaluate(type=>window.dispatchEvent(new Event(type)),event);
+      await page.locator('.ws-diet__active').first().waitFor({state:'detached'});
+    }
+    await pregnancy.check();
+    await page.reload();
+    await options.waitFor({state:'attached'});
+    assert.equal(await page.locator('.ws-diet__active,.ws-diet :checked').count(),0);
+    assert.deepEqual(errors,[]);
+    console.log('PASS guest dietary options',width);
+  } catch(e) {
+    console.error(errors);
+    await page.screenshot({path:'/tmp/ws-diet-failure.png'});
+    throw e;
+  } finally { await context.close(); }
+}
+(async()=>{
+  const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined,headless:true,args:['--no-sandbox']});
+  try { for(const width of [390,1440])await run(browser,width); }
+  finally { await browser.close(); }
+})().catch(error=>{console.error(error);process.exitCode=1;});

@@ -88,31 +88,8 @@
 
 .ws-loyalty-wallet__scan-hint{font-size:12px;line-height:1.5;color:#7d6b5e;margin:8px auto 0;max-width:30em;}
 
-.ws-bingo ol {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr));
-    gap: .5rem;
-    padding: 0;
-    list-style: none;
-}
-
-.ws-bingo li {
-    display: grid;
-    gap: .25rem;
-    padding: .5rem;
-    border: 1px solid #ded6ce;
-    border-radius: .5rem;
-}
-
-.ws-bingo li.is-complete {
-    color: #781628;
-    border-color: #8d1d2c;
-    background: #f8eae9;
-}
-
 .ws-personal-history { list-style: none; margin: 0; padding: 0; }
 .ws-personal-history li { display: flex; justify-content: space-between; align-items: center; gap: 1rem; border-bottom: 1px solid #ddd; padding: .7rem 0; }
-.ws-bingo li span { display: block; }
 
 
 .ws-personal-totals {

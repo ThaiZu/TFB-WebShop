@@ -19,9 +19,8 @@ const {chromium} = require('playwright');
         window.WSAuth = {
           authenticatedJson: async (url, options) => {
             if (url.endsWith('/personal/join')) {
-              if (options.method !== 'POST' || JSON.parse(options.body).campaign_id !== 2) throw new Error('Unexpected enrollment');
               window.joinRequests++;
-              return {response: {ok:true}, data:{}};
+              throw new Error('Task enrollment retired');
             }
             if (url.endsWith('/personal/redeem')) {
               const intent = JSON.parse(options.body);
@@ -40,10 +39,8 @@ const {chromium} = require('playwright');
               offers:window.testRewards ? [{campaign_id:27,product_id:null,point_price:12,name:'Zestaw degustacyjny',validity_days:30,products:[{id:1200001,name:'Pierwszy produkt — 1/4',image_url:'https://wallet.test/reward.webp'},{id:1200002,name:'Drugi produkt — 1/4',image_url:'https://wallet.test/second.webp'}]}] : [],
               weekly_bingo:window.withWeeks ? {joined:true, name:'Winter',aliases:{pl:'Sezon zimowy'}, starts_at:'2027-01-04', ends_at:'2027-04-04',
                 threshold_cents:1000,rewards:{3:200,6:200,9:200,12:200,13:1000}, weeks:Array.from({length:13},(_,i)=>({start:new Date(Date.UTC(2027,0,4+i*7)).toISOString().slice(0,10),theme:i?'':'Coffee', aliases:i?{}:{pl:'Kawa'}, icon:'heart',amount_cents:i?0:1100,complete:!i,state:i?'future':'current'}))} : null,
-              bingo:window.noCampaign ? null : {id:2,name:'Listopad',joined:window.joinRequests > 0,
-                starts_at:'2026-11-01 00:00:00', ends_at:'2026-12-01 00:00:00',
-                tasks:['PURCHASES','QUANTITY','SPEND','DAYS'].map((type,i)=>({id:i+1,name:'Zadanie '+(i+1),type,
-                  progress:window.joinRequests ? 1 : 0, target:2, points:3, complete:i===0 && window.joinRequests>0}))}}};
+              bingo:window.noCampaign ? undefined : {id:2,name:'Test Bureau Points',joined:!!window.alreadyJoined,
+                tasks:[{id:1,name:'Zadanie 1',type:'SPEND',progress:0,target:2000,points:3}]}}};
           },
         };
         createRoot(document.getElementById('root')).render(<LoyaltyWallet identity={{status:'loading'}}
@@ -66,23 +63,25 @@ const {chromium} = require('playwright');
     if (css) await page.addStyleTag({content: css.text});
     await page.addScriptTag({content: bundle.outputFiles.find(file => file.path.endsWith('.js')).text});
     await page.getByRole('button', {name: 'Bingo', exact: true}).click();
-    await page.getByRole('button', {name: 'Dołącz', exact: true}).click({timeout: 5000}).catch(async error => { throw new Error((await page.locator('body').innerText()) + '\n' + errors.join(' | '), {cause: error}); });
-    await page.getByText('✓ Ukończono', {exact:true}).waitFor();
-    assert.equal(await page.locator('.ws-bingo li').count(), 4);
-    assert.equal(await page.locator('.ws-bingo li.is-complete').count(), 1);
-    assert.equal(await page.evaluate(() => window.joinRequests), 1);
+    async function assertTasksHidden() {
+      assert.equal(await page.getByText(/Test Bureau Points|Zadanie 1|Dołącz/).count(), 0);
+      assert.equal(await page.evaluate(() => window.joinRequests), 0);
+    }
+    await page.getByText('Obecnie nie trwa żadna edycja Bingo.').waitFor();
+    await assertTasksHidden();
     await page.reload();
     await page.setContent('<div id="root"></div>');
     await page.evaluate(() => {window.noCampaign = true;});
     await page.addScriptTag({content: bundle.outputFiles.find(file => file.path.endsWith('.js')).text});
     await page.getByRole('button', {name:'Bingo', exact:true}).click();
     await page.getByText('Obecnie nie trwa żadna edycja Bingo.').waitFor();
+    await assertTasksHidden();
     await page.route('http://wallet.test/shop/bingo-week-icons.svg', route => route.fulfill({
       path: path.join(root, 'public/bingo-week-icons.svg'), contentType: 'image/svg+xml',
     }));
     await page.route('http://wallet.test/', route => route.fulfill({body:'<div id="root"></div>', contentType:'text/html'}));
     await page.goto('http://wallet.test/');
-    await page.evaluate(() => {window.noCampaign = true;});
+    await page.evaluate(() => {window.alreadyJoined = true;});
     await page.addScriptTag({content: bundle.outputFiles.find(file => file.path.endsWith('.js')).text});
     await page.locator('.ws-points-hero__balance').waitFor();
     await page.evaluate(() => {window.withWeeks = true;});
@@ -94,6 +93,7 @@ const {chromium} = require('playwright');
     assert.equal(await page.locator('.ws-weekly-cell[aria-current="step"]').count(),1);
     await page.getByText(/Uczestniczysz automatycznie/).waitFor();
     assert.equal(await page.evaluate(() => window.joinRequests), 0);
+    await assertTasksHidden();
     await page.waitForFunction(() => document.querySelector('use[href="/shop/bingo-week-icons.svg#heart"]')?.getBBox().width > 0);
     assert.equal(await page.getByText('Obecnie nie trwa żadna edycja Bingo.').count(), 0);
     await page.route('https://wallet.test/', route => route.fulfill({body:'<div id="root"></div>', contentType:'text/html'}));
@@ -123,7 +123,7 @@ const {chromium} = require('playwright');
     await page.getByText('Voucher jest już na Twoim koncie.').waitFor();
     assert.equal(await page.getByRole('button',{name:'Brakuje 12 pkt'}).isDisabled(),true);
     assert.deepEqual(errors, []);
-    console.log('PASS: Fidelity wallet, explicit enrollment, four task types, progress and a gap between editions a configured weekly icon and redemption recovery after reload at 390 px');
+    console.log('PASS: Fidelity wallet, weekly board only, hidden legacy tasks with and without a season, weekly icon and redemption recovery after reload at 390 px');
   } finally {
     await browser.close();
   }

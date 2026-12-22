@@ -10,9 +10,8 @@
   if (window.WSCatalog) {
     window.WSCatalog.endpoint = BASE_URL + '/catalog';
     window.WSCatalog.shopsEndpoint = BASE_URL + '/shops';
-    // Optional service: central API does not yet implement cross-sell rules.
-    window.WSCatalog.crossSellEndpoint = null;
-    window.WSCatalog.crossSellStatsEndpoint = null;
+    window.WSCatalog.crossSellEndpoint = BASE_URL + '/catalog/cross-sell';
+    window.WSCatalog.crossSellStatsEndpoint = BASE_URL + '/catalog/cross-sell/stat';
   }
   if (window.WSDeliveryFees) window.WSDeliveryFees.endpoint = BASE_URL + '/delivery-fees';
   if (window.WSOffices) window.WSOffices.consumerEndpoint = BASE_URL + '/webshop/offices';
