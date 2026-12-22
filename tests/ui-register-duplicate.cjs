@@ -47,7 +47,13 @@ const base=process.env.WS_UI_URL||'https://webshop.tfbuddy.local/';
   // SMS comes first, with the phone typed at registration.
   assert.equal(await page.getByRole('tab',{name:'SMS',exact:true}).getAttribute('aria-selected'),'true');
   assert.match(await page.locator('.ws-pw-flow input[type="tel"]').inputValue(),/470000002$/);
-  if(process.env.SHOT)await page.screenshot({path:process.env.SHOT});
+  // The channel question must stay clear of the tabs, on desktop and mobile.
+  for(const width of [1280,390]) {
+   await page.setViewportSize({width,height:844});
+   if(process.env.SHOT)await page.screenshot({path:process.env.SHOT.replace('.png','-'+width+'.png')});
+   const gap=await page.evaluate(()=>document.querySelector('.ws-tabs').getBoundingClientRect().top-document.querySelector('.ws-pw-channel-label').getBoundingClientRect().bottom);
+   assert.ok(gap>=8,`channel question to tabs: ${gap}px at ${width}px`);
+  }
   await page.locator('.ws-pw-flow').evaluate(el=>el.requestSubmit());
   await page.locator('input[autocomplete="one-time-code"]').waitFor();
   assert.equal(smsRequests.length,1);assert.equal(smsRequests[0].phone,'+32470000002');
