@@ -6,6 +6,7 @@ import { normaliseAvailability } from './webshop-stock.js';
 const number = (value) => value === null || value === '' || value === undefined ? null
   : (Number.isFinite(Number(value)) ? Number(value) : null);
 const enabled = (value) => value === true || value === 1 || value === '1';
+const textLabel = value => typeof value === 'string' ? value.trim() : '';
 const portionTypes = { ONE_HALF: ['demi', '1/2'], ONE_QUARTER: ['quart', '1/4'], ONE_EIGHTH: ['huitieme', '1/8'] };
 
 export function adaptShopCatalogue(rows, { mode } = {}) {
@@ -68,8 +69,9 @@ export function adaptShopCatalogue(rows, { mode } = {}) {
       const type = portionTypes[portion.portion_type];
       const amount = number(portion.shop_price_gross);
       if (!type || !enabled(portion.is_active) || !enabled(portion.is_ready_for_sale) || amount === null || amount < 0 || (amount === 0 && !officeOffer)) return [];
-      return [{ v: type[0], label: type[1], price: amount, id_product_portion: portion.id }];
+      return [{ v: type[0], label: textLabel(portion.display_label) || type[1], price: amount, id_product_portion: portion.id }];
     });
+    const wholeLabel = textLabel(row.whole_display_label);
     const periods = row.availability_periods.filter((period) => enabled(period.is_active) && enabled(period.webshop_active));
     for (const period of periods) seasons.set(String(period.id), {
       id: String(period.id),
@@ -95,8 +97,9 @@ export function adaptShopCatalogue(rows, { mode } = {}) {
       no_delivery: !enabled(row.office_delivery),
       lead_time: Math.ceil((number(row.preparation_lead_time_hours) || 0) / 24),
       is_vegetarian: enabled(row.is_vegetarian),
+      wholeLabel,
       portions: portionOptions.length > 0,
-      portionOptions: portionOptions.length ? [...(row.office_whole_available === false ? [] : [{ v: 'entier', price }]), ...portionOptions] : [],
+      portionOptions: portionOptions.length ? [...(row.office_whole_available === false ? [] : [{ v: 'entier', label: wholeLabel, price }]), ...portionOptions] : [],
       office_whole_available: row.office_whole_available !== false,
       availability: normaliseAvailability(row.webshop_availability, row.inventory_initialized_at),
       has_menu_options: enabled(row.has_menu_options),

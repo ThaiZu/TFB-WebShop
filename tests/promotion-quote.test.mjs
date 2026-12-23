@@ -447,3 +447,15 @@ test('personal share is not counted twice with a promotion or voucher', () => {
     assert.equal(totals.total, 22.04);
   }
 });
+
+test('a translated promotion uses catalogue portion labels for both the trigger and the reward', () => {
+  const catalogue=[
+    {id:11,name:'Tarta',portionOptions:[{id_product_portion:3,label:'Ćwiartka'}]},
+    {id:12,name:'Sok',wholeLabel:'Duży'},
+  ];
+  const summary=promotionSummaryContext.wsPromotionItemsSummary({items:[
+    {id_product:11,id_product_portion:3,product_portion_type:'ONE_QUARTER',quantity:1},
+    {id_product:12,id_product_portion:null,product_portion_type:'WHOLE',quantity:1},
+  ]},catalogue[0],promotionTranslate,null,catalogue);
+  assert.equal(summary,'1 × Ćwiartka Tarta · 1 × Duży Sok');
+});

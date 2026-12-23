@@ -16,13 +16,14 @@ export function RecoverPoints({onClick}) {
 export function OrderSummary({ order, total, shop }) {
   const t = window.WSI18n.t;
   const locale = window.WSI18n.getLang();
+  const dateLocale = locale === 'en' ? 'en-GB' : locale;
   const guest = window.WSOrders?.isGuestOrder?.(order.orderRef);
   const awardCount=guest ? 0 : voucherAwardCount(order);
   useEffect(()=>{if (!guest) announceVoucherAwards(order);},[order.orderRef,order.payment?.status,awardCount]);
   const money = value => Number(value).toLocaleString(locale, { style: 'currency', currency: 'EUR' });
   const dateValue = order.slot?.dateTime;
   const parsed = new Date(String(dateValue || '').replace(' ', 'T'));
-  const date = dateValue && !Number.isNaN(parsed.getTime()) ? parsed.toLocaleDateString(locale, {dateStyle:'long'}) : '';
+  const date = dateValue && !Number.isNaN(parsed.getTime()) ? parsed.toLocaleDateString(dateLocale, {dateStyle:'long'}) : '';
   const delivery = order.delivery || {};
   const address = order.mode === 'delivery'
     ? [delivery.office_name, delivery.office_delivery_site_name, delivery.address].filter(Boolean).join(' · ')
@@ -31,7 +32,7 @@ export function OrderSummary({ order, total, shop }) {
     <div className="ws-order-summary__reference"><span>{t('confirmation.reference')}</span><strong>{order.orderRef}</strong></div>
     <div className="ws-order-summary__facts">
       <section><span>{t(order.mode === 'delivery' ? 'acc.orders.delivery' : 'acc.orders.pickup')}</span>
-        {date && <strong>{date}</strong>}<strong>{order.slot?.label || (date ? parsed.toLocaleTimeString(locale,{hour:'2-digit',minute:'2-digit'}) : '—')}</strong>
+        {date && <strong>{date}</strong>}<strong>{order.slot?.label || (date ? parsed.toLocaleTimeString(dateLocale,{hour:'2-digit',minute:'2-digit'}) : '—')}</strong>
         {address && <p>{address}</p>}
       </section>
       <section><span>{t('acc.orders.payment')}</span><strong>{t('payment.method.' + (order.payment?.method === 'voucher' ? 'voucher' : order.payment?.method === 'company_invoice' ? 'company_invoice' : order.payment?.method === 'stripe' ? 'stripe' : 'shop'))}</strong></section>

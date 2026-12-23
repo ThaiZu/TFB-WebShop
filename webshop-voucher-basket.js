@@ -22,8 +22,9 @@ export function planVoucherBasket(voucher,catalogue,basket,mode) {
       !line.bundleId && !line.bundleOfferId && !line.menu_selection && !line.promotion_group))continue;
     if(availablePortions(product.availability,portion,basketProductUnits(current,product.id))===0)
       return {error:product.availability.status==='uninitialized'?'stock.uninitialized':'stock.quantityChanged'};
+    const portionLabel=portion==='entier' ? product.wholeLabel : match.label;
     lines.push({
-      productId:product.id,name:product.name+(portion==='entier'?'':', '+match.label),
+      productId:product.id,name:product.name+(portionLabel?', '+portionLabel:''),
       qty:1,price:option?.price??product.price,basePrice:product.price,options:[],
       portion,id_product_portion:portionId,cat:product.cat,crossPortion:!!product.crossPortion,
       lead_time:product.lead_time||0,no_delivery:!!product.no_delivery,available_slots:product.available_slots??null,

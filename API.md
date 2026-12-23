@@ -918,6 +918,38 @@ Return all orders placed by the current authenticated user, newest first.
 
 ---
 
+### POST /webshop/orders/:orderRef/resend-confirmation
+
+The signed-in owner can request a copy of the order confirmation. Send the customer bearer token and no body. The API rechecks eligibility and selects the **current verified account email**. The address submitted at checkout cannot override it.
+
+Fields returned by `GET /webshop/orders/me` for each order
+
+| Field | Type | Meaning |
+|---|---|---|
+| `canResendConfirmation` | boolean | Eligible WebShop order with a verified address. Hide the action when absent or false. |
+| `confirmationEmail` | string | Current verified destination for eligible orders, otherwise empty. |
+| `confirmationVerification` | string or null | `verify` to confirm the saved address, `add` for a phone-verified account without an address, otherwise null. |
+
+Eligible orders are new, in production or ready for pickup (the API value `completed` means ready). Pickup, cancellation, missed pickup, store purchases, unpaid online payments and refunds are excluded. Pending company invoices are allowed. A quick order also requires the matching account phone and an established account link.
+
+To verify, POST `/webshop/orders/:orderRef/confirmation-code` with JSON `{}` or, for `add` only, `{"email":"client@example.com"}`. POST `/webshop/orders/:orderRef/verify-confirmation-email` with `{"code":"123456"}` within ten minutes. Five guesses are allowed. Refresh the order list after `verified: true`. Sending the order requires a separate click.
+
+The minimum interval is 60 seconds including the initial confirmation, with a maximum of five manual attempts per order per hour. A concurrent send temporarily blocks another request.
+
+**Response 200** (only once the mail server has accepted the message)
+```json
+{ "ok": true, "email": "client@example.com", "retryAfter": 60 }
+```
+
+**Response 429** — wait for `retryAfter` seconds before trying again
+```json
+{ "ok": false, "retryAfter": 42 }
+```
+
+Any other response is shown to the customer as a failed send.
+
+---
+
 ### POST /orders/:id/cancel
 
 Request cancellation. The server enforces business rules (cutoff time, current status, etc.).

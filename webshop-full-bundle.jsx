@@ -5,6 +5,7 @@ import {DietaryProvider, DietaryOptions, DietaryWarning, BasketDietaryWarning, u
 import {planVoucherBasket} from './webshop-voucher-basket.js';
 import {PersonalLoyalty} from './webshop-personal-loyalty.jsx';
 import { searchProducts } from './webshop-product-search.js';
+import { displayBasketLine, menuChoiceLabel } from './webshop-product-labels.js';
 import { productInformation } from './webshop-product-information.js';
 import './webshop-product-search.css';
 import {ShopPhoto} from './webshop-shop-photo.jsx';
@@ -24,6 +25,7 @@ import { ProfileOffices } from './webshop-profile-offices.jsx';
 import { defaultShoppingContext, normaliseShoppingContext, sameShoppingContext, basketShoppingContext, needsCartReplacement, shoppingContextLabel, hasUnsupportedOfficeConfiguration } from './webshop-office-context.js';
 import { StripeReturnDialog, StripeRetryButton } from './webshop-stripe-return.jsx';
 import { PurchaseDetails } from './webshop-purchase-details.jsx';
+import { ResendConfirmation, VerifyConfirmationEmail } from './webshop-resend-confirmation.jsx';
 import { AccountTransactions, receiptIntent } from './webshop-account-transactions.jsx';
 import { BillingCompanies, InvoiceBuyerFields, invoiceBuyerPayload, validInvoiceBuyer } from './webshop-billing.jsx';
 import { billingError, billingRequest } from './webshop-billing-api.js';
@@ -764,11 +766,11 @@ function portionOptionList(p) {
   if (Array.isArray(p?.portionOptions) && p.portionOptions.length) {
     return p.portionOptions.map((o) => {
       const sh = PORTION_SHAPES.find((s) => s.v === o.v) || PORTION_SHAPES[PORTION_SHAPES.length - 1];
-      return { v: o.v, d: sh.d, name: sh.name, price: Number(o.price) || 0, id_product_portion: o.id_product_portion ?? null };
+      return { v: o.v, d: sh.d, name: o.label || sh.name, price: Number(o.price) || 0, id_product_portion: o.id_product_portion ?? null };
     });
   }
   const entier = PORTION_SHAPES.find((s) => s.v === 'entier');
-  return [{ v: 'entier', d: entier.d, name: entier.name, price: p?.price || 0 }];
+  return [{ v: 'entier', d: entier.d, name: p?.wholeLabel || entier.name, price: p?.price || 0 }];
 }
 
 // Libellé des portions d'une carte produit : types proposés avec le PRIX de
@@ -829,11 +831,15 @@ function PortionOptions({ value, onChange, product }) {
 // =========================================================================
 // PRODUCT DETAIL MODAL : options, upsells, bundles
 // =========================================================================
-function wsPromotionItemsSummary(promotion, product, t, rewardCost = null) {
+function wsPromotionItemsSummary(promotion, product, t, rewardCost = null, catalogue = []) {
   const portions = { WHOLE: '1/1', THREE_QUARTERS: '3/4', TWO_THIRDS: '2/3', ONE_HALF: '1/2', ONE_THIRD: '1/3', ONE_QUARTER: '1/4', ONE_SIXTH: '1/6', ONE_EIGHTH: '1/8' };
   const label = (item, quantity) => {
-    const portion = portions[item.product_portion_type] || item.product_portion_label || (item.id_product_portion == null ? '1/1' : '');
-    const name = item.product_name || (Number(item.id_product) === Number(product.id) ? product.name : `#${item.id_product}`);
+    const source = Number(item.id_product) === Number(product.id) ? product : catalogue.find(entry => Number(entry.id) === Number(item.id_product));
+    const translatedPortion = item.id_product_portion != null
+      ? source?.portionOptions?.find(option => Number(option.id_product_portion) === Number(item.id_product_portion))?.label
+      : (!item.product_portion_type || item.product_portion_type === 'WHOLE') && source?.wholeLabel;
+    const portion = item.portion_display_label || translatedPortion || portions[item.product_portion_type] || item.product_portion_label || (item.id_product_portion == null ? '1/1' : '');
+    const name = source?.name || item.product_name || `#${item.id_product}`;
     return `${Number(quantity || 0)} × ${portion && portion !== '1/1' ? `${portion} ` : ''}${name}`;
   };
   const summary = (promotion.items || []).map((item) => {
@@ -849,29 +855,31 @@ function wsPromotionItemsSummary(promotion, product, t, rewardCost = null) {
   return promotion.reward?.delivery_mode === 'VOUCHER' ? `${summary} · ${t('promotion.inline.voucherReward')}` : summary;
 }
 
-function wsFractionalPromotionRule(promotion, product, t) {
+function wsFractionalPromotionRule(promotion, product, t, catalogue) {
   if (promotion.promotion_type !== 'BUY_X_GET_Y' || promotion.trigger?.quantity_unit !== 'PIECE_FRACTION') return null;
   const rewardItems = (promotion.items || []).filter((item) => item.role === 'reward' || item.role === 'trigger_and_reward')
     .map((item) => ({ ...item, role: 'reward', quantity: item.role === 'trigger_and_reward' ? item.reward_quantity : item.quantity }));
   if (!rewardItems.length || rewardItems.some((item) => item.quantity == null)) return null;
   const examples = [];
   if (promotion.trigger.any_portion && Number(promotion.trigger.quantity) === 1) {
-    const options = new Set((product.portionOptions || [{ v: 'entier' }]).map((option) => option.v));
-    if (options.has('entier')) examples.push('1 × 1/1');
-    if (options.has('demi')) examples.push('2 × 1/2');
-    if (options.has('quart')) examples.push('4 × 1/4');
-    if (options.has('huitieme')) examples.push('8 × 1/8');
-    if (options.has('demi') && options.has('quart')) examples.push('1 × 1/2 + 2 × 1/4');
+    const options = new Map((product.portionOptions || [{ v: 'entier' }]).map(option => [option.v, option.label]));
+    if (options.has('entier')) examples.push('1 × ' + (options.get('entier') || '1/1'));
+    if (options.has('demi')) examples.push('2 × ' + (options.get('demi') || '1/2'));
+    if (options.has('quart')) examples.push('4 × ' + (options.get('quart') || '1/4'));
+    if (options.has('huitieme')) examples.push('8 × ' + (options.get('huitieme') || '1/8'));
+    if (options.has('demi') && options.has('quart')) {
+      examples.push('1 × ' + (options.get('demi') || '1/2') + ' + 2 × ' + (options.get('quart') || '1/4'));
+    }
   }
   return {
     description: t('promotion.inline.mixDescription', { quantity: Number(promotion.trigger.quantity) }),
     examples: examples.length ? t('promotion.inline.mixExamples', { examples: examples.join(' · ') }) : '',
-    reward: wsPromotionItemsSummary({ ...promotion, items: rewardItems }, product, t),
+    reward: wsPromotionItemsSummary({ ...promotion, items: rewardItems }, product, t, null, catalogue),
   };
 }
 
-function FractionalPromotionRule({ promotion, product, t }) {
-  const rule = wsFractionalPromotionRule(promotion, product, t);
+function FractionalPromotionRule({ promotion, product, t, catalogue }) {
+  const rule = wsFractionalPromotionRule(promotion, product, t, catalogue);
   if (!rule) return null;
   return <span className="pdm-promotion__rule">
     <strong>{t('promotion.inline.mixTitle')}</strong>
@@ -1168,7 +1176,8 @@ function ProductDetail({ open, product, recommendations, mode, activeVoucher, on
     const portionOptions = choiceProduct ? portionOptionList(choiceProduct) : [];
     const regularOption = portionOptions.find(option => (option.id_product_portion == null ? null : Number(option.id_product_portion)) === (item.id_product_portion == null ? null : Number(item.id_product_portion)));
     if (!choiceProduct || !portionOptions.some(option => (option.id_product_portion == null ? null : Number(option.id_product_portion)) === (item.id_product_portion == null ? null : Number(item.id_product_portion)))) return [];
-    return [{ ...item, regular_price: regularOption ? Number(regularOption.price) * Number(item.quantity || 1) : null, product_name: choiceProduct.name || item.product_name,
+    return [{ ...item, portion_display_label: item.id_product_portion == null ? choiceProduct.wholeLabel : regularOption?.name,
+      regular_price: regularOption ? Number(regularOption.price) * Number(item.quantity || 1) : null, product_name: choiceProduct.name || item.product_name,
       image_src: choiceProduct.img || getPlaceholder(choiceProduct), image_fallback: getPlaceholder(choiceProduct) }];
   });
   const defaultReward = selectedPromotionBase?.items?.find(item => item.role === 'reward' || item.role === 'trigger_and_reward');
@@ -1351,7 +1360,7 @@ function ProductDetail({ open, product, recommendations, mode, activeVoucher, on
       for (const slot of (activeBundle.slots || [])) {
         for (const cid of slotPicked(slot)) {
           const c = slot.choices.find((x) => x.id === cid);
-          if (c) optionLabels.push(slot.label + ' · ' + c.label);
+          if (c) optionLabels.push(slot.label + ' · ' + menuChoiceLabel(c));
         }
       }
     }
@@ -1364,6 +1373,8 @@ function ProductDetail({ open, product, recommendations, mode, activeVoucher, on
       optionLabels.length = 0;   // le bundle fixe sa composition : seuls ses articles
       for (const it of bundleOffer.items) optionLabels.push(it.qty + ' × ' + it.name + (it.portionLabel ? ', ' + it.portionLabel : ''));
     }
+    const selectedPortionLabel = activeBundle?.base_portion_display_label
+      || (portOpt && portOpt.v !== 'entier' ? portOpt.name : product.wholeLabel);
     setAdding(true);
     setAddError('');
     try {
@@ -1378,8 +1389,7 @@ function ProductDetail({ open, product, recommendations, mode, activeVoucher, on
           menu_product_ids: [product.id, ...activeBundle.slots.flatMap(slot => slot.choices.filter(c => slotPicked(slot).includes(c.id)).map(c => c.product_id))],
         } : {}),
         // Libellé dérivé de la portion RÉSOLUE (portOpt) : cohérent avec le prix.
-        // Pas de suffixe pour l'Entière.
-        name: offerPicked ? bundleOffer.name : (activeBundle?.menu_id ? `${activeBundle.menu_name} · ${product.name}` : product.name) + (portOpt && portOpt.v !== 'entier' ? ', ' + portOpt.name : ''),
+        name: offerPicked ? bundleOffer.name : (activeBundle?.menu_id ? `${activeBundle.menu_name} · ${product.name}` : product.name) + (selectedPortionLabel ? ', ' + selectedPortionLabel : ''),
         qty,
         price: qty > 0 ? total / qty : (unit + bundleDelta + upsellDelta),
         options: [...optionLabels.map((label) => ({ label })), ...personalOptions.map(o=>({label:o.name}))],
@@ -1633,12 +1643,13 @@ function ProductDetail({ open, product, recommendations, mode, activeVoucher, on
                            {...wsTap(() => pickBundle(b.id), { open: true })}>
                         {b.recommended && <span className="pdm-bcard__badge">{t('pd.bestOption')}</span>}
                         <div className="pdm-bcard__top">
-                          <span className="pdm-bcard__name">{b.name}</span>
+                          <span className="pdm-bcard__name">{b.menu_name && b.menu_name !== b.name ? b.menu_name + ' · ' : ''}{b.name}</span>
                           <span className={'pdm-bcard__price' + (b.price_modifier > 0 ? '' : ' pdm-bcard__price--free')}>
                             {b.menu_id ? wsCurrency(b.base_total) : b.price_modifier > 0 ? '+' + wsCurrency(b.price_modifier) : t('pd.included')}
                           </span>
                         </div>
-                        <p className="pdm-bcard__desc">{b.description}</p>
+                        {b.menu_description && b.menu_description !== b.description && <p className="pdm-bcard__desc">{b.menu_description}</p>}
+                        {b.description && <p className="pdm-bcard__desc">{b.description}</p>}
                         {b.included?.length > 0 && (
                           <ul className="pdm-bcard__inc">
                             {b.included.map((it, k) => (
@@ -1672,7 +1683,7 @@ function ProductDetail({ open, product, recommendations, mode, activeVoucher, on
                                           className={klass + (cOn ? ' is-on' : '')}
                                           {...wsTap(() => multi ? toggleSlotMulti(slot.id, c.id, slot.max_select) : setSlot(slot.id, !slot.required && cOn ? null : c.id))}>
                                           {c.img && <span className="pdm-imgchip__tile"><img src={c.img} alt=""/></span>}
-                                          <span>{c.label}</span>
+                                          <span>{menuChoiceLabel(c)}</span>
                                           {c.delta > 0 && <span className={c.img ? 'pdm-imgchip__delta' : 'pdm-chip__delta'}>+{wsNumber(c.delta)}</span>}
                                         </button>
                                       );
@@ -1701,7 +1712,7 @@ function ProductDetail({ open, product, recommendations, mode, activeVoucher, on
                   {promotionSuggestions.map((basePromotion) => {
                     const promotion = Number(basePromotion.id_promotion) === Number(selectedPromotionId) ? (selectedPromotion || basePromotion) : basePromotion;
                     const selected = Number(promotion.id_promotion) === Number(selectedPromotionId);
-                    const items = wsPromotionItemsSummary(promotion, product, t, selected ? rewardChoice?.additional_cost_gross : null);
+                    const items = wsPromotionItemsSummary(promotion, product, t, selected ? rewardChoice?.additional_cost_gross : null, promotionProducts);
                     const type = t(`promotion.inline.type.${promotion.promotion_type}`);
                     const unavailable = promotionLocked || promotion.is_available === false;
                     const blocked = unavailable || promotionPreviewPending;
@@ -1715,7 +1726,7 @@ function ProductDetail({ open, product, recommendations, mode, activeVoucher, on
                       })}>
                       <span className={selected && rewardOptions.length ? "pdm-gift-icon" : "pdm-promotion__radio"} aria-hidden="true">{selected && rewardOptions.length > 0 && <PromotionGiftIcon/>}</span>
                       <span className="pdm-promotion__body"><strong>{promotion.name}</strong>
-                        {promotion.is_available !== false && !(selected && rewardOptions.length) && <FractionalPromotionRule promotion={promotion} product={product} t={t}/>}
+                        {promotion.is_available !== false && !(selected && rewardOptions.length) && <FractionalPromotionRule promotion={promotion} product={product} t={t} catalogue={promotionProducts}/>}
                         <small className="pdm-promotion__composition">{promotion.is_available === false || (selected && rewardOptions.length) ? items : `${type} · ${items}`}</small>
                         {promotion.is_available !== false && !(selected && rewardOptions.length) && Number(promotion.minimum_receipt_gross || 0) > 0 && <small className="pdm-promotion__period">{t('promotion.inline.minimumReceipt', { amount: wsCurrency(Number(promotion.minimum_receipt_gross)) })}</small>}
                         <PromotionReceiptProgress promotion={promotion} t={t}/></span>
@@ -2228,10 +2239,10 @@ function Basket({ drawer, hidePrices, contextLabel, officeName, shop, mode, bask
                 </div>
               )}
               {typeof onNote === 'function' && row.lines.map(item => !item.order_note_enabled
-                ? (groupedPromotion && <div key={item.line} className="ws-line__opt">{item.name}</div>)
+                ? (groupedPromotion && <div key={item.line} className="ws-line__opt">{item.portion_label && item.portion_label !== '1/1' ? item.portion_label + ' ' : ''}{item.name}</div>)
                 : (
                 <label key={item.line}>
-                  {groupedPromotion && <small className="ws-line__opt">{item.name}</small>}
+                  {groupedPromotion && <small className="ws-line__opt">{item.portion_label && item.portion_label !== '1/1' ? item.portion_label + ' ' : ''}{item.name}</small>}
                   <span className="ws-line__notewrap">
                     <svg className="ws-line__note-ic" viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                       <path d="M12 20h9"/>
@@ -3688,10 +3699,11 @@ function AccountPurchases({ refreshRevision = 0, onDetailsChange }) {
         <div className="ws-acc__card ws-acc__card--empty"><p className="ws-acc__note">{t('acc.orders.empty')}</p></div>
       )}
       {visibleOrders.map((order) => {
+        const cancelled = statusKey(order.status) === 'cancelled';
         const needsPayment = order.payment?.method === 'stripe' && ['pending', 'failed'].includes(paymentStatusName(order.payment?.status)) && !['cancelled', 'completed'].includes(statusKey(order.status));
         // Folded card: the order line is the summary; details drop down under it. An order waiting for payment opens by default.
         return (
-        <details key={order.orderRef} open={needsPayment || undefined} className={'ws-acc__card ws-purchase-fold' + (statusKey(order.status) === 'cancelled' ? ' ws-purchase--cancelled' : paymentStatusName(order.payment?.status) === 'paid' ? ' ws-purchase--paid' : '')}>
+        <details key={order.orderRef} open={needsPayment || undefined} className={'ws-acc__card ws-purchase-fold' + (cancelled ? ' ws-purchase--cancelled' : paymentStatusName(order.payment?.status) === 'paid' ? ' ws-purchase--paid' : '')}>
           <summary className="ws-acc__card-head">
             <span className="ws-acc__k">{order.orderRef} · {t('acc.orders.source.' + (order.source === 'store' ? 'store' : 'webshop'))}</span>
             <span className={`ws-acc__badge ws-acc__badge--${ORDER_STATUS_TONE[statusKey(order.status)] || 'off'}`}>{statusText(order.status)}</span>
@@ -3708,7 +3720,7 @@ function AccountPurchases({ refreshRevision = 0, onDetailsChange }) {
           </div>
           <div className="ws-acc__card-row">
             <span className="ws-acc__k">{t('acc.orders.payment')}</span>
-            <span className={statusKey(order.status) === 'cancelled' ? 'ws-acc__v' : 'ws-purchase-payment ws-purchase-payment--' + paymentStatusName(order.payment?.status)}>{statusKey(order.status) === 'cancelled' ? '-' : paymentText(order.payment)}</span>
+            <span className={cancelled ? 'ws-acc__v' : 'ws-purchase-payment ws-purchase-payment--' + paymentStatusName(order.payment?.status)}>{cancelled ? '-' : paymentText(order.payment)}</span>
           </div>
           {needsPayment && (
             <div className="ws-purchase-payment-notice">
@@ -3716,6 +3728,9 @@ function AccountPurchases({ refreshRevision = 0, onDetailsChange }) {
               <StripeRetryButton orderRef={order.orderRef} verifyFirst onUpdated={() => setRevision(value => value + 1)}/>
             </div>
           )}
+          {!cancelled && order.confirmationVerification && <VerifyConfirmationEmail order={order} t={t}
+            onVerified={() => setRevision(value => value + 1)}/>}
+          {!cancelled && order.canResendConfirmation === true && <ResendConfirmation order={order} t={t}/>}
           <div className="ws-purchase-actions">
           <button type="button" className="ws-linkbtn" onClick={() => { setSelectedOrder(order); onDetailsChange?.(true); }}>{t('acc.orders.details')}</button>
           {order.source !== 'store' && statusKey(order.status) === 'new' && String(order.payment?.status || '').toLowerCase() === 'pending' && (
@@ -5023,7 +5038,7 @@ function CheckoutStep1({ mode, shop, user, office, tour, contact, setContact, di
         <h3 className="ws-co-step__title">{t('co.contact.title')}</h3>
         <p className="ws-co-step__lede">{t('co.contact.prefilled')}</p>
         <div className="ws-co-readbox">
-          <ReadRow k={t('form.lastName')} v={user.firstName + ' ' + user.lastName}/>
+          <ReadRow k={t('billing.buyerField.name')} v={user.firstName + ' ' + user.lastName}/>
           <ReadRow k={t('form.emailLong')} v={user.email}/>
           <ReadRow k={t('form.phone')} v={user.phone || office?.phone || '—'}/>
           <ReadRow k={t('off.shop')} v={shop.name + ' · ' + shop.address}/>
@@ -5383,6 +5398,8 @@ function CheckoutStep3({ quick, basket, subtotal, totaux, total, payment, setPay
               <span className="ws-co-summary__name">{row.isPromotion && row.promotion ? row.promotion.display_name : row.line.name}
                 <BasketDietaryWarning t={t} lines={row.lines}/>
                 {row.lines.map(line => line.note && <small className="ws-co-summary__portion ws-summary-note" data-private="" data-clarity-mask="true" key={'note-'+line.line}>{row.isPromotion && <strong>{line.name} · </strong>}{line.note}</small>)}
+                {!row.isPromotion && row.line.menu_selection && row.line.options?.map((option, index) =>
+                  <small className="ws-co-summary__portion" key={index}>{option.label}</small>)}
                 {row.isPromotion && row.lines.map(line => <small className="ws-co-summary__portion" key={line.line}>{line.qty} × {(line.portion_label || (line.options || []).map(option => option.label).join(', ')).replace(/^1\/1$/, '')} {line.name}</small>)}
               </span>
               <span className="ws-co-summary__amt">{wsCurrency(row.price)}</span>
@@ -5655,7 +5672,7 @@ function ShopFrame({ variant }) {
     return () => window.removeEventListener('ws:session-ended',clear);
   }, []);
   const [quoteRevision, setQuoteRevision] = useState(0);
-  const quoteKey = JSON.stringify([cartShopId, mode, withoutLineNotes(basket), date, user?.id, loyaltyEnabled, quoteRevision, voucherApplied?.ok ? voucherApplied.voucher?.code : '']);
+  const quoteKey = JSON.stringify([cartShopId, mode, lang, withoutLineNotes(basket), date, user?.id, loyaltyEnabled, quoteRevision, voucherApplied?.ok ? voucherApplied.voucher?.code : '']);
   // Invalidate synchronously: effects run after rendering, so a previous ready
   // quote must not enable checkout for a basket which has just changed.
   const quoteState = (['ready','voucherError'].includes(quoteResult.status) || isMenuUnavailable(quoteResult.error)) && quoteResult.key !== quoteKey
@@ -5668,7 +5685,7 @@ function ShopFrame({ variant }) {
   const previewPromotionsForDetail = React.useCallback(({ productId, quantity, id_product_portion }) => {
     const requestId = ++detailPromotionRequest.current;
     const context = normaliseShoppingContext(browseContext);
-    const contextKey = JSON.stringify([shopId, mode, basket, date, context, productId, id_product_portion, user?.id]);
+    const contextKey = JSON.stringify([shopId, mode, lang, basket, date, context, productId, id_product_portion, user?.id]);
     const key = JSON.stringify([contextKey, quantity]);
     const empty = { key, contextKey, productId: Number(productId), suggestions: [], upcomingSuggestions: [] };
     const standardCart = basket.length === 0 || (cartContext.mode === 'standard' && Number(cartShopId) === Number(shopId));
@@ -5718,7 +5735,7 @@ function ShopFrame({ variant }) {
       controller.abort();
       if (requestId === detailPromotionRequest.current) ++detailPromotionRequest.current;
     };
-  }, [shopId, mode, basket, date, browseContext, cartContext.mode, cartShopId, user?.id, voucherApplied?.ok, markDetailOptionReady]);
+  }, [shopId, mode, lang, basket, date, browseContext, cartContext.mode, cartShopId, user?.id, voucherApplied?.ok, markDetailOptionReady]);
   React.useEffect(() => {
     if (!basket.length) { setQuoteState({ status: 'idle', quote: null, error: '' }); return; }
     if (!shopId || !window.WSQuote || typeof window.WSQuote.quote !== 'function') {
@@ -6223,10 +6240,17 @@ function ShopFrame({ variant }) {
   const noteProducts = useMemo(() => new Set(allProducts
     .filter(product => product.order_note_enabled === true)
     .map(product => Number(product.id))), [allProducts]);
-  const orderBasket = useMemo(() => basket.map(line => {
-    const allowed = noteProducts.has(Number(line.productId));
-    return { ...line, order_note_enabled: allowed, note: allowed ? line.note : null };
-  }), [basket, noteProducts]);
+  const orderBasket = useMemo(() => {
+    const catalogue = new Map((Number(cartShopId) === Number(shopId) && sameShoppingContext(cartContext, browseContext)
+      ? allProducts : []).map(product => [Number(product.id), product]));
+    const items = new Map((quoteState.quote?.items || []).map(item => [item.line_key, item]));
+    return basket.map((line, index) => {
+      const allowed = noteProducts.has(Number(line.productId));
+      const product = catalogue.get(Number(line.productId));
+      const display = displayBasketLine(line, product, items.get(wsQuoteLineKey(line, index)), t('pd.bundle'));
+      return { ...display, order_note_enabled: allowed, note: allowed ? line.note : null };
+    });
+  }, [basket, allProducts, noteProducts, quoteState.quote, lang, cartShopId, shopId, browseContext]);
   const [catalogueLoading, setCatalogueLoading] = React.useState(false);
   const [catalogueError, setCatalogueError] = React.useState(false);
   const [catalogueRefresh, setCatalogueRefresh] = React.useState(0);
@@ -6486,9 +6510,10 @@ function ShopFrame({ variant }) {
     if (p.has_personalization && browseContext.mode==='standard') { openProductDetail(p); return; }
     if (!canAddProduct(p.id, 1, portion)) return;
     const lineId = Date.now();
+    const label = portion && portion !== 'entier' ? portionOptionList(p).find(o => o.v === portion)?.name : p.wholeLabel;
     const added = appendContextLine({
       line: lineId, productId: p.id,
-      name: p.name + (portion === 'demi' ? ', 1/2' : portion === 'quart' ? ', 1/4' : ''),
+      name: p.name + (label ? ', ' + label : ''),
       qty: 1, price: p.price, options: [],
       portion: portion || null, cat: p.cat, crossPortion: !!p.crossPortion,
       lead_time: p.lead_time || 0, no_delivery: !!p.no_delivery,
@@ -6587,13 +6612,18 @@ function ShopFrame({ variant }) {
     return () => controller.abort();
   }, [menuContextKey, canLoadDetailMenus]);
   const currentDetailMenus = canLoadDetailMenus && detailMenus?.key === menuContextKey ? detailMenus : null;
+  const detailCatalogueProduct = allProducts.find(product => product.id === detailProductId);
   const detailWithMenus = React.useMemo(() => detailProduct && ({
     ...detailProduct,
+    name: detailCatalogueProduct?.name || detailProduct.name,
+    wholeLabel: detailCatalogueProduct?.wholeLabel ?? detailProduct.wholeLabel,
+    portionOptions: detailCatalogueProduct?.portionOptions ?? detailProduct.portionOptions,
+    portions: detailCatalogueProduct?.portions ?? detailProduct.portions,
     order_note_enabled: noteProducts.has(Number(detailProduct.id)),
     has_menu_options: Boolean(currentDetailMenus?.bundles.length),
     available_bundles: currentDetailMenus?.bundles || [],
     menu_load_error: Boolean(currentDetailMenus?.error),
-  }), [detailProduct, currentDetailMenus, noteProducts]);
+  }), [detailProduct, detailCatalogueProduct, currentDetailMenus, noteProducts]);
 
   function promotionAdditionLines(suggestion, createdAt, promotionGroup, promotionDisplay) {
     return (suggestion?.items || []).flatMap((item, index) => {
@@ -6603,12 +6633,13 @@ function ShopFrame({ variant }) {
       if (!Number.isFinite(quantity) || quantity <= 0) return [];
       const product = allProducts.find(entry => Number(entry.id) === Number(item.id_product));
       const option = product ? portionOptionList(product).find(entry => (entry.id_product_portion == null ? null : Number(entry.id_product_portion)) === (item.id_product_portion == null ? null : Number(item.id_product_portion))) : null;
-      const portionLabel = item.id_product_portion == null ? '1/1' : (option?.name || item.product_portion_label || item.product_portion_type);
+      const portionLabel = item.portion_display_label || (item.id_product_portion == null
+        ? (product?.wholeLabel || '1/1') : (option?.name || item.product_portion_label || item.product_portion_type));
       return [{
         line: `${createdAt}-bundle-${suggestion.id_promotion}-${index}`,
         productId: Number(item.id_product),
         id_product_portion: item.id_product_portion == null ? null : Number(item.id_product_portion),
-        name: item.product_name || product?.name || `Product #${item.id_product}`,
+        name: product?.name || item.product_name || `Product #${item.id_product}`,
         qty: quantity,
         price: Number(product?.price || 0),
         options: [{ label: portionLabel }],

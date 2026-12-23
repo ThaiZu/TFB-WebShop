@@ -4,10 +4,11 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 
 const source = fs.readFileSync(new URL('../webshop-auth-api.jsx', import.meta.url), 'utf8');
-function fixture(handler) {
+function fixture(handler, language) {
   const storage = {getItem: key => key === 'ws_auth_token' ? 'fixture-access' : null, removeItem() {}};
   const context = {window: {setInterval() {}, addEventListener() {}, WSSessionStorage: storage,
     localStorage: storage}, document: {addEventListener() {}}, fetch: handler};
+  if (language) context.window.WSI18n = {getLang: () => language};
   vm.runInNewContext(source, context);
   const api = context.window.WSAuth;
   api.endpoint = '/clients/auth';
@@ -43,10 +44,12 @@ test('profile save failure returns an error without inventing saved customer dat
 });
 
 test('password reset sends the supplied email independently of missing profile names', async () => {
-  const api = fixture(async (url, options) => {
-    assert.equal(url, '/clients/auth/password/reset/request');
-    assert.deepEqual(JSON.parse(options.body), {email: 'person@example.invalid'});
-    return {ok: true, status: 202, json: async () => ({ok: true})};
-  });
-  assert.equal((await api.resetRequest({email: 'person@example.invalid'})).ok, true);
+  for (const language of [undefined, 'de']) {
+    const api = fixture(async (url, options) => {
+      assert.equal(url, '/clients/auth/password/reset/request');
+      assert.deepEqual(JSON.parse(options.body), {email: 'person@example.invalid', locale: language || 'en'});
+      return {ok: true, status: 202, json: async () => ({ok: true})};
+    }, language);
+    assert.equal((await api.resetRequest({email: 'person@example.invalid'})).ok, true);
+  }
 });

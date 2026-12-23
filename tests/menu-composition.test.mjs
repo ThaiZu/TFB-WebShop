@@ -44,3 +44,20 @@ test('quote preserves unavailable menu details for basket recovery', async () =>
     error => error.code === 'product_menu_unavailable' && error.details.line_key === 'web-1',
   );
 });
+
+test('localized quote refreshes menu, formula, steps and choice portions only for display', async () => {
+  const {displayBasketLine}=await import('../webshop-product-labels.js');
+  const line={name:'Déjeuner · Tarte', qty:2, price:9, id_product_portion:60,
+    menu_selection:{menu_id:1,version:3,formula_id:2,steps:[{step_id:3,choice_ids:[4,5]}]},
+    options:[{label:'Formule · Déjeuner'}]};
+  const snapshot={name:'Mittagessen', formula_name:'Menü mit Getränk', components:[
+    {step_id:null,product_name:'Torte · Hälfte',portion_display_label:'Hälfte'},
+    {step_id:3,step_label:'Getränk',choice_label:'Cola',portion_display_label:'Klein'},
+    {step_id:3,step_label:'Getränk',choice_label:'Saft · Groß',portion_display_label:'Groß'},
+  ]};
+  const display=displayBasketLine(line,null,{menu_snapshot:snapshot},'Menü');
+  assert.deepEqual(display,{...line,name:'Mittagessen · Torte · Hälfte',
+    options:[{label:'Menü · Menü mit Getränk'},{label:'Getränk · Cola · Klein'},{label:'Getränk · Saft · Groß'}]});
+  assert.equal(displayBasketLine(line,null,{},'Menü'),line);
+  assert.equal(line.options[0].label,'Formule · Déjeuner');
+});
