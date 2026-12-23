@@ -106,7 +106,10 @@ const assert = require('node:assert/strict');
       assert.equal(Number(await value.innerText()), expected, 'plus adds one');
       const subtract = page.locator('.pdm-qty-subtract');
       assert.equal(await subtract.getByRole('button').count(), 3);
-      assert.equal(await subtract.evaluate(element => element.getBoundingClientRect().top >= document.querySelector('.pdm-qty').getBoundingClientRect().bottom), true, 'subtract choices sit below the counter');
+      assert.equal(await subtract.evaluate(element => {
+        const box = element.getBoundingClientRect(), counter = document.querySelector('.pdm-qty').getBoundingClientRect();
+        return Math.abs(box.top - counter.top) < 2 && box.left >= counter.right;
+      }), true, 'subtract choices sit beside the counter');
       let reduced = expected;
       for (const amount of [1, 5, 10]) {
         if (reduced <= 1) break;

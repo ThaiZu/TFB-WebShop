@@ -1486,7 +1486,6 @@ function ProductDetail({ open, product, recommendations, mode, activeVoucher, on
               )}
             </div>
 
-            <DietaryOptions t={t}/>
             {voucherPortions.length>0&&<div className="pdm-voucher" role="status">
               <span>{t(voucherPortions.some(item=>!item.label)?'vouchers.productActiveAny':'vouchers.productActive',{portion:voucherPortions.map(item=>item.label).filter(Boolean).join(' / ')})}</span>
               {voucherPortions.filter(item=>item.value&&item.value!==portion).map(item=><button type="button" className="ws-linkbtn" key={item.value} onClick={()=>{setPortion(item.value);setBundleId(null);setBundleSlots({});}}>{t('vouchers.choosePortion',{portion:item.label})}</button>)}
@@ -1654,13 +1653,13 @@ function ProductDetail({ open, product, recommendations, mode, activeVoucher, on
                               <div key={slot.id} className="pdm-opt is-open" style={{ background: 'transparent', boxShadow: 'none' }}>
                                 <div style={{ padding: '4px 0 0' }}>
                                   <div className="pdm-opt__head-l" style={{ marginBottom: 6 }}>
-                                    <span className="pdm-opt__label" style={{ fontSize: 12.5 }}>{slot.label}
+                                    <span className="pdm-opt__label">{slot.label}
                                       {slotIsMulti(slot)
-                                        ? <span className={'pdm-opt__req' + (slot.required ? '' : ' pdm-opt__req--soft')} style={{ marginLeft: 8 }}>
+                                        ? <span className={'pdm-opt__req' + (slot.required ? '' : ' pdm-opt__req--soft')}>
                                             {slotPicked(slot).length}/{Math.max(1, slot.max_select || 1)}
                                             {slot.required ? ', ' + t('menu.choose', {count: Math.max(1, slot.min_select || 1)}) : ''}
                                           </span>
-                                        : slot.required && <span className="pdm-opt__req" style={{ marginLeft: 8 }}>{t('pd.required')}</span>}
+                                        : slot.required && <span className="pdm-opt__req">{t('pd.required')}</span>}
                                     </span>
                                   </div>
                                   <div className="pdm-chips">
@@ -1757,11 +1756,15 @@ function ProductDetail({ open, product, recommendations, mode, activeVoucher, on
             </div>}
             {(product?.personalization_error || product?.personalization?.unavailable) && <p role="alert">{t('personalization.unavailable')}</p>}
 
-            <label className="ws-note" data-private="" data-clarity-mask="true">
-              <span>{t('note.product')}</span>
-              <input value={note} onChange={event => setNote(event.target.value)} maxLength={255}
-                autoComplete="off" placeholder={t('cart.notePlaceholder')}/>
-            </label>
+            {/* Optional choices: closed by default, after the product's own options. */}
+            <div className="pdm-folds">
+              <DietaryOptions t={t}/>
+              <details className="pdm-fold" data-private="" data-clarity-mask="true">
+                <summary>{t('note.product')}</summary>
+                <input className="pdm-note" value={note} onChange={event => setNote(event.target.value)} maxLength={255}
+                  aria-label={t('note.product')} autoComplete="off" placeholder={t('cart.notePlaceholder')}/>
+              </details>
+            </div>
             <Suggestions items={suggestions} shopId={recommendations?.shopId} chosen={chosen}
               onPick={pickSuggestion} t={t} currency={wsCurrency} disabled={adding}/>
             {configureNext && <p className="ws-configure-next" role="status">{t('xsell.configureNext', {

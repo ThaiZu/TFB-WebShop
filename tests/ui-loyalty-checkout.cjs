@@ -72,6 +72,7 @@ const pageData=(items,nextCursor=null)=>({status:'available',asOf:new Date().toI
    await page.locator('.ws-card .ws-add').first().click();
    if(scenario==='none'){
     const options=page.locator('.pdm-scroll .ws-diet');
+    await options.locator('summary').click();
     await options.locator('.ws-diet__options > label input').first().check();
     await options.locator('.ws-diet__options > label input').last().check();
     await options.getByRole('checkbox',{name:'Jaja',exact:true}).check();

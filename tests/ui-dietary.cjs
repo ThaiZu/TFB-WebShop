@@ -48,7 +48,9 @@ async function run(browser, width) {
     if(await page.locator('.ws-cookie-panel').count())await page.locator('.ws-cookie-actions button').last().click();
     const options = page.locator('.pdm-scroll .ws-diet');
     const cta = page.locator('.pdm-cta');
-    const openCard = async name => { await card(name).locator('.ws-add').click(); await cta.waitFor(); };
+    const openCard = async name => { await card(name).locator('.ws-add').click(); await cta.waitFor();
+      assert.equal(await page.locator('.pdm-fold[open]').count(),0,'Optional choices start closed');
+      await options.locator('summary').click(); };
     const closeCard = async () => { await page.locator('.pdm-close').click(); await cta.waitFor({state:'detached'}); };
     const card = name => page.locator('.ws-card').filter({hasText:name});
     await card('Brioche').waitFor();
