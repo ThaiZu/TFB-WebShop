@@ -54,7 +54,7 @@ test('small words do not hide results, and the period of a product counts', () =
 test('an incomplete phone number is refused, a complete one is not', () => {
   const contact = (phone, phonePrefix = '+32') => ({ firstName: 'A', lastName: 'B', phone, phonePrefix });
   for (const phone of ['470 12 34', '0470 12 34 5', '02 345 67 8']) assert.equal(phoneTooShort(contact(phone)), true, phone);
-  for (const phone of ['470 12 34 56', '0470 12 34 56', '02 345 67 89', '+32 470 12 34 56', '']) assert.equal(phoneTooShort(contact(phone)), false, phone);
+  for (const phone of ['470 12 34 56', '0470 12 34 56', '02 345 67 89', '04 221 12 34', '+32 470 12 34 56', '']) assert.equal(phoneTooShort(contact(phone)), false, phone);
   assert.equal(quickValid(contact('470 12 34 5')), false);
   assert.equal(quickValid(contact('470 12 34 56')), true);
   assert.equal(phoneTooShort(contact('6 12 34 56 78', '+33')), false);
@@ -63,13 +63,16 @@ test('an incomplete phone number is refused, a complete one is not', () => {
 test('a change of day only takes out what the shop does not sell then', () => {
   const basket = [{ line: 1, productId: 1, name: 'Bûche', qty: 1 }, { line: 2, productId: 2, name: 'Pain', qty: 2 }, { line: 3, productId: 3, name: 'Tarte', qty: 1 }];
   const products = [{ id: 1, availability: { status: 'out_of_stock', quantity_available: 0 } }, { id: 2, availability: { status: 'not_enforced' } }];
-  assert.deepEqual(linesUnavailableOn(basket, products, [1, 2, 3]).map(l => l.line), [1, 3]);
-  assert.deepEqual(linesUnavailableOn(basket, products, [1, 2]).map(l => l.line), [1], 'sold only inside a menu');
+  assert.deepEqual(linesUnavailableOn(basket, products, new Set(['1', '2', '3'])).map(l => l.line), [1, 3]);
+  assert.deepEqual(linesUnavailableOn(basket, products, new Set(['1', '2'])).map(l => l.line), [1], 'sold only inside a menu');
   const t = (key, values = {}) => JSON.parse(fs.readFileSync(new URL('../public/locales/fr.json', import.meta.url)))[key].replace(/\{(\w+)\}/g, (_, k) => values[k]);
-  assert.equal(basketDayMessage([basket[0]], basket.slice(1), t, 'fr-BE'), 'Bûche n’est pas disponible ce jour-là et a été retiré. Vos 3 autres articles restent dans le panier.');
-  assert.equal(basketDayMessage(basket.slice(0, 2), basket.slice(2), t, 'fr-BE'), 'Bûche et Pain ne sont pas disponibles ce jour-là et ont été retirés. Votre autre article reste dans le panier.');
-  assert.match(basketDayMessage(basket, [], t, 'fr-BE'), /Votre panier est vide\.$/);
-  assert.equal(basketDayMessage([], basket, t, 'fr-BE'), null);
+  assert.equal(basketDayMessage([basket[0]], basket.slice(1), products, t, 'fr-BE').join(' '), 'Bûche n’est pas disponible ce jour-là et a été retiré. Vos 3 autres articles restent dans le panier.');
+  assert.equal(basketDayMessage(basket.slice(0, 2), basket.slice(2), products, t, 'fr-BE').join(' '), 'Bûche et Pain ne sont pas disponibles ce jour-là et ont été retirés. Votre autre article reste dans le panier.');
+  assert.match(basketDayMessage(basket, [], products, t, 'fr-BE').join(' '), /Votre panier est vide\.$/);
+  assert.match(basketDayMessage([{ ...basket[0], promotion_group: 'g' }], basket.slice(1), products, t, 'fr-BE')[1], /offre/);
+  assert.equal(basketDayMessage([], basket.slice(1), products, t, 'fr-BE'), null);
+  const few = [{ id: 2, availability: { status: 'available', quantity_available: 1 } }];
+  assert.deepEqual(basketDayMessage([], basket, few, t, 'fr-BE'), ['Il ne reste pas assez de Pain ce jour-là : réduisez la quantité.']);
 });
 
 test('the guest confirmation keeps names, quantities and prices, never the comments', () => {

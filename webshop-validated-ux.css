@@ -52,7 +52,7 @@
 .ws-quick .ws-field [aria-invalid=true] { border-color: var(--color-primary); }
 .ws-quick .ws-field .ws-form__err { margin: 8px 0 0; }
 .ws-co-step > .ws-co-ordering-shop { margin: 18px 0 0; }
-.ws-form > .ws-dayrow { margin-bottom: 16px; }
+.ws-form > .ws-dayrow { margin: 0; }
 .ws-order-summary__items { margin-top: 14px; }
 .ws-guest-email__send {
   min-height: 48px; width: 100%; border: 1px solid var(--color-primary); border-radius: var(--radius-md); background: var(--color-surface);
@@ -75,3 +75,6 @@
 .ws-resend__btn:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
 .ws-resend__ok { padding: 4px 0; color: #1a6629; }
 .ws-resend__err { color: var(--color-primary); }
+
+/* The sheet handle drew a band wider than the window, which could push the window sideways. */
+@media (max-width: 720px) { .ws-modal__panel > .ws-modal__handle::before { left: calc(50% - 50vw); right: calc(50% - 50vw); } }

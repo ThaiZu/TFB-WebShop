@@ -1289,9 +1289,11 @@ function ProductDetail({ open, product, recommendations, mode, activeVoucher, on
     });
   }
   // A menu whose steps are all optional would sell the plain product at the menu price:
-  // its first step (the drink) must then be chosen.
+  // its first step with something to choose (the drink) must then be chosen.
   function slotRequired(slot, bundle = activeBundle) {
-    return slot.required || (!!bundle?.menu_id && bundle.slots[0] === slot && bundle.slots.every(item => !item.required));
+    if (slot.required) return true;
+    if (!bundle?.menu_id || bundle.included?.length || bundle.slots.some(item => item.required)) return false;
+    return bundle.slots.find(item => item.choices?.length) === slot;
   }
   function slotIsMulti(slot) { return (slot.max_select || 1) > 1 || slot.kind === 'multi'; }
   function slotPicked(slot) {
@@ -6253,20 +6255,24 @@ function ShopFrame({ variant }) {
   const [catalogueError, setCatalogueError] = React.useState(false);
   const [catalogueRefresh, setCatalogueRefresh] = React.useState(0);
   const loadedCatalogueKey = React.useRef(null);
-  const dayChanged = React.useRef(null); // products on sale before the change of day
+  const dayChanged = React.useRef(false);
+  const soldIds = React.useRef({ key: '', ids: new Set() }); // products seen on sale, whatever the day
   function keepSoldOn(day, products) {
-    const before = dayChanged.current;
-    if (!before) return;
-    dayChanged.current = null;
+    const key = JSON.stringify([shopId, browseContext]);
+    if (soldIds.current.key !== key) soldIds.current = { key, ids: new Set() };
+    products.forEach(product => soldIds.current.ids.add(String(product.id)));
+    if (!dayChanged.current) return;
+    dayChanged.current = false;
     const lines = latestBasket.current;
     if (Number(lines[0]?.shop_id || shopId) !== Number(shopId) || !sameShoppingContext(basketShoppingContext(lines), browseContext)) return;
-    const removed = linesUnavailableOn(lines, products, before);
-    if (!removed.length) { setNotice(null); return; }
-    const kept = wsRemoveBasketLines(lines, removed.map(line => line.line));
-    setBasket(kept);
+    const removed = linesUnavailableOn(lines, products, soldIds.current.ids);
+    const kept = removed.length ? wsRemoveBasketLines(lines, removed.map(line => line.line)) : lines;
+    const texte = basketDayMessage(removed, kept, products, wsText, wsLocale());
+    if (!texte) { setNotice(null); return; }
+    if (removed.length) setBasket(kept);
     setNotice({
       titre: wsText(mode === 'delivery' ? 'cart.day.delivery' : 'cart.day.collect', { date: wsLongDay(day) }),
-      texte: basketDayMessage(lines.filter(line => !kept.includes(line)), kept, wsText, wsLocale()),
+      texte,
     });
   }
   // Refresh on return without removing the currently visible same-context catalogue.
@@ -6453,6 +6459,8 @@ function ShopFrame({ variant }) {
     // sans aucune sous-catégorie peuplée filtre sans changer de niveau.
     syncCatUrl(cid, null, cid !== 'all' && catHasSubLevel(cid));
   }, [syncCatUrl, catHasSubLevel]);
+  const catRef = React.useRef({}); catRef.current = { cat, subCat };
+  const cartStepRef = React.useRef(false); // the phone basket has its own history step
   const backToCats = React.useCallback(() => {
     setCat('home'); setSubCat(null);
     syncCatUrl('home', null, true);       // sortie de niveau = étape d'historique
@@ -6466,6 +6474,13 @@ function ShopFrame({ variant }) {
     // l'URL de l'étape sur laquelle on retombe.
     const onPop = () => {
       try {
+        // Closing the phone basket does not change the page behind it. The day may have been
+        // changed inside, so the address follows the page, not the other way round.
+        if (cartStepRef.current) {
+          cartStepRef.current = false;
+          syncCatUrl(catRef.current.cat, catRef.current.subCat, false);
+          return;
+        }
         const p = new URLSearchParams(window.location.search);
         setCat(p.get('category') || 'home');
         setSubCat(p.get('sub'));
@@ -6473,7 +6488,7 @@ function ShopFrame({ variant }) {
     };
     window.addEventListener('popstate', onPop);
     return () => window.removeEventListener('popstate', onPop);
-  }, []);
+  }, [syncCatUrl]);
   React.useEffect(() => {
     // Cohérence après un changement de créneau/date : si la catégorie ou la
     // sous-catégorie active n'a plus de produit disponible, on ne filtre pas
@@ -6584,6 +6599,7 @@ function ShopFrame({ variant }) {
     cartOpenRef.current = cartDrawerOpen;
     try {
       const onCartStep = !!window.history.state?.wsCart;
+      if (cartOpening) cartStepRef.current = true;
       if (opening) window.history[onCartStep ? 'replaceState' : 'pushState']({ wsDetail: 1 }, '');
       else if (cartOpening && !onCartStep) window.history.pushState({ wsCart: 1 }, '');
       else if (cartClosing && onCartStep) window.history.back();
@@ -6808,7 +6824,7 @@ function ShopFrame({ variant }) {
     setDate(next);
     // The basket stays. Once the catalogue of that day is here, only what the shop does not
     // sell then is taken out (keepSoldOn).
-    if (basket.length) dayChanged.current ||= allProducts.map(product => product.id);
+    if (basket.length) dayChanged.current = true;
   }
   function handleAccount() {
     if (user) setAccountOpen(true);
@@ -7287,7 +7303,7 @@ function ShopFrame({ variant }) {
       <CheckoutWizard quickEnabled={quickEnabled} orderNote={orderNote} setOrderNote={setOrderNote} open={checkoutOpen} onClose={() => setCheckoutOpen(false)} shop={cartShop} mode={mode} basket={basket} quoteState={quoteState} user={user} onLogin={(tab, slot = null) => { setAuthInitialTab(tab === 'register' ? 'register' : 'login'); setAuthCheckout({slot}); setAuthOpen(true); }} onPlaced={handlePlaced} onQuoteChanged={() => setQuoteRevision(value => value + 1)}
         voucherInput={voucherInput} setVoucherInput={setVoucherInput}
         voucherApplied={voucherApplied} setVoucherApplied={setVoucherApplied}
-        office={userOffice} tour={userTour} date={date} onDate={setDate}
+        office={userOffice} tour={userTour} date={date} onDate={handleDate}
         deliveryFeeResult={deliveryFeeResult} deliveryFeeErr={wsMessage(deliveryFeeErr)}
         officeSites={officeSites} selectedSiteId={selectedSiteId} setSelectedSiteId={setSelectedSiteId}
       />
@@ -7320,7 +7336,7 @@ function ShopFrame({ variant }) {
         <div className="ws-toast ws-toast--notice" role="alert">
           <div className="ws-toast__body">
             <div className="ws-toast__title">{wsMessage(notice.titre)}</div>
-            <div className="ws-toast__sub">{wsMessage(notice.texte)}</div>
+            <div className="ws-toast__sub">{[].concat(notice.texte).map(wsMessage).join(' ')}</div>
           </div>
           {/* « Fermer » EN BAS : à droite du texte, il comprimait le titre sur
               deux lignes et tombait haut dans l'écran, loin du pouce. */}

@@ -4,11 +4,11 @@ export function quickPhone({phone, phonePrefix}) {
 }
 
 // True when digits are missing. A Belgian number has 9 digits after +32 for a
-// mobile (4…) and 8 for a landline; elsewhere, only the international minimum is known.
+// mobile (45 to 49) and 8 for a landline (Liège is 4 2… and 4 3…); elsewhere, only the international minimum is known.
 export function phoneTooShort(contact) {
   const number = quickPhone(contact).slice(contact.phonePrefix.length);
   if (!/^\d+$/.test(number)) return false;
-  if (contact.phonePrefix === '+32') return number.length < (number[0] === '4' ? 9 : 8);
+  if (contact.phonePrefix === '+32') return number.length < (/^4[5-9]/.test(number) ? 9 : 8);
   return contact.phonePrefix.length - 1 + number.length < 8;
 }
 

@@ -950,6 +950,31 @@ Any other response is shown to the customer as a failed send.
 
 ---
 
+### POST /webshop/orders/:orderRef/email-confirmation
+
+Send the confirmation of an order placed without an account to an address the customer types on the
+confirmation screen. Not implemented by the live API yet (2026-12-23).
+
+The field is shown only when the order returned after checkout or payment has `canEmailConfirmation: true`.
+Return it only for an order of the current guest session.
+
+**Request**
+```json
+{ "email": "client@example.com" }
+```
+
+The server must check that the order belongs to the guest session, validate the address, use it for this
+message only, and limit the number of e-mails per order.
+
+**Response 200** (only once the mail server has accepted the message)
+```json
+{ "ok": true }
+```
+
+Any other response is shown to the customer as a failed send.
+
+---
+
 ### POST /orders/:id/cancel
 
 Request cancellation. The server enforces business rules (cutoff time, current status, etc.).
