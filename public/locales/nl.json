@@ -1382,5 +1382,8 @@
   "co.slot.ask": "Hoe laat kom je langs?",
   "co.stepAccount": "Account",
   "co.auth.kept": "Je winkelmandje en je afhaaltijd blijven bewaard.",
-  "nav.mode.closedDay": "Gesloten vandaag"
+  "nav.mode.closedDay": "Gesloten vandaag",
+  "pregnancy.check": "Voor een zwangere vrouw",
+  "pregnancy.hint": "We maken de schotel met kazen van gepasteuriseerde melk, zonder rauwe charcuterie.",
+  "pregnancy.line": "Versie voor zwangere vrouw"
 }

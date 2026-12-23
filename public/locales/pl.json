@@ -1382,5 +1382,8 @@
   "co.slot.ask": "O której przyjdziesz?",
   "co.stepAccount": "Konto",
   "co.auth.kept": "Twój koszyk i godzina odbioru pozostaną zapisane.",
-  "nav.mode.closedDay": "Zamknięte dzisiaj"
+  "nav.mode.closedDay": "Zamknięte dzisiaj",
+  "pregnancy.check": "Dla kobiety w ciąży",
+  "pregnancy.hint": "Przygotujemy deskę z serów z mleka pasteryzowanego, bez surowych wędlin.",
+  "pregnancy.line": "Wersja dla kobiety w ciąży"
 }

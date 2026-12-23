@@ -1382,5 +1382,8 @@
   "co.slot.ask": "À quelle heure venez-vous ?",
   "co.stepAccount": "Compte",
   "co.auth.kept": "Votre panier et votre heure de retrait sont gardés.",
-  "nav.mode.closedDay": "Fermé ce jour"
+  "nav.mode.closedDay": "Fermé ce jour",
+  "pregnancy.check": "Pour une femme enceinte",
+  "pregnancy.hint": "Nous préparons le plateau avec des fromages au lait pasteurisé, sans charcuterie crue.",
+  "pregnancy.line": "Version femme enceinte"
 }

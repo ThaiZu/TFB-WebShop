@@ -4618,3 +4618,11 @@
 .ws-shopcard__body{padding:16px 18px 18px;}
 .ws-shopcard__bar,.ws-shopselect__cardbar{z-index:1;}
 @media(max-width:600px){.ws-shopselect__cardcopy{padding:16px 50px 18px 20px;}.ws-shopcard__body{padding:14px 16px 16px;}}
+
+/* Plateaux fromage : case « Pour une femme enceinte » dans la fiche produit. */
+.pdm-pregnancy{display:flex;align-items:flex-start;gap:12px;margin:12px 0;padding:12px 14px;border:1px solid #e8dfd5;border-radius:10px;background:#fbf8f4;text-align:left;cursor:pointer}
+.pdm-pregnancy input{flex:none;width:20px;height:20px;margin:2px 0 0;border-radius:4px;accent-color:#3b322c;cursor:pointer}
+.pdm-pregnancy span{display:flex;flex-direction:column;gap:4px;min-width:0}
+.pdm-pregnancy strong{font-size:.95rem;font-weight:600;color:#2a2420}
+.pdm-pregnancy small{font-size:.8rem;line-height:1.35;color:#68605b}
+.pdm-pregnancy:has(input:checked){border-color:#3b322c;background:#f3ece4}
