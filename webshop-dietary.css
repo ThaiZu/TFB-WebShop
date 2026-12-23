@@ -1,12 +1,4 @@
-.ws-diet {
-  margin: 14px 0;
-  color: #302925;
-  font: 400 14px/1.45 var(--font-ui, sans-serif);
-  text-align: left;
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-.ws-diet .ws-diet__title { margin: 0 0 4px; font: 400 22px/1.2 var(--font-title); letter-spacing: 0; }
+.ws-diet { color: #302925; text-align: left; min-width: 0; overflow-wrap: anywhere; }
 .ws-diet p { margin: 0 0 6px; color: #60534a; font-size: 13px; }
 .ws-diet .ws-diet__hint { padding-left: 31px; }
 .ws-diet__options label {
@@ -14,8 +6,8 @@
   min-height: 44px;
   display: flex;
   align-items: center;
-  gap: 9px;
-  font-weight: 500;
+  gap: 10px;
+  font-weight: 400;
 }
 .ws-diet__options input[type="checkbox"] {
   appearance: auto;
@@ -29,11 +21,10 @@
 .ws-diet__choices {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 5px;
-  margin: 8px 0 10px;
+  gap: 0 12px;
+  margin: 0 0 8px;
 }
-.ws-diet__choices label { background: #f7f4ef; border-radius: 8px; padding: 4px 10px; }
-.ws-diet__choices label:has(input:checked) { background: #f9e9ea; color: #781628; }
+.ws-diet label:has(input:checked) { color: var(--color-primary, #8d1d2c); }
 .ws-diet__options .ws-linkbtn { min-height: 38px; }
 .ws-diet-alert {
   display: grid;

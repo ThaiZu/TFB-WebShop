@@ -205,7 +205,8 @@ async function privateNotes(browser) {
     await add('private-A');
     await page.locator('.ws-card .ws-add').first().click();
     await page.locator('.pdm-promotion__card').click();
-    await page.locator('.pdm-scroll .ws-note input').fill('private-B');
+    await page.locator('.pdm-fold').filter({has:page.locator('.pdm-note')}).locator('summary').click();
+    await page.locator('.pdm-note').fill('private-B');
     await page.locator('.pdm-cta').click();
     const notes=cart.locator('.ws-line__note');
     await notes.nth(2).waitFor();

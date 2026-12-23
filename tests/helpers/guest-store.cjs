@@ -103,7 +103,10 @@ async function shop(browser, {width,lang='fr',enabled=true,recommend=false,lost=
   const openCart = async () => {if (width<=1024) await page.locator('.ws-tabbar__btn--cart').click();};
   const add = async note => {
     await page.locator('.ws-card .ws-add').first().click();
-    if (note) await page.locator('.pdm-scroll .ws-note input').fill(note);
+    if (note) {
+      await page.locator('.pdm-fold').filter({has:page.locator('.pdm-note')}).locator('summary').click();
+      await page.locator('.pdm-note').fill(note);
+    }
     await page.locator('.pdm-cta').click();
     await page.locator('.pdm-cta').waitFor({state:'detached'});
   };

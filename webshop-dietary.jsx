@@ -41,8 +41,8 @@ export function DietaryOptions({t}) {
     set(current => ({...current, selected: current.selected.includes(id)
       ? current.selected.filter(item => item !== id) : [...current.selected, id]}));
   }
-  return <section className="ws-diet" data-private="" data-clarity-mask="true">
-    <h3 className="ws-diet__title">{t('diet.title')}</h3>
+  return <details className="ws-diet pdm-fold" data-private="" data-clarity-mask="true">
+    <summary>{t('diet.title')}</summary>
     <p className="ws-diet__intro">{t('diet.privacy')}</p>
     <div className="ws-diet__options">
       <label><input type="checkbox" autoComplete="off" checked={pregnant}
@@ -63,7 +63,7 @@ export function DietaryOptions({t}) {
       </fieldset>}
       {active && <button type="button" className="ws-linkbtn" onClick={clear}>{t('diet.clear')}</button>}
     </div>
-  </section>;
+  </details>;
 }
 
 // Aggregate known warnings even if a different component of the order lacks data.

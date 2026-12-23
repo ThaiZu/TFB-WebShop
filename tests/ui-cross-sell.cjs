@@ -18,6 +18,7 @@ async function run(browser, width) {
     await pick(sheet,'Cookie').press('Enter');
     assert.match(await total.innerText(),/13,00/);
     const dietary=sheet.locator('.ws-diet');
+    await dietary.locator('summary').click();
     await dietary.locator('.ws-diet__options > label input').last().check();
     await dietary.locator('fieldset input').nth(2).check();
     assert.deepEqual(await names(sheet),['Cola','Menu']);
@@ -70,20 +71,25 @@ async function configure(browser,width) {
     await page.locator('.ws-card .ws-add').first().click();
     const sheet=page.locator('.pdm-scroll');
     const pick=name=>sheet.locator('.ws-xsell__i').filter({hasText:name}).getByRole('button');
+    const note=sheet.locator('.pdm-note');
+    const openNote=()=>sheet.locator('.pdm-fold').filter({has:page.locator('.pdm-note')}).locator('summary').click();
     const diet=sheet.locator('.ws-diet');
+    await diet.locator('summary').click();
     await diet.locator('.ws-diet__options > label input').last().check();
     await diet.locator('fieldset input').nth(2).check();
-    await sheet.locator('.ws-note input').fill('Sans sel');
+    await openNote();
+    await note.fill('Sans sel');
     await pick('Cola').click();
     await pick('Menu').click();
-    assert.equal(await sheet.locator('.ws-note input').inputValue(),'Sans sel');
+    assert.equal(await note.inputValue(),'Sans sel');
     assert.match(await sheet.locator('.ws-configure-next').innerText(),/Brioche.*Menu/);
     assert.equal(await cart.locator('.ws-line').count(),0);
     await screenshot('configure');
     await page.locator('.pdm-cta').click();
     await page.locator('.pdm-title').filter({hasText:'Menu'}).waitFor();
-    assert.equal(await sheet.locator('.ws-note input').inputValue(),'');
-    await sheet.locator('.ws-note input').fill('Bien chaud');
+    assert.equal(await note.inputValue(),'');
+    await openNote();
+    await note.fill('Bien chaud');
     await page.locator('.pdm-cta').click();
     await page.locator('.pdm-cta').waitFor({state:'detached'});
     await openCart();
@@ -110,6 +116,7 @@ async function offer(browser,width) {
   try {
     await page.locator('.ws-card').filter({hasText:'Cola'}).locator('.ws-add').click();
     const diet=page.locator('.pdm-scroll .ws-diet');
+    await diet.locator('summary').click();
     await diet.locator('.ws-diet__options > label input').last().check();
     await diet.locator('fieldset input').nth(2).check();
     const alert=page.locator('.pdm-scroll .ws-diet-alert');
