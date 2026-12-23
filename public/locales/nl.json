@@ -11,6 +11,7 @@
   "note.product": "Opmerking bij dit product (optioneel)",
   "note.order": "Opmerking bij de hele bestelling (optioneel)",
   "note.edit": "Opmerking bij {name}",
+  "note.disabled": "Bij een van de producten is een opmerking niet meer mogelijk. Ga terug naar je winkelmandje en verwijder de opmerking bij het product.",
   "note.shorten": "Beperk de opmerking tot {limit} tekens.",
   "xsell.choose": "Toevoegen",
   "xsell.chosen": "Geselecteerd",

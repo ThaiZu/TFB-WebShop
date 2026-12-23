@@ -11,6 +11,7 @@
   "note.product": "Commentaire sur ce produit (facultatif)",
   "note.order": "Commentaire pour toute la commande (facultatif)",
   "note.edit": "Commentaire pour {name}",
+  "note.disabled": "Un des produits n’accepte plus de commentaire. Revenez au panier et retirez le commentaire sur ce produit.",
   "note.shorten": "Limitez le commentaire à {limit} caractères.",
   "xsell.choose": "Ajouter",
   "xsell.chosen": "Sélectionné",

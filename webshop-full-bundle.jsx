@@ -1386,7 +1386,7 @@ function ProductDetail({ open, product, recommendations, mode, activeVoucher, on
     setAddError('');
     try {
       const accepted = await onAdd({
-        productId: product.id, note: note.trim(),
+        productId: product.id, note: product.order_note_enabled ? note.trim() : null,
         ...(product.cross_sell_rule_id ? {cross_sell_rule_id:product.cross_sell_rule_id, crossSellDate:product.crossSellDate} : {}),
         ...(personalEnabled && personalChoices.length>0 ? {personalization_selection:{version:product.personalization.version,option_ids:personalChoices}} : {}),
         ...(activeBundle?.menu_id ? {
@@ -1783,11 +1783,11 @@ function ProductDetail({ open, product, recommendations, mode, activeVoucher, on
             {/* Optional choices: closed by default, after the product's own options. */}
             <div className="pdm-folds">
               <DietaryOptions t={t} allergiesOnly={pregnancyEnabled}/>
-              <details className="pdm-fold" data-private="" data-clarity-mask="true">
+              {product.order_note_enabled && <details className="pdm-fold" data-private="" data-clarity-mask="true">
                 <summary>{t('note.product')}</summary>
                 <input className="pdm-note" value={note} onChange={event => setNote(event.target.value)} maxLength={255}
                   aria-label={t('note.product')} autoComplete="off" placeholder={t('cart.notePlaceholder')}/>
-              </details>
+              </details>}
             </div>
             <Suggestions items={suggestions} shopId={recommendations?.shopId} chosen={chosen}
               onPick={pickSuggestion} t={t} currency={wsCurrency} disabled={adding}/>
@@ -2262,7 +2262,9 @@ function Basket({ drawer, hidePrices, contextLabel, officeName, shop, mode, bask
                   {t('sum.weekdayDiscount')} {row.weekdayPercent > 0 && `(${wsNumber(row.weekdayPercent)}%)`} · −{wsCurrency(row.weekdayDiscount)}
                 </div>
               )}
-              {typeof onNote === 'function' && row.lines.map(item => (
+              {typeof onNote === 'function' && row.lines.map(item => !item.order_note_enabled
+                ? (groupedPromotion && <div key={item.line} className="ws-line__opt">{item.name}</div>)
+                : (
                 <React.Fragment key={item.line}>
                   {groupedPromotion && <small className="ws-line__opt">{item.name}</small>}
                 <CommentLink label={t('note.add')} value={item.note}><label>
@@ -4748,7 +4750,9 @@ function CheckoutWizard({ open, onClose, shop, mode, basket, quoteState, user, o
       setPendingOrder(null);
       await finishOrder(attempt, result);
     } catch (ex) {
-      if (quick && ex.code?.startsWith('WEBSHOP_QUICK_')) {
+      if (ex.code === 'ORDER_PRODUCT_NOTE_DISABLED') {
+        setPayErr(t('note.disabled'));
+      } else if (quick && ex.code?.startsWith('WEBSHOP_QUICK_')) {
         setQuickSession(null); setStep(contactStep);
         if (ex.code === 'WEBSHOP_QUICK_DISABLED') setAccountOnly(true);
         setPayErr(t(quickError(ex.code)));
@@ -4780,7 +4784,10 @@ function CheckoutWizard({ open, onClose, shop, mode, basket, quoteState, user, o
       await finishOrder(attempt, result);
     } catch (error) {
       // Only unlock after definitive rejection of this exact order key.
-      if (pendingOrder.quickSession && (error.code === 'WEBSHOP_QUICK_SESSION_INVALID' || error.status === 401)) {
+      if (error.code === 'ORDER_PRODUCT_NOTE_DISABLED') {
+        setPendingOrder(null);
+        setPayErr(t('note.disabled'));
+      } else if (pendingOrder.quickSession && (error.code === 'WEBSHOP_QUICK_SESSION_INVALID' || error.status === 401)) {
         // An unknown response may hide an accepted order. Never issue a new key here.
         setPayErr(t('quick.unknown'));
       } else if (pendingOrder.quickSession && error.code === 'WEBSHOP_QUICK_DISABLED') {
@@ -6251,6 +6258,14 @@ function ShopFrame({ variant }) {
   const assortmentId = isAssortment ? cat.slice('season:'.length) : null;
   const assortment = assortmentId ? assortments.find((a) => a.id === assortmentId) : null;
   const [allProducts, setAllProducts] = React.useState([]);
+  // Use the active catalogue even for restored promotions and suggested products.
+  const noteProducts = useMemo(() => new Set(allProducts
+    .filter(product => product.order_note_enabled === true)
+    .map(product => Number(product.id))), [allProducts]);
+  const orderBasket = useMemo(() => basket.map(line => {
+    const allowed = noteProducts.has(Number(line.productId));
+    return { ...line, order_note_enabled: allowed, note: allowed ? line.note : null };
+  }), [basket, noteProducts]);
   const [catalogueLoading, setCatalogueLoading] = React.useState(false);
   const [catalogueError, setCatalogueError] = React.useState(false);
   const [catalogueRefresh, setCatalogueRefresh] = React.useState(0);
@@ -6658,10 +6673,11 @@ function ShopFrame({ variant }) {
   const currentDetailMenus = canLoadDetailMenus && detailMenus?.key === menuContextKey ? detailMenus : null;
   const detailWithMenus = React.useMemo(() => detailProduct && ({
     ...detailProduct,
+    order_note_enabled: noteProducts.has(Number(detailProduct.id)),
     has_menu_options: Boolean(currentDetailMenus?.bundles.length),
     available_bundles: currentDetailMenus?.bundles || [],
     menu_load_error: Boolean(currentDetailMenus?.error),
-  }), [detailProduct, currentDetailMenus]);
+  }), [detailProduct, currentDetailMenus, noteProducts]);
 
   function promotionAdditionLines(suggestion, createdAt, promotionGroup, promotionDisplay) {
     return (suggestion?.items || []).flatMap((item, index) => {
@@ -7201,7 +7217,7 @@ function ShopFrame({ variant }) {
           <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M6 9l6 6 6-6"/></svg>
         </button>
 
-        <Basket hidePrices={hidePrices} contextLabel={basket.length ? contextLabel : null} officeName={userOffice?.name || ''} shop={cartShop} mode={mode} basket={basket} quoteState={quoteState} onCheckout={handleCheckout} onRemove={handleRemove} onQty={handleQty} onNote={handleNote} orderNote={orderNote} setOrderNote={setOrderNote} deliveryFeeResult={deliveryFeeResult} date={date} slotTime={crossSlotTime} onCrossAdd={offerExtras && inlineBasket && !cartDrawerOpen ? handleCrossAdd : undefined} onDate={handleDate} onShop={() => { setCartDrawerOpen(false); openShopSwitcher(); }}/>
+        <Basket hidePrices={hidePrices} contextLabel={basket.length ? contextLabel : null} officeName={userOffice?.name || ''} shop={cartShop} mode={mode} basket={orderBasket} quoteState={quoteState} onCheckout={handleCheckout} onRemove={handleRemove} onQty={handleQty} onNote={handleNote} orderNote={orderNote} setOrderNote={setOrderNote} deliveryFeeResult={deliveryFeeResult} date={date} slotTime={crossSlotTime} onCrossAdd={offerExtras && inlineBasket && !cartDrawerOpen ? handleCrossAdd : undefined} onDate={handleDate} onShop={() => { setCartDrawerOpen(false); openShopSwitcher(); }}/>
       </div>
 
       {/* Mobile navigation with direct access to the customer loyalty QR. */}
@@ -7239,7 +7255,7 @@ function ShopFrame({ variant }) {
             <button className="ws-drawer__close" onClick={() => setCartDrawerOpen(false)} aria-label={t('common.close2')}>×</button>
             <div className="ws-drawer__handle" aria-hidden="true"/>
             <h2 className="ws-basket__title ws-drawer__heading">{t('cart.title')}</h2>
-            <Basket drawer hidePrices={hidePrices} contextLabel={basket.length ? contextLabel : null} officeName={userOffice?.name || ''} shop={cartShop} mode={mode} basket={basket} quoteState={quoteState} onCheckout={handleCheckout} onRemove={handleRemove} onQty={handleQty} onNote={handleNote} orderNote={orderNote} setOrderNote={setOrderNote} date={date} slotTime={crossSlotTime} onCrossAdd={offerExtras ? handleCrossAdd : undefined} onDate={handleDate} onShop={() => { setCartDrawerOpen(false); openShopSwitcher(); }}/>
+            <Basket drawer hidePrices={hidePrices} contextLabel={basket.length ? contextLabel : null} officeName={userOffice?.name || ''} shop={cartShop} mode={mode} basket={orderBasket} quoteState={quoteState} onCheckout={handleCheckout} onRemove={handleRemove} onQty={handleQty} onNote={handleNote} orderNote={orderNote} setOrderNote={setOrderNote} date={date} slotTime={crossSlotTime} onCrossAdd={offerExtras ? handleCrossAdd : undefined} onDate={handleDate} onShop={() => { setCartDrawerOpen(false); openShopSwitcher(); }}/>
           </div>
         </div>
       )}
@@ -7300,7 +7316,7 @@ function ShopFrame({ variant }) {
         optionsLoading={Number(detailOptionsState.productId) === Number(detailProduct?.id) && ((canLoadDetailMenus && !currentDetailMenus) || !detailOptionsState.promotionsReady || detailOptionsState.personalizationReady===false)}
         stock={detailProduct ? allProducts.find(p => p.id === detailProduct.id)?.availability : null} basketUnits={detailProduct && Number(cartShopId) === Number(shopId) && sameShoppingContext(cartContext, browseContext) ? basketProductUnits(basket, detailProduct.id) : 0}/>
       {window.AllergensModal && <window.AllergensModal open={allergensOpen} onClose={() => setAllergensOpen(false)}/>}
-      <CheckoutWizard quickEnabled={quickEnabled} orderNote={orderNote} setOrderNote={setOrderNote} open={checkoutOpen} onClose={() => setCheckoutOpen(false)} shop={cartShop} mode={mode} basket={basket} quoteState={quoteState} user={user} onLogin={(tab, slot = null) => { setAuthInitialTab(tab === 'register' ? 'register' : 'login'); setAuthCheckout({slot}); setAuthOpen(true); }} onPlaced={handlePlaced} onQuoteChanged={() => setQuoteRevision(value => value + 1)}
+      <CheckoutWizard quickEnabled={quickEnabled} orderNote={orderNote} setOrderNote={setOrderNote} open={checkoutOpen} onClose={() => setCheckoutOpen(false)} shop={cartShop} mode={mode} basket={orderBasket} quoteState={quoteState} user={user} onLogin={(tab, slot = null) => { setAuthInitialTab(tab === 'register' ? 'register' : 'login'); setAuthCheckout({slot}); setAuthOpen(true); }} onPlaced={handlePlaced} onQuoteChanged={() => setQuoteRevision(value => value + 1)}
         voucherInput={voucherInput} setVoucherInput={setVoucherInput}
         voucherApplied={voucherApplied} setVoucherApplied={setVoucherApplied}
         office={userOffice} tour={userTour} date={date} onDate={handleDate}

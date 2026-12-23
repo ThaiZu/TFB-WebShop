@@ -86,3 +86,12 @@ test('bulk quantity shortcuts require explicit opt in from the catalogue', () =>
     assert.equal(adaptShopCatalogue([product({webshop_bulk_quantity_enabled:value})]).products[0].webshop_bulk_quantity_enabled, true);
   }
 });
+
+test('product order notes require explicit opt in from the catalogue', () => {
+  for (const value of [undefined, null, false, 0, '0', 'false']) {
+    assert.equal(adaptShopCatalogue([product({order_note_enabled:value})]).products[0].order_note_enabled, false);
+  }
+  for (const value of [true, 1, '1']) {
+    assert.equal(adaptShopCatalogue([product({order_note_enabled:value})]).products[0].order_note_enabled, true);
+  }
+});

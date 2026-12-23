@@ -91,6 +91,7 @@ export function adaptShopCatalogue(rows, { mode, date } = {}) {
       loyaltyCard: row.loyaltyStatus === 'available' ? row.loyaltyCard : null,
       is_weighted: enabled(row.is_divisible),
       webshop_bulk_quantity_enabled: enabled(row.webshop_bulk_quantity_enabled),
+      order_note_enabled: enabled(row.order_note_enabled),
       cat_id: categoryId, cat: categoryId, category: row.category.name || row.category_name,
       groupIds: groups.map((group) => String(group.id)),
       seasons: periods.map((period) => String(period.id)),
