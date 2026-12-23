@@ -24,6 +24,7 @@ import { ProfileOffices } from './webshop-profile-offices.jsx';
 import { defaultShoppingContext, normaliseShoppingContext, sameShoppingContext, basketShoppingContext, needsCartReplacement, shoppingContextLabel, hasUnsupportedOfficeConfiguration } from './webshop-office-context.js';
 import { StripeReturnDialog, StripeRetryButton } from './webshop-stripe-return.jsx';
 import { PurchaseDetails } from './webshop-purchase-details.jsx';
+import { ResendConfirmation } from './webshop-resend-confirmation.jsx';
 import { AccountTransactions, receiptIntent } from './webshop-account-transactions.jsx';
 import { BillingCompanies, InvoiceBuyerFields, invoiceBuyerPayload, validInvoiceBuyer } from './webshop-billing.jsx';
 import { billingError, billingRequest } from './webshop-billing-api.js';
@@ -3714,6 +3715,7 @@ function AccountPurchases({ refreshRevision = 0, onDetailsChange }) {
               <StripeRetryButton orderRef={order.orderRef} verifyFirst onUpdated={() => setRevision(value => value + 1)}/>
             </div>
           )}
+          {order.canResendConfirmation === true && <ResendConfirmation order={order} t={t}/>}
           <div className="ws-purchase-actions">
           <button type="button" className="ws-linkbtn" onClick={() => { setSelectedOrder(order); onDetailsChange?.(true); }}>{t('acc.orders.details')}</button>
           {order.source !== 'store' && statusKey(order.status) === 'new' && String(order.payment?.status || '').toLowerCase() === 'pending' && (

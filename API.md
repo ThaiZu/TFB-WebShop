@@ -918,6 +918,38 @@ Return all orders placed by the current authenticated user, newest first.
 
 ---
 
+### POST /webshop/orders/:orderRef/resend-confirmation
+
+Send the order confirmation e-mail again. Not implemented by the live API yet (2026-12-23).
+
+The account page shows the button only when `GET /webshop/orders/me` returns `canResendConfirmation: true`
+for the order, so the storefront can be deployed before the API.
+
+Fields to add to each order of `GET /webshop/orders/me`:
+
+| Field | Type | Meaning |
+|---|---|---|
+| `canResendConfirmation` | boolean | `true` for webshop orders being prepared or ready. `false` for completed or cancelled orders, store purchases, and online payments not yet paid |
+| `confirmationEmail` | string | Address the e-mail goes to: the one given with the order, otherwise the account address |
+
+The server must check that the signed-in customer owns the order, choose the address itself (none is sent by the
+browser), apply the same rules as `canResendConfirmation`, and allow one e-mail per order per minute.
+The request has no body.
+
+**Response 200** (only once the mail server has accepted the message)
+```json
+{ "ok": true, "email": "client@example.com", "retryAfter": 60 }
+```
+
+**Response 429** — sent less than a minute ago, `retryAfter` in seconds
+```json
+{ "ok": false, "retryAfter": 42 }
+```
+
+Any other response is shown to the customer as a failed send.
+
+---
+
 ### POST /orders/:id/cancel
 
 Request cancellation. The server enforces business rules (cutoff time, current status, etc.).
