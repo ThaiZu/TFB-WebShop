@@ -46,15 +46,20 @@ async function run(browser, width) {
     await page.locator('.ws-card').first().waitFor();
     await page.waitForFunction(()=>window.WSConsent?.configuration()!=null);
     if(await page.locator('.ws-cookie-panel').count())await page.locator('.ws-cookie-actions button').last().click();
-    const options = page.locator('.ws-main .ws-diet');
+    const options = page.locator('.pdm-scroll .ws-diet');
+    const cta = page.locator('.pdm-cta');
+    const openCard = async name => { await card(name).locator('.ws-add').click(); await cta.waitFor(); };
+    const closeCard = async () => { await page.locator('.pdm-close').click(); await cta.waitFor({state:'detached'}); };
     const card = name => page.locator('.ws-card').filter({hasText:name});
     await card('Brioche').waitFor();
     await page.evaluate(()=>{
       window.WSCatalog.crossSellEndpoint='https://api.example.invalid/suggestions';
       window.WSCatalog.crossSellStatsEndpoint='https://api.example.invalid/stats';
     });
-    await options.locator('summary').click();
-    assert.match(await options.innerText(),/nie przekazujemy sklepowi/);
+    assert.equal(await page.locator('.ws-diet').count(),0,'Choices appear only in the product card');
+    assert.match(await card('Brioche').locator('.ws-card__allergens').innerText(),/Jaja, Siarczyny/);
+    await openCard('Brioche');
+    assert.match(await options.innerText(),/nie przekazujemy go sklepowi/);
     assert.equal(await options.locator(':checked').count(),0);
     const toggles=options.locator('.ws-diet__options > label input');
     await toggles.first().check();
@@ -64,16 +69,17 @@ async function run(browser, width) {
     assert.equal(await options.locator('fieldset input').count(),14);
     await options.getByLabel('Jaja',{exact:true}).check();
     await options.getByLabel('Siarczyny',{exact:true}).check();
+    const beforeChoice=sent.length;
     assert.ok(await options.evaluate(n=>n.scrollWidth<=n.clientWidth+1));
-    await options.locator('summary').click();
+    assert.match(await page.locator('.ws-allergen-copy .ws-diet-alert').innerText(),/Jaja, Siarczyny/);
+    await closeCard();
     const alert=card('Brioche').locator('.ws-diet-alert');
     assert.match(await alert.innerText(),/Jaja, Siarczyny/);
-    for(const name of ['Unknown','Unmapped'])assert.match(await card(name).locator('.ws-diet-alert').innerText(),/Zapytaj/);
+    for(const name of ['Unknown','Unmapped'])await card(name).locator('.ws-card__unknown').waitFor();
     assert.equal(await card('Plain').locator('.ws-diet-alert').count(),0);
     await card('Brioche').locator('.ws-add').click();
-    await page.locator('.pdm-scroll .ws-diet summary').click();
     assert.equal(await page.locator('.pdm-scroll .ws-diet :checked').count(),4);
-    assert.match(await page.locator('.pdm-scroll .ws-diet-alert').innerText(),/Siarczyny/);
+    await page.locator('.pdm-scroll .ws-diet-alert').getByText(/Siarczyny/).waitFor();
     await page.locator('.pdm-cta').click();
     await page.locator('.pdm-cta').waitFor({state:'detached'});
     if (width<1024) await page.locator('.ws-tabbar__btn--cart').click();
@@ -81,24 +87,29 @@ async function run(browser, width) {
     assert.match(await cart.locator('.ws-line .ws-diet-alert').innerText(),/Jaja/);
     await cart.locator('.ws-xsell__n').first().waitFor();
     assert.deepEqual(await cart.locator('.ws-xsell__n').allTextContents(),['Plain']);
-    assert.ok(!sent.some(([url])=>url.endsWith('/stats')));
+    assert.ok(!sent.slice(beforeChoice).some(([url])=>url.endsWith('/stats')),'Filtered suggestions are never reported');
     const stored=await page.evaluate(()=>JSON.stringify([localStorage,sessionStorage,document.cookie,location.href,window.dataLayer]));
     assert.doesNotMatch(stored,forbidden);
     assert.doesNotMatch(JSON.stringify(sent),forbidden);
-    await cart.locator('summary').first().click();
-    await cart.locator('.ws-diet .ws-linkbtn').click();
-    assert.equal(await page.locator('.ws-diet__active,.ws-diet-alert').count(),0);
-    assert.equal(await cart.locator('.ws-xsell__n').count(),2);
-    const pregnancy=cart.locator('.ws-diet input').first();
+    assert.equal(await cart.locator('.ws-diet').count(),0);
+    if (width<1024) { await page.locator('.ws-basket:visible .ws-drawer__close, .ws-drawer__close:visible').first().click(); }
+    await openCard('Plain');
+    await options.locator('.ws-linkbtn').click();
+    assert.equal(await page.locator('.ws-diet-alert').count(),0);
+    const pregnancy=options.locator('input').first();
     for (const event of ['ws:session-ended','pagehide']) {
       await pregnancy.check();
       await page.evaluate(type=>window.dispatchEvent(new Event(type)),event);
-      await page.locator('.ws-diet__active').first().waitFor({state:'detached'});
+      await page.waitForFunction(()=>!document.querySelector('.ws-diet :checked'));
+      // Ending the session also closes the card.
+      if (event==='ws:session-ended') { await cta.waitFor({state:'detached'}); await openCard('Plain'); }
+      assert.equal(await page.locator('.ws-diet :checked').count(),0);
     }
     await pregnancy.check();
     await page.reload();
-    await options.waitFor({state:'attached'});
-    assert.equal(await page.locator('.ws-diet__active,.ws-diet :checked').count(),0);
+    await card('Plain').waitFor();
+    await openCard('Plain');
+    assert.equal(await page.locator('.ws-diet :checked').count(),0);
     assert.deepEqual(errors,[]);
     console.log('PASS guest dietary options',width);
   } catch(e) {

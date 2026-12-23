@@ -41,22 +41,18 @@ export function DietaryOptions({t}) {
     set(current => ({...current, selected: current.selected.includes(id)
       ? current.selected.filter(item => item !== id) : [...current.selected, id]}));
   }
-  return <details className="ws-diet" data-private="" data-clarity-mask="true">
-    <summary>
-      <span>{t('diet.title')}</span>
-      {active && <span className="ws-diet__active">{t('diet.active')}</span>}
-    </summary>
+  return <section className="ws-diet" data-private="" data-clarity-mask="true">
+    <h3 className="ws-diet__title">{t('diet.title')}</h3>
+    <p className="ws-diet__intro">{t('diet.privacy')}</p>
     <div className="ws-diet__options">
-      <p>{t('diet.privacy')}</p>
       <label><input type="checkbox" autoComplete="off" checked={pregnant}
         onChange={() => set(current => ({...current, pregnant:!current.pregnant}))}/>
         {t('diet.pregnancy')}</label>
-      {pregnant && <p role="status">{t('diet.pregnancyHint')}</p>}
+      {pregnant && <p className="ws-diet__hint" role="status">{t('diet.pregnancyHint')}</p>}
       <label><input type="checkbox" autoComplete="off" checked={allergies}
         onChange={() => set(current => ({...current, allergies:!current.allergies, selected:[]}))}/>
         {t('diet.allergies')}</label>
-      {allergies && <fieldset>
-        <legend>{t('diet.choose')}</legend>
+      {allergies && <fieldset aria-label={t('diet.choose')}>
         <div className="ws-diet__choices">
           {window.ALLERGENS_LIST.map(({id}) => <label key={id}>
             <input type="checkbox" autoComplete="off" checked={selected.includes(id)} onChange={() => toggle(id)}/>
@@ -67,7 +63,7 @@ export function DietaryOptions({t}) {
       </fieldset>}
       {active && <button type="button" className="ws-linkbtn" onClick={clear}>{t('diet.clear')}</button>}
     </div>
-  </details>;
+  </section>;
 }
 
 // Aggregate known warnings even if a different component of the order lacks data.

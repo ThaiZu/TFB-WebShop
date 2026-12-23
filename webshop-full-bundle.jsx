@@ -746,13 +746,6 @@ function ModePills({ shopId, mode, onChange, collectCutoffPassed, collectCutoffL
   );
 }
 
-// Allergen badges : uses AllergensRow from webshop-allergens.jsx (line-art icons).
-function Allergens({ list }) {
-  if (!list || !list.length) return null;
-  if (window.AllergensRow) return <window.AllergensRow list={list} size={14} max={5}/>;
-  return null;
-}
-
 // =========================================================================
 const PORTION_SHAPES = [
   { v: 'huitieme', d: <path d="M12 12L12 3 A9 9 0 0 1 18.36 5.64 Z" fill="currentColor"/>, name: '1/8' },
@@ -1200,6 +1193,9 @@ function ProductDetail({ open, product, recommendations, mode, activeVoucher, on
   const extraIds = offerPicked ? bundleOffer.items.map(item => item.productId)
     : selectedPromotion ? (selectedPromotion.items || []).map(item => item.id_product)
     : (activeBundle?.slots || []).flatMap(slot => slotPicked(slot).map(id => slot.choices.find(c => c.id === id)?.product_id));
+  const dietaryWarning = <DietaryWarning t={t} products={Array.isArray(product?.allergens) ? [product] : []}
+    extraIds={extraIds.filter(id => String(id) !== String(product?.id))}
+    incomplete={personalOptions.length > 0 || (!offerPicked && Object.values(upsellIds).some(Boolean))}/>;
   const personalDelta = personalOptions.reduce((sum,o)=>sum+Number(o.price_delta),0);
   const unitTotal = offerPicked ? bundleOffer.price : (unit + bundleDelta + upsellDelta + personalDelta);
   const grossTotal = unitTotal * qty;
@@ -1418,30 +1414,6 @@ function ProductDetail({ open, product, recommendations, mode, activeVoucher, on
   // ── Hooks must run unconditionally (called BEFORE any early return) ─
   const scrollRef = React.useRef(null);
   const pdmPanelRef = useSwipeDownToClose(onClose, scrollRef);
-  const [swipeHint, setSwipeHint] = React.useState(false);
-  // Show the in-place swipe hint when content overflows; hide once user
-  // has interacted (scrolled) or reached the bottom.
-  React.useEffect(() => {
-    if (!open) return;
-    const el = scrollRef.current;
-    if (!el) return;
-    let acted = false;
-    const measure = () => {
-      if (acted) return;
-      const overflow = el.scrollHeight - el.clientHeight - el.scrollTop;
-      setSwipeHint(overflow > 24);
-    };
-    const onScroll = () => {
-      if (el.scrollTop > 6) { acted = true; setSwipeHint(false); el.removeEventListener('scroll', onScroll); }
-      else measure();
-    };
-    measure();
-    const t = setTimeout(measure, 60);
-    el.addEventListener('scroll', onScroll, { passive: true });
-    window.addEventListener('resize', measure);
-    return () => { clearTimeout(t); el.removeEventListener('scroll', onScroll); window.removeEventListener('resize', measure); };
-  }, [open, product, bundleId]);
-
   if (!open || !product) return null;
 
   // ── Render ────────────────────────────────────────────────────────────
@@ -1495,6 +1467,7 @@ function ProductDetail({ open, product, recommendations, mode, activeVoucher, on
                   <strong>{t('allergen.title2')}</strong>
                   <span>{[...new Set(product.allergens.filter(window.resolveAllergen).map(window.labelAllergen))].join(', ')}</span>
                   {product.allergens.some(code => !window.resolveAllergen(code)) && <span>{t('pd.allergenUnknown')}</span>}
+                  {dietaryWarning}
                 </div>
               )}
               {Array.isArray(product.allergens) && product.allergens.length === 0 && (
@@ -1503,9 +1476,7 @@ function ProductDetail({ open, product, recommendations, mode, activeVoucher, on
               {!Array.isArray(product.allergens) && (
                 <p className="pdm-allergens pdm-allergens--unknown">{t('pd.allergenUnknown')}</p>
               )}
-              <DietaryWarning t={t} products={Array.isArray(product.allergens) ? [product] : []}
-                extraIds={extraIds.filter(id => String(id) !== String(product.id))}
-                incomplete={personalOptions.length > 0 || (!offerPicked && Object.values(upsellIds).some(Boolean))}/>
+              {!product.allergens?.length && dietaryWarning}
               {product.portions && (
                 <PortionOptions
                   value={portion}
@@ -1798,14 +1769,6 @@ function ProductDetail({ open, product, recommendations, mode, activeVoucher, on
             })}</p>}
           </div>
 
-          {/* In-place swipe hint */}
-          <div className={'pdm-swipe' + (swipeHint ? ' is-visible' : '')} aria-hidden="true">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M12 5v14"/>
-              <path d="M6 13l6 6 6-6"/>
-            </svg>
-          </div>
-
           {/* STICKY FOOTER */}
           {selectedPromotion && rewardChoice && !optionsLoading && <div className="pdm-gift-summary" role="status">
               <PromotionGiftIcon/>
@@ -1862,6 +1825,7 @@ const ProductCard = React.memo(function ProductCard({ p, onAdd, onOpen, mode, ba
   const uninitialized = stock?.status === 'uninitialized';
   const stockExhausted = !uninitialized && limits.every(limit => limit === 0);
   const addDisabled = deliveryBlocked || stockExhausted || uninitialized || p.is_weighted;
+  const allergenNames = [...new Set((p.allergens || []).filter(window.resolveAllergen).map(window.labelAllergen))].join(', ');
 
   function handleCardClick() { if (!deliveryBlocked) onOpen(p); }
   return (
@@ -1894,7 +1858,6 @@ const ProductCard = React.memo(function ProductCard({ p, onAdd, onOpen, mode, ba
       </div>
       {/* Meta strip BELOW the (1:1) photo, allergens, info, add */}
       <div className="ws-card__metaStrip">
-        <Allergens list={p.allergens}/>
         <div className="ws-card__icons">
           <button className="ws-iconcircle" aria-label={t('pd.info')} {...wsTap(() => onOpen(p), { stop: true, open: true })}><Pict d={ICONS.info} s={11}/></button>
           <button className="ws-add" {...wsTap(() => { if (!addDisabled) onOpen(p); }, { stop: true, open: true })} aria-label={t('pd.addToCart')}
@@ -1929,7 +1892,8 @@ const ProductCard = React.memo(function ProductCard({ p, onAdd, onOpen, mode, ba
         <div className="ws-card__name">{p.name}</div>
         {(!Array.isArray(p.allergens) || p.allergens.some(code => !window.resolveAllergen(code)))
           && <small className="ws-card__unknown">{t('note.missing')}</small>}
-        <DietaryWarning t={t} products={[p]}/>
+        {allergenNames && <small className="ws-card__allergens">{allergenNames}</small>}
+        {Array.isArray(p.allergens) && <DietaryWarning t={t} products={[p]}/>}
         <div className="ws-card__meta">
           <span className="ws-card__price">{wsCurrency(price)}{p.is_weighted ? ' / kg' : ''}{hasOptions && <span className="ws-card__from"> · {t('card.fromPrice')}</span>}</span>
           {p.bundleOffer && (
@@ -2297,7 +2261,6 @@ function Basket({ drawer, hidePrices, contextLabel, officeName, shop, mode, bask
                      basket={basket} placement="cart" onAdd={onCrossAdd}/>
         )}
         {basket.length > 0 && <>
-          <DietaryOptions t={t}/>
           <OrderNote value={orderNote} onChange={setOrderNote} t={t}/>
         </>}
       </div>
@@ -7090,7 +7053,6 @@ function ShopFrame({ variant }) {
           {mobileSearchOpen && <ProductSearchField mobile query={productQuery} onChange={setProductQuery} disabled={accountOpen}/>}
           <CategoryRow active={cat} sub={subCat} onSelect={selectCat} onSelectSub={selectSub} onBack={backToCats} navIcons={navIcons} accent={mode === 'delivery' ? '#c17a2a' : 'var(--color-primary)'} tint={mode === 'delivery' ? 'invert(45%) sepia(60%) saturate(600%) hue-rotate(5deg)' : 'invert(15%) sepia(85%) saturate(2400%) hue-rotate(335deg)'} categories={navCats} assortments={hideOfficePeriods ? [] : seasonChips}/>
 
-          <DietaryOptions t={t}/>
           {catalogueError && <div className="ws-catalogue-loading" role="alert">
             <span>{t('serviceProblem.message')}</span>
             <button type="button" className="ws-linkbtn" onClick={() => setCatalogueRefresh(value => value + 1)}>{t('stock.refresh')}</button>

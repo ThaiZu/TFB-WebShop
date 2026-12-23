@@ -1,45 +1,14 @@
 .ws-diet {
-  margin: 0 0 14px;
-  border: 1px solid var(--color-border-secondary, #dfd6cb);
-  border-radius: 12px;
-  background: #fff;
+  margin: 14px 0;
   color: #302925;
   font: 400 14px/1.45 var(--font-ui, sans-serif);
   text-align: left;
   min-width: 0;
   overflow-wrap: anywhere;
 }
-.ws-diet summary {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 10px 14px;
-  min-height: 44px;
-  cursor: pointer;
-  font-weight: 600;
-  list-style: none;
-}
-.ws-diet summary::-webkit-details-marker { display: none; }
-.ws-diet summary::after {
-  content: '';
-  width: 7px;
-  height: 7px;
-  border: solid var(--color-primary, #8d1d2c);
-  border-width: 0 2px 2px 0;
-  margin: 0 3px 4px auto;
-  transform: rotate(45deg);
-  flex-shrink: 0;
-}
-.ws-diet[open] summary::after { transform: rotate(225deg); margin-bottom: -4px; }
-.ws-diet__active {
-  border-radius: 20px;
-  padding: 3px 9px;
-  color: #781628;
-  background: #f9e9ea;
-  font-size: 12px;
-}
-.ws-diet__options { padding: 0 14px 12px; }
-.ws-diet__options p { margin: 0 0 6px; color: #60534a; font-size: 13px; }
+.ws-diet .ws-diet__title { margin: 0 0 4px; font: 400 22px/1.2 var(--font-title); letter-spacing: 0; }
+.ws-diet p { margin: 0 0 6px; color: #60534a; font-size: 13px; }
+.ws-diet .ws-diet__hint { padding-left: 31px; }
 .ws-diet__options label {
   cursor: pointer;
   min-height: 44px;
@@ -50,36 +19,37 @@
 }
 .ws-diet__options input[type="checkbox"] {
   appearance: auto;
-  width: 18px;
-  height: 18px;
+  width: 22px;
+  height: 22px;
   margin: 0;
   flex: none;
   accent-color: var(--color-primary, #8d1d2c);
 }
 .ws-diet__options fieldset { min-width: 0; border: 0; padding: 0; margin: 4px 0; }
-.ws-diet__options legend { font-weight: 600; padding: 0; }
 .ws-diet__choices {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 5px;
   margin: 8px 0 10px;
 }
 .ws-diet__choices label { background: #f7f4ef; border-radius: 8px; padding: 4px 10px; }
 .ws-diet__choices label:has(input:checked) { background: #f9e9ea; color: #781628; }
 .ws-diet__options .ws-linkbtn { min-height: 38px; }
-.ws-basket__items > .ws-diet { flex: none; margin: 10px 0; }
-.pdm-scroll > .ws-diet { margin: 14px 0; }
 .ws-diet-alert {
   display: grid;
-  gap: 3px;
-  margin: 5px 0;
-  border-left: 3px solid #ad580b;
-  border-radius: 3px 7px 7px 3px;
-  padding: 5px 7px;
-  background: #fff3e1;
-  color: #763704;
+  gap: 2px;
+  margin: 4px 0;
+  color: var(--color-primary, #8d1d2c);
   text-align: left;
-  font: 600 12px/1.4 var(--font-ui, sans-serif);
+  font: 600 13px/1.4 var(--font-ui, sans-serif);
   white-space: normal;
   overflow-wrap: anywhere;
 }
+
+/* Tiles: text on the full width, price and button aligned at the bottom. */
+.ws-card__allergens { color: #60534a; font: 400 12px/1.4 var(--font-ui, sans-serif); overflow-wrap: anywhere; }
+.ws .ws-grid .ws-card:not(.ws-category-card) { grid-template-areas: "photo photo" "body body"; grid-template-rows: auto 1fr; }
+.ws .ws-grid .ws-card:not(.ws-category-card) > .ws-card__body { display: flex; flex-direction: column; padding: 10px 12px 12px; }
+.ws .ws-grid .ws-card:not(.ws-category-card) .ws-card__meta { display: flex; flex-wrap: wrap; align-items: center; min-height: 44px; margin-top: auto; padding-right: 76px; }
+.ws .ws-grid .ws-card:not(.ws-category-card) .ws-card__icons { grid-area: body; align-self: end; justify-self: end; z-index: 1; }
+@media (max-width: 760px) { .ws .ws-grid .ws-card:not(.ws-category-card) .ws-card__meta { padding-right: 50px; } }

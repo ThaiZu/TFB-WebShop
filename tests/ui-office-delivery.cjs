@@ -44,10 +44,9 @@ const raw=()=>({id:11,name:'Office test cake',id_category:3,is_active:1,webshop_
   await page.goto('https://webshop.tfbuddy.local/?shop=2');
   await page.locator('.ws-card').first().waitFor();
   assert.equal(await page.locator('.ws-main .ws-office-menus').count(),0);
-  const allergenRow=page.locator('.ws-card .al-row').first();
-  await allergenRow.waitFor();
-  assert.equal(await allergenRow.locator('.al-icon:visible').count(),width<=767?3:5);
-  assert.equal(await allergenRow.locator(width<=767?'.al-row__more-mobile':'.al-row__more').innerText(),width<=767?'+3':'+1');
+  const allergenNames=page.locator('.ws-card .ws-card__allergens').first();
+  await allergenNames.waitFor();
+  assert.equal((await allergenNames.innerText()).split(', ').length,6);
   assert.equal(await page.locator('.ws-cat--season').count(),1);
 
   assert.equal(await page.locator('.ws-office-catalog-button').count(),0);
