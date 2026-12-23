@@ -69,15 +69,14 @@ const pageData=(items,nextCursor=null)=>({status:'available',asOf:new Date().toI
     await page.locator('.ws-modal').waitFor({state:'detached'});
     if(await page.locator('.ws-toast__close').count())await page.locator('.ws-toast__close').click();
    }
+   await page.locator('.ws-card .ws-add').first().click();
    if(scenario==='none'){
-    const options=page.locator('.ws-main .ws-diet');
-    await options.locator('summary').click();
+    const options=page.locator('.pdm-scroll .ws-diet');
     await options.locator('.ws-diet__options > label input').first().check();
     await options.locator('.ws-diet__options > label input').last().check();
     await options.getByRole('checkbox',{name:'Jaja',exact:true}).check();
-    await options.locator('summary').click();
    }
-   await page.locator('.ws-card .ws-add').first().click();await page.locator('.pdm-cta').click();await page.locator('.pdm-cta').waitFor({state:'detached'});
+   await page.locator('.pdm-cta').click();await page.locator('.pdm-cta').waitFor({state:'detached'});
    if(width<1024)await page.locator('.ws-tabbar__btn--cart').click();
    await page.locator('.ws-basket:visible .ws-cta').click();
    const next=page.locator('.ws-checkout__foot-actions .ws-cta');
@@ -129,8 +128,8 @@ const pageData=(items,nextCursor=null)=>({status:'available',asOf:new Date().toI
    await page.waitForFunction(()=>document.querySelector('.ws-checkout')===null,{},{timeout:10000}).catch(async error=>{console.log({width,scenario,errors,orders,alerts:await page.getByRole('alert').allTextContents()});throw error;});
    assert.equal(orders.length,1);
    if(scenario==='none'){
-    await page.locator('.ws-main .ws-diet').waitFor({state:'attached'});
-    assert.equal(await page.locator('.ws-diet__active').count(),0);
+    await page.locator('.ws-card').first().waitFor();
+    assert.equal(await page.locator('.ws-diet-alert').count(),0);
     assert.doesNotMatch(JSON.stringify({orders,quotes}),/dietary|pregnan|allerg|eggs/i);
    }
    assert.equal(orders[0].loyalty_reward||null,null);

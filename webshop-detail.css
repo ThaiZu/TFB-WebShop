@@ -111,7 +111,6 @@
   position: relative;
 }
 .pdm-info.is-loading > .pdm-scroll,
-.pdm-info.is-loading > .pdm-swipe,
 .pdm-info.is-loading > .pdm-foot {
   visibility: hidden;
 }
@@ -152,35 +151,7 @@
 }
 .pdm-scroll::-webkit-scrollbar { width: 0; height: 0; display: none; }
 
-/* In-place swipe hint : pulses on the right edge of the scroll area to
-   communicate "swipe to see more". Fades out the moment the user scrolls,
-   and stays hidden once they've reached the bottom. */
 .pdm-info { position: relative; }
-.pdm-swipe {
-  position: absolute;
-  right: 10px;
-  bottom: 78px;                    /* sits just above the sticky footer */
-  width: 30px; height: 30px;
-  display: flex; align-items: center; justify-content: center;
-  border-radius: 999px;
-  background: rgba(34,34,34,.78);
-  color: #fff;
-  pointer-events: none;
-  opacity: 0;
-  transform: translateY(4px);
-  transition: opacity .25s ease, transform .25s ease;
-  z-index: 4;
-}
-.pdm-swipe.is-visible {
-  opacity: 1;
-  transform: translateY(0);
-  animation: pdm-swipe-bob 1.6s ease-in-out infinite;
-}
-.pdm-swipe svg { display: block; }
-@keyframes pdm-swipe-bob {
-  0%, 100% { transform: translateY(0); }
-  50%      { transform: translateY(-6px); }
-}
 
 .pdm-head { display: flex; flex-direction: column; gap: 3px; padding-right: 36px; }
 .pdm-eyebrow {

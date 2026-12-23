@@ -18,13 +18,11 @@ async function run(browser, width) {
     await pick(sheet,'Cookie').press('Enter');
     assert.match(await total.innerText(),/13,00/);
     const dietary=sheet.locator('.ws-diet');
-    await dietary.locator('summary').click();
     await dietary.locator('.ws-diet__options > label input').last().check();
     await dietary.locator('fieldset input').nth(2).check();
     assert.deepEqual(await names(sheet),['Cola','Menu']);
     assert.match(await total.innerText(),/10,00/);
     await dietary.locator('.ws-linkbtn').click();
-    await dietary.locator('summary').click();
     assert.equal(requests('/cross-sell').length,1);
     await pick(sheet,'Cola').click();
     assert.match(await total.innerText(),/12,00/);
@@ -73,10 +71,8 @@ async function configure(browser,width) {
     const sheet=page.locator('.pdm-scroll');
     const pick=name=>sheet.locator('.ws-xsell__i').filter({hasText:name}).getByRole('button');
     const diet=sheet.locator('.ws-diet');
-    await diet.locator('summary').click();
     await diet.locator('.ws-diet__options > label input').last().check();
     await diet.locator('fieldset input').nth(2).check();
-    await diet.locator('summary').click();
     await sheet.locator('.ws-note input').fill('Sans sel');
     await pick('Cola').click();
     await pick('Menu').click();
@@ -108,8 +104,24 @@ async function configure(browser,width) {
   } finally {await close();}
 }
 
+async function offer(browser,width) {
+  // Cola has no allergen of its own; the selected offer adds Brioche, which contains eggs.
+  const {page,close}=await shop(browser,{width,lang:'fr',promotion:true});
+  try {
+    await page.locator('.ws-card').filter({hasText:'Cola'}).locator('.ws-add').click();
+    const diet=page.locator('.pdm-scroll .ws-diet');
+    await diet.locator('.ws-diet__options > label input').last().check();
+    await diet.locator('fieldset input').nth(2).check();
+    const alert=page.locator('.pdm-scroll .ws-diet-alert');
+    assert.equal(await alert.count(),0);
+    await page.locator('.pdm-promotion__card').click();
+    await alert.getByText(/Œufs/).waitFor();
+    console.log('PASS offer allergens reach a product without its own',width);
+  } finally {await close();}
+}
+
 (async()=>{
   const browser=await launch();
-  try {for(const width of [390,1440]) {await configure(browser,width);await run(browser,width);}}
+  try {for(const width of [390,1440]) {await configure(browser,width);await run(browser,width);await offer(browser,width);}}
   finally {await browser.close();}
 })().catch(error=>{console.error(error);process.exitCode=1;});
