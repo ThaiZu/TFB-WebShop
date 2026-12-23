@@ -10,6 +10,7 @@
      GET  {endpoint}/:id                 -> Order
      GET  {endpoint}/me                  -> Order[]  (current customer)
      POST {endpoint}/:id/cancel          -> { ok }
+     POST {endpoint}/:id/resend-confirmation -> { ok, email, retryAfter }
 
    Request body for POST {endpoint}:
    {
@@ -87,7 +88,7 @@
       if (api.endpoint) {
         const r = await fetch(api.endpoint, {
           method: 'POST', credentials: quickSession ? 'omit' : 'include',
-          headers: { 'Content-Type': 'application/json', ...(quickSession ? {Authorization:'Bearer ' + quickSession.token} : authHeaders()) },
+          headers: { 'Content-Type': 'application/json', 'Accept-Language': window.WSI18n?.getLang?.() || 'fr', ...(quickSession ? {Authorization:'Bearer ' + quickSession.token} : authHeaders()) },
           body: JSON.stringify(payload),
         });
         const j = await r.json().catch(() => ({}));
@@ -243,6 +244,35 @@
         method: 'POST', signal, headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ token }),
       }, true);
+    },
+
+    async confirmationVerification(ref, payload, confirm = false) {
+      if (!ref || !api.endpoint || !authHeaders().Authorization) return {};
+      const action = confirm ? 'verify-confirmation-email' : 'confirmation-code';
+      try {
+        const { response, data } = await window.WSAuth.authenticatedJson(
+          api.endpoint + '/' + encodeURIComponent(ref) + '/' + action, {
+            method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload),
+          });
+        if (response.status === 429) return { retryAfter: Number(data?.retryAfter) || 60 };
+        return response.ok ? data : {};
+      } catch { return {}; }
+    },
+
+    /* Send the confirmation e-mail again. The server picks the address, checks
+       ownership and limits repeats. Never reports a success it did not confirm. */
+    async resendConfirmation(ref) {
+      const failure = { ok: false, email: '', retryAfter: 0 };
+      if (!ref || !api.endpoint || !authHeaders().Authorization) return failure;
+      try {
+        const { response, data } = await window.WSAuth.authenticatedJson(
+          `${api.endpoint}/${encodeURIComponent(ref)}/resend-confirmation`, { method: 'POST', credentials: 'include' });
+        const retryAfter = Number(data?.retryAfter) > 0 ? Number(data.retryAfter) : 60;
+        if (response.status === 429) return { ...failure, retryAfter };
+        if (!response.ok || data?.ok !== true) return failure;
+        return { ok: true, email: typeof data.email === 'string' ? data.email : '', retryAfter };
+      } catch (_) { return failure; }
     },
 
     /* Cancel an order (server enforces cutoff rules). */

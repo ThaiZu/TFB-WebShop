@@ -32,7 +32,8 @@ function StripeReceiptButton({ orderRef, t }) {
 export function PurchaseDetails({ order, onBack }) {
   const t = window.WSI18n.t;
   const locale = window.WSI18n.getLang();
-  const date = value => { const parsed = new Date(String(value || '').replace(' ', 'T')); return Number.isNaN(parsed.getTime()) ? value : parsed.toLocaleString(locale, {dateStyle:'medium',timeStyle:'short'}); };
+  const dateLocale = locale === 'en' ? 'en-GB' : locale;
+  const date = value => { const parsed = new Date(String(value || '').replace(' ', 'T')); return Number.isNaN(parsed.getTime()) ? value : parsed.toLocaleString(dateLocale, {dateStyle:'medium',timeStyle:'short'}); };
   const money = value => Number(value || 0).toLocaleString(locale, { style: 'currency', currency: 'EUR' });
   const [detail, setDetail] = useState(null);
   const [loading, setLoading] = useState(true);

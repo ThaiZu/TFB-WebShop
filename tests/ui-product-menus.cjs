@@ -7,13 +7,22 @@ for(const width of [1440,390]){
  await context.addInitScript(()=>sessionStorage.setItem('ws.session.v1:' + 'ws.lang', ((createdAt)=>JSON.stringify({value:'pl', createdAt, expiresAt:createdAt+43200000}))(Date.now())));
  const errors=[],quotes=[],menuReads=[];let blockedDate;await context.route('**/*',async route=>{
   const req=route.request(),url=new URL(req.url());if(![origin.hostname,'tfb.tfbuddy.local'].includes(url.hostname))return route.abort();
-  if(!url.pathname.includes('/api/v1/'))return route.continue();let body=[];
+  if(!url.pathname.includes('/api/v1/'))return process.env.BUILD_DIR ? require('./helpers/static-build.cjs')(route,process.env.BUILD_DIR) : route.continue();
+  const german=url.searchParams.get('lang_code')==='de';
+  let body=[];
   if(url.pathname.endsWith('/shops'))body=[{id:2,name:'Test shop',default_lang:'pl',languages:'pl,fr,nl',collect_enabled:1,delivery_enabled:1}];
-  else if(url.pathname.endsWith('/products/available'))body=[{id:10,name:'Menu food',id_category:3,is_active:1,webshop_active:1,click_and_collect:1,office_delivery:1,is_divisible:0,is_piece_based:1,has_menu_options:true,category:{id:3,name:'Food',groups:[]},webshop:{price_gross:'8.00',allergen_codes:[]},portions:[{id:60,portion_type:'ONE_HALF',is_active:1,is_ready_for_sale:1,shop_price_gross:'4.00'}],availability_periods:[],webshop_availability:{status:'not_enforced',inventory_enforced:false,quantity_available:null}}];
-  else if(url.pathname.endsWith('/products/10/menus')){const date=url.searchParams.get('date'); menuReads.push(date); body=date===blockedDate?[]:[{id:2,base_portion_id:60,menu_id:1,version:3,menu_name:'Lunch',name:'Food and drink',base_total:9,price_modifier:1,slots:[{id:3,label:'Drink',required:true,kind:'single',min_select:1,max_select:1,choices:[{id:4,product_id:20,label:'Cola',delta:0,img:null}]}]}];}
+  else if(url.pathname.endsWith('/products/available'))body=[{id:10,name:german?'Torte':'Menu food',whole_display_label:german?'Ganze Torte':null,id_category:3,is_active:1,webshop_active:1,click_and_collect:1,office_delivery:1,is_divisible:0,is_piece_based:1,has_menu_options:true,category:{id:3,name:'Food',groups:[]},webshop:{price_gross:'8.00',allergen_codes:[]},portions:[{id:60,display_label:german?'Halbe Torte':null,portion_type:'ONE_HALF',is_active:1,is_ready_for_sale:1,shop_price_gross:'4.00'}],availability_periods:[],webshop_availability:{status:'not_enforced',inventory_enforced:false,quantity_available:null}}];
+  else if(url.pathname.endsWith('/products/10/menus')){const date=url.searchParams.get('date'); menuReads.push(date); body=date===blockedDate?[]:[{id:2,base_portion_id:60,menu_id:1,version:3,menu_name:german?'Mittagessen':'Lunch',menu_description:german?'Täglich frisch':null,name:german?'Mit Getränk':'Food and drink',base_total:9,price_modifier:1,slots:[{id:3,label:german?'Getränk':'Drink',required:true,kind:'single',min_select:1,max_select:1,choices:[{id:4,product_id:20,label:'Cola',portion_display_label:german?'Klein':null,delta:0,img:null}]}]}];}
   else if(url.pathname.endsWith('/cart/quote')){const p=req.postDataJSON();quotes.push(p);const blocked=p.delivery_date===blockedDate&&p.products.find(line=>line.menu_selection);
     if(blocked)return route.fulfill({status:409,json:{description:'product_menu_unavailable',errors:{line_key:blocked.line_key,date:blockedDate}}});
-    body={items:p.products.map(l=>({...l,unit_gross_price:'9.00',total_gross_value_after_discount:'9.00'})),totals:{gross_before_discount:'9.00',gross_after_discount:'9.00',discount:'0.00'},applied_promotions:[],promotion_suggestions:[]};}
+    body={items:p.products.map(l=>({...l,unit_gross_price:'9.00',total_gross_value_after_discount:'9.00'})),totals:{gross_before_discount:'9.00',gross_after_discount:'9.00',discount:'0.00'},applied_promotions:[],promotion_suggestions:[]};
+    if(req.headers()['accept-language']==='de') for(const line of body.items) {
+      if(line.menu_selection) line.menu_snapshot={name:'Mittagessen',formula_name:'Mit Getränk',components:[
+        {step_id:null,product_name:'Torte · Halbe Torte',portion_display_label:'Halbe Torte'},
+        {step_id:3,step_label:'Getränk',choice_label:'Cola',portion_display_label:'Klein'},
+      ]};
+    }
+  }
   else if(url.pathname.endsWith('/config')||url.pathname.endsWith('/brand'))body={};
   else if(url.pathname.endsWith('/availability/slots'))body=[{id:1,label:'12:00 – 14:00',start:'12:00',end:'14:00',available:true}];
   else if(url.pathname.endsWith('/payment-methods'))body=[{method:'stripe',family:'stripe',label:'Online'}];
@@ -46,6 +55,18 @@ for(const width of [1440,390]){
    await page.getByText('Menu niedostępne w tym dniu', { exact: true }).waitFor({ state:'hidden' });
    await page.waitForFunction(() => !document.querySelector('.ws-basket .ws-cta')?.disabled);
    assert.equal(await page.locator('.ws-line__name').filter({ hasText: 'Lunch' }).count(), 1);
+   await page.evaluate(()=>window.WSI18n.setLang('de'));
+   await page.locator('.ws-line__name').filter({hasText:'Mittagessen · Torte · Halbe Torte'}).waitFor();
+   await page.locator('.ws-line__opt').filter({hasText:'Getränk · Cola · Klein'}).waitFor();
+   assert.deepEqual(quotes.at(-1).products[0].menu_selection,selected.products[0].menu_selection);
+   await page.locator('.ws-card .ws-add').first().click();
+   await page.getByRole('radio',{name:/Ganze Torte/}).waitFor();
+   await page.getByRole('radio',{name:/Halbe Torte/}).click();
+   const localized=page.locator('.pdm-bcard').filter({hasText:'Mittagessen · Mit Getränk'});
+   await localized.getByText('Täglich frisch').waitFor();
+   await localized.click();
+   await localized.getByRole('button',{name:'Cola · Klein'}).click();
+   assert.match(await page.locator('.pdm-cta').innerText(),/9[,.]00/);
  }
  assert.deepEqual(errors,[]);assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'no horizontal page overflow');
  await context.close();console.log('PASS menu selection and quote at width '+width);

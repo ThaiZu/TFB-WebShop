@@ -115,7 +115,7 @@
           }
         }
         const policies = {};
-        for (const lang of ['fr', 'nl', 'pl']) {
+        for (const lang of ['fr', 'nl', 'pl', 'en', 'de']) {
           policies[lang] = {};
           for (const key of ['privacyUrl', 'cookiesUrl']) {
             const url = value.policies?.[lang]?.[key];
@@ -131,7 +131,7 @@
           && /^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,63}$/.test(email)
           ? { email, verified: true } : null;
         const controllerNotice = {};
-        if (value.controllerRolesConfirmed === true) for (const lang of ['fr', 'nl', 'pl']) {
+        if (value.controllerRolesConfirmed === true) for (const lang of ['fr', 'nl', 'pl', 'en', 'de']) {
           const text = value.controllerNotice?.[lang];
           if (typeof text === 'string' && text.trim() && text.length <= 1000) controllerNotice[lang] = text.trim();
         }
