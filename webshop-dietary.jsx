@@ -34,7 +34,8 @@ export function useDietary() {
   return React.useContext(DietaryContext);
 }
 
-export function DietaryOptions({t}) {
+// `allergiesOnly`: the product has its own pregnancy checkbox, sent to the shop with the order.
+export function DietaryOptions({t, allergiesOnly = false}) {
   const {pregnant, allergies, selected, clear, set} = useDietary();
   const active = pregnant || allergies;
   function toggle(id) {
@@ -42,13 +43,13 @@ export function DietaryOptions({t}) {
       ? current.selected.filter(item => item !== id) : [...current.selected, id]}));
   }
   return <details className="ws-diet pdm-fold" data-private="" data-clarity-mask="true">
-    <summary>{t('diet.title')}</summary>
+    <summary>{t(allergiesOnly ? 'diet.titleAllergies' : 'diet.title')}</summary>
     <p className="ws-diet__intro">{t('diet.privacy')}</p>
     <div className="ws-diet__options">
-      <label><input type="checkbox" autoComplete="off" checked={pregnant}
+      {!allergiesOnly && <label><input type="checkbox" autoComplete="off" checked={pregnant}
         onChange={() => set(current => ({...current, pregnant:!current.pregnant}))}/>
-        {t('diet.pregnancy')}</label>
-      {pregnant && <p className="ws-diet__hint" role="status">{t('diet.pregnancyHint')}</p>}
+        {t('diet.pregnancy')}</label>}
+      {!allergiesOnly && pregnant && <p className="ws-diet__hint" role="status">{t('diet.pregnancyHint')}</p>}
       <label><input type="checkbox" autoComplete="off" checked={allergies}
         onChange={() => set(current => ({...current, allergies:!current.allergies, selected:[]}))}/>
         {t('diet.allergies')}</label>

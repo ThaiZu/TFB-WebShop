@@ -46,7 +46,7 @@ const raw=()=>({id:11,name:'Office test cake',id_category:3,is_active:1,webshop_
   assert.equal(await page.locator('.ws-main .ws-office-menus').count(),0);
   const allergenNames=page.locator('.ws-card .ws-card__allergens').first();
   await allergenNames.waitFor();
-  assert.equal((await allergenNames.innerText()).split(', ').length,6);
+  assert.equal(await allergenNames.locator('svg,img').count(),6);
   assert.equal(await page.locator('.ws-cat--season').count(),1);
 
   assert.equal(await page.locator('.ws-office-catalog-button').count(),0);

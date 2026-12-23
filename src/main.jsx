@@ -49,6 +49,7 @@ import '../webshop-full-bundle.jsx';
 // Design-system layer (Claude Design) : loaded after every component stylesheet.
 import '../webshop-design-system.css';
 import '../webshop-product-card.css';
+import '../webshop-validated-ux.css';
 
 import { createGa4Adapter } from '../webshop-ga4.js';
 window.WSConsent?.register('ga4', createGa4Adapter());

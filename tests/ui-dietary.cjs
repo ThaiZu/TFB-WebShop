@@ -59,7 +59,7 @@ async function run(browser, width) {
       window.WSCatalog.crossSellStatsEndpoint='https://api.example.invalid/stats';
     });
     assert.equal(await page.locator('.ws-diet').count(),0,'Choices appear only in the product card');
-    assert.match(await card('Brioche').locator('.ws-card__allergens').innerText(),/Jaja, Siarczyny/);
+    assert.match(await card('Brioche').locator('.ws-card__allergens').getAttribute('aria-label'),/Jaja, Siarczyny/);
     await openCard('Brioche');
     assert.match(await options.innerText(),/nie przekazujemy go sklepowi/);
     assert.equal(await options.locator(':checked').count(),0);

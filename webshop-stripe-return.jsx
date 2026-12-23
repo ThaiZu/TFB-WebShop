@@ -1,5 +1,6 @@
 import { analyticsPurchase } from './webshop-analytics.js';
 import { OrderSummary, RecoverPoints } from './webshop-order-confirmation.jsx';
+import { GuestEmail } from './webshop-guest-email.jsx';
 import { useEffect, useState } from 'react';
 import { StripeEmbeddedPayment } from './webshop-stripe-embedded.jsx';
 
@@ -109,6 +110,8 @@ export function StripePaymentStatus({ orderRef, onUpdated, shop, onRecover, show
     {error && <p role="alert">{t('stripe.statusUnknown')}</p>}
     {!error && !busy && status && <div className={'ws-order-result' + (status === 'paid' ? ' ws-order-result--paid' : '')} role="status"><span className="ws-order-result__icon" aria-hidden="true">{status === 'paid' ? '✓' : '…'}</span><div>{status === 'paid' && <strong>{t('confirmation.thanks')}</strong>}<p>{t(status === 'paid' && window.WSOrders.isGuestOrder(orderRef) ? 'quick.paid' : 'stripe.status.' + status)}</p></div></div>}
     {showSummary && order && <OrderSummary order={order} shop={shop} total={Number.isFinite(payment?.amountMinor) ? payment.amountMinor / 100 : order.total}/>}
+    {!busy && !error && status === 'paid' && order?.canEmailConfirmation === true && window.WSOrders.isGuestOrder(orderRef)
+      && <GuestEmail orderRef={orderRef}/>}
     {onRecover && !busy && !error && status === 'paid' && window.WSOrders.isGuestOrder(orderRef)
       && <RecoverPoints onClick={onRecover}/>}
     <div className="ws-payment-actions">

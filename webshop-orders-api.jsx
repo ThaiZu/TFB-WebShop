@@ -11,6 +11,7 @@
      GET  {endpoint}/me                  -> Order[]  (current customer)
      POST {endpoint}/:id/cancel          -> { ok }
      POST {endpoint}/:id/resend-confirmation -> { ok, email, retryAfter }
+     POST {endpoint}/:id/email-confirmation  -> { ok }   (guest order, body { email })
 
    Request body for POST {endpoint}:
    {
@@ -259,6 +260,19 @@
         if (!response.ok || data?.ok !== true) return failure;
         return { ok: true, email: typeof data.email === 'string' ? data.email : '', retryAfter };
       } catch (_) { return failure; }
+    },
+
+    /* Confirmation e-mail of an order placed without an account, to the address typed on
+       the confirmation. Proves ownership with the order token, like the other guest calls. */
+    async emailConfirmation(ref, email) {
+      if (!ref || !email || !api.endpoint || !guestToken(ref)) return { ok: false };
+      try {
+        const response = await ownerRequest(ref, '/email-confirmation', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email }),
+        });
+        const result = await response.json().catch(() => null);
+        return { ok: response.ok && result?.ok === true };
+      } catch (_) { return { ok: false }; }
     },
 
     /* Cancel an order (server enforces cutoff rules). */

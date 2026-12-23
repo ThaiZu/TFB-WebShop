@@ -44,7 +44,7 @@ import { adaptShopCatalogue } from './webshop-catalog-adapter.js';
       const context = normaliseShoppingContext(shoppingContext);
       if (context.mode !== 'standard') {
         const result = await window.WSOffices.catalogue({ shop: shopId, officeId: context.office_id, offerId: context.offer_id, date: toIso(date) });
-        const catalogue = adaptShopCatalogue(result.products || [], { mode });
+        const catalogue = adaptShopCatalogue(result.products || [], { mode, date: toIso(date) });
         catalogue.products.forEach(product => { product.has_menu_options = false; });
         return { ...catalogue, context: result.context || context, office: result.office, offer: result.offer, billing: result.billing };
       }
@@ -63,7 +63,7 @@ import { adaptShopCatalogue } from './webshop-catalog-adapter.js';
         pendingCatalogues.set(key, pending);
       }
       const rows = await pendingCatalogues.get(key);
-      return adaptShopCatalogue(rows, { mode });
+      return adaptShopCatalogue(rows, { mode, date: toIso(date) });
     },
 
     async listProducts(options = {}) { return (await api.loadCatalogue(options)).products; },

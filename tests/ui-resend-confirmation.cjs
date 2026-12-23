@@ -3,7 +3,7 @@
 const {chromium}=require('playwright');
 const assert=require('node:assert/strict');
 const serveStaticBuild=require('./helpers/static-build.cjs');
-const label='Renvoyer l’e-mail de confirmation', email='sophie.martin@example.invalid';
+const label='Renvoyer l’e-mail', email='sophie.martin@example.invalid';
 const order=(orderRef,extra)=>({orderRef,source:'webshop',status:'new',total:24.6,itemsCount:3,mode:'collect',payment:{method:'stripe',status:'paid'},slot:{dateTime:'2026-12-24 10:00:00'},...extra});
 async function run(browser,width){
  const context=await browser.newContext({viewport:{width,height:950},serviceWorkers:'block'});
@@ -35,18 +35,17 @@ async function run(browser,width){
  const shot=async name=>{if(process.env.SHOT_DIR)await page.screenshot({path:`${process.env.SHOT_DIR}/${name}-${width}.png`});};
  assert.equal(await page.locator('.ws-resend').count(),1,'only orders allowed by the API show the button');
  const box=cards.first().locator('.ws-resend'),button=box.getByRole('button');
- await box.getByText('Il sera envoyé à '+email,{exact:true}).waitFor();
  assert.equal(await button.innerText(),label);await shot('idle');
  await button.click();await box.getByText('L’e-mail n’est pas parti',{exact:false}).waitFor();
  assert.equal(await button.innerText(),'Réessayer');await shot('error');
- reply={status:200,data:{ok:true,email,retryAfter:60}};
- await button.click();await box.getByText('E-mail envoyé à '+email,{exact:true}).waitFor();
- assert.ok(await button.isDisabled());assert.match(await button.innerText(),/^Renvoyer à nouveau dans \d+ s$/);await shot('sent');
- await page.clock.runFor(61000);
- assert.ok(await button.isEnabled());assert.equal(await button.innerText(),label);
  reply={status:429,data:{ok:false,retryAfter:30}};
  await button.click();await box.getByText(/dans (30|29) s/).waitFor();
- assert.equal(await box.locator('.ws-resend__msg--err').count(),0);
+ assert.ok(await button.isDisabled());assert.equal(await box.locator('.ws-resend__err').count(),0);
+ await page.clock.runFor(31000);assert.equal(await button.innerText(),label);
+ reply={status:200,data:{ok:true,email,retryAfter:60}};
+ await button.click();await box.getByText('E-mail envoyé',{exact:true}).waitFor();
+ assert.equal(await button.count(),0);await shot('sent');
+ assert.equal(await page.getByText('Annuler la commande').count(),0,'no cancellation');
  assert.deepEqual(posts,Array(3).fill('POST WEB-2-A/resend-confirmation'));
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
  assert.deepEqual(errors,[]);

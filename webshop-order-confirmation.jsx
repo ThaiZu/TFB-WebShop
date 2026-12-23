@@ -1,6 +1,8 @@
 import { announceVoucherAwards, voucherAwardCount } from './webshop-voucher-notifications.js';
 import { analyticsPurchase } from './webshop-analytics.js';
 import { useEffect, useState, useRef } from 'react';
+import { readOrderLines } from './webshop-order-lines.js';
+import { GuestEmail } from './webshop-guest-email.jsx';
 import './webshop-order-confirmation.css';
 
 export function RecoverPoints({onClick}) {
@@ -17,6 +19,7 @@ export function OrderSummary({ order, total, shop }) {
   const t = window.WSI18n.t;
   const locale = window.WSI18n.getLang();
   const guest = window.WSOrders?.isGuestOrder?.(order.orderRef);
+  const items = order.items?.length ? order.items : guest ? readOrderLines(order.orderRef) : [];
   const awardCount=guest ? 0 : voucherAwardCount(order);
   useEffect(()=>{if (!guest) announceVoucherAwards(order);},[order.orderRef,order.payment?.status,awardCount]);
   const money = value => Number(value).toLocaleString(locale, { style: 'currency', currency: 'EUR' });
@@ -43,8 +46,8 @@ export function OrderSummary({ order, total, shop }) {
     </section>}
     {!guest && order.payment?.status === 'paid' && Number.isSafeInteger(order.creditedPoints) &&
       <div className="ws-order-summary__reference"><span>{t('confirmation.creditedPoints')}</span><strong>{order.creditedPoints.toLocaleString(locale)}</strong></div>}
-    {!guest && <><h3>{t('acc.orders.details')}</h3>
-    <ul className="ws-order-summary__items">{(order.items || []).map((line,index) => <li key={line.id || index}>
+    {items.length > 0 && <><h3>{t('acc.orders.details')}</h3>
+    <ul className="ws-order-summary__items">{items.map((line,index) => <li key={line.id || index}>
       <div><strong>{line.name}</strong>
         <small>{Number(line.quantity).toLocaleString(locale)} × {money(line.unitGrossPrice)}</small>
         {line.weightGrams != null && <small>{line.weightGrams} g</small>}
@@ -93,6 +96,7 @@ export function OrderConfirmation({ orderRef, total, shop, onClose, onRecover })
     {order ? <OrderSummary order={order} total={total} shop={shop}/> : error
       ? <div role="alert"><p>{t('acc.orders.detailError')}</p><button className="ws-linkbtn" onClick={()=>setRevision(value=>value+1)}>{t('stock.refresh')}</button></div>
       : <p role="status">{t('common.loading2')}</p>}
+    {order?.canEmailConfirmation === true && window.WSOrders.isGuestOrder(orderRef) && <GuestEmail orderRef={orderRef}/>}
     {onRecover && window.WSOrders.isGuestOrder(orderRef) && <RecoverPoints onClick={() => {onClose(); onRecover(orderRef);}}/>}
     <footer className="ws-order-confirmation__footer"><button type="button" className="ws-cta" onClick={onClose}>{t('confirmation.continue')}</button></footer>
   </section></div>;

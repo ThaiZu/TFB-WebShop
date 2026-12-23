@@ -1,5 +1,6 @@
 import { localCatalogueImage } from './webshop-local-images.js';
 import { normaliseAvailability } from './webshop-stock.js';
+import { categoryDrawing, categoryRank, periodWindow } from './webshop-category-display.js';
 
 // Translate the shared POS/API catalogue into the storefront view model.
 // No requests, invented prices or assignments to a category's arbitrary first group.
@@ -8,7 +9,7 @@ const number = (value) => value === null || value === '' || value === undefined 
 const enabled = (value) => value === true || value === 1 || value === '1';
 const portionTypes = { ONE_HALF: ['demi', '1/2'], ONE_QUARTER: ['quart', '1/4'], ONE_EIGHTH: ['huitieme', '1/8'] };
 
-export function adaptShopCatalogue(rows, { mode } = {}) {
+export function adaptShopCatalogue(rows, { mode, date } = {}) {
   if (!Array.isArray(rows)) throw new Error('Invalid shop catalogue: expected an array.');
   const products = [], categories = new Map(), seasons = new Map();
   for (const row of rows) {
@@ -28,11 +29,14 @@ export function adaptShopCatalogue(rows, { mode } = {}) {
     if (price === null || price < 0 || (price === 0 && !officeOffer)) continue;
     const categoryId = row.id_category;
     const groups = Array.isArray(row.category.groups) ? row.category.groups : [];
+    const drawing = categoryDrawing(row.category, groups);
     const category = {
       categoryId,
       id: `category:${categoryId}`,
       img: row.category.webshop_image?.url
-        || localCatalogueImage('category_icons', [categoryId, row.category.slug, row.category.base_name, row.category.name]),
+        || localCatalogueImage('category_icons', [categoryId, row.category.slug, row.category.base_name, row.category.name])
+        || drawing,
+      rank: categoryRank(row.category.base_name || row.category.name),
       label: row.category.name || row.category_name,
     };
 
@@ -55,6 +59,7 @@ export function adaptShopCatalogue(rows, { mode } = {}) {
           kind: 'group',
           img: group.webshop_image?.url
             || localCatalogueImage('category_icons', [group.id, group.base_name, group.name]),
+          rank: categoryRank(group.base_name || group.name),
           label: group.name,
           subs: [],
         });
@@ -71,11 +76,16 @@ export function adaptShopCatalogue(rows, { mode } = {}) {
       return [{ v: type[0], label: type[1], price: amount, id_product_portion: portion.id }];
     });
     const periods = row.availability_periods.filter((period) => enabled(period.is_active) && enabled(period.webshop_active));
-    for (const period of periods) seasons.set(String(period.id), {
-      id: String(period.id),
-      label: period.name,
-      img: period.photo?.url || localCatalogueImage('season_icons', [period.id, period.slug, period.name]),
-    });
+    for (const period of periods) {
+      // A period that is over on the chosen day disappears by itself.
+      const window = periodWindow(period, date);
+      if (window) seasons.set(String(period.id), {
+        id: String(period.id),
+        ...window,
+        label: period.name,
+        img: period.photo?.url || localCatalogueImage('season_icons', [period.id, period.slug, period.name]),
+      });
+    }
     products.push({
       id: Number(row.id), name: productName, price: row.office_whole_available === false && portionOptions.length ? portionOptions[0].price : price,
       loyaltyCard: row.loyaltyStatus === 'available' ? row.loyaltyCard : null,
@@ -85,6 +95,7 @@ export function adaptShopCatalogue(rows, { mode } = {}) {
       groupIds: groups.map((group) => String(group.id)),
       seasons: periods.map((period) => String(period.id)),
       description: null, img: row.webshop_image?.url || localCatalogueImage('product_pictures', [row.id]),
+      drawing,
       information_1: row.information_1 ?? null,
       information_2: row.information_2 ?? null,
       ingredients: row.webshop.ingredients,
@@ -102,5 +113,8 @@ export function adaptShopCatalogue(rows, { mode } = {}) {
       has_personalization: enabled(row.has_personalization),
     });
   }
-  return { products, categories: [...categories.values()], assortments: [...seasons.values()] };
+  return { products,
+    categories: [...categories.values()].sort((a, b) => a.rank - b.rank),
+    // Oldest period first; without dates, the order of the API is kept.
+    assortments: [...seasons.values()].sort((a, b) => (a.start || '9999').localeCompare(b.start || '9999')) };
 }

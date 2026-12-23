@@ -1,0 +1,77 @@
+/* Changes approved by the owner on 23/12/2026. Loaded last. */
+
+/* Squares instead of circles: only the radius changes, never the size. */
+.ws .ws-nav__shopchip-dot, .ws-nav__shopchip-dot { border-radius: 2px; }
+.ws-office-heading > button, .ws-modal__close, .pdm-close, .al-modal__close, .ws-loyalty-wallet__close { border-radius: 12px; }
+.ws-order-result__icon { border-radius: 8px; }
+.ws-shopselect__choose, .ws-shopselect__choose > *, .ws-cookie-heading button, .ws-cookie-actions button { border-radius: 10px; }
+.ws-pay__radio, .ws-co-site-opt__radio, .ws-acc__inv-radio, .pdm-gifts__radio { border-radius: 5px; }
+.ws-pay__opt.is-active .ws-pay__radio::after { border-radius: 3px; }
+.ws-scrollcue { border-radius: 8px; }
+@media (min-width: 761px) { .ws-shopselect__cardcopy { height: 144px; flex: none; } }
+
+/* Catalogue */
+.ws .ws-grid .ws-card .ws-card__allergens { display: flex; flex-wrap: wrap; gap: 5px; margin: 4px 0 0 -2px; color: var(--color-text-muted); line-height: 0; }
+.ws-category-card--season .ws-card__photo { background: #fbf1e3; }
+.ws-category-card__until { display: block; margin-top: 3px; color: var(--color-text-muted); font: 400 13px/1.4 var(--font-ui); }
+.ws .ws-cats--subs { align-items: flex-start; gap: 8px; }
+.ws .ws-cats--subs .ws-subcat { flex: none; width: 104px; }
+.ws .ws-cats--subs .ws-subcat__lbl {
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
+  width: 100%; line-height: 1.25; text-align: center; white-space: normal; overflow-wrap: break-word;
+}
+/* 4px of tile padding, then centred on the 64px picture. */
+.ws .ws-cats--subs .ws-categories-back { align-self: flex-start; margin-top: 15px; }
+@media (max-width: 760px) { .ws .ws-cats--subs .ws-subcat { width: 84px; } }
+
+/* Product window */
+.pdm-allergens__list { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 8px 0 0; padding: 0; list-style: none; }
+.pdm-allergens__list li { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; }
+.pdm-scrim .pdm .pdm-pregnancy {
+  gap: 12px; margin: 22px 0 0; padding: 14px; border: 1px solid var(--color-primary); border-radius: 12px; background: var(--color-bg-secondary);
+}
+.pdm-scrim .pdm .pdm-pregnancy input { width: 22px; height: 22px; margin: 0; accent-color: var(--color-primary); }
+.pdm-scrim .pdm .pdm-pregnancy strong { color: var(--color-text); font-size: 15px; font-weight: 500; }
+.pdm-scrim .pdm .pdm-pregnancy small { color: var(--color-text-muted); font-size: 14px; line-height: 1.4; }
+/* The text scrolls under the close button instead of behind it. */
+@media (min-width: 761px) { .pdm-scrim .pdm .pdm-scroll { margin-top: 58px; padding-top: 4px; } }
+
+/* Basket: total and button stay in view, comments open on demand. */
+.ws .ws-basket { padding-bottom: 0; }
+.ws-basket__dock { position: sticky; bottom: 0; z-index: 2; margin-top: auto; padding-bottom: max(18px, env(safe-area-inset-bottom)); background: var(--color-surface); }
+.ws .ws-basket .ws-basket__dock .ws-basket__sums { margin-top: 0; }
+.ws .ws-basket .ws-basket__dock .ws-cta { width: 100%; margin-top: 12px; }
+.ws-comment-link {
+  display: inline-flex; align-items: center; min-height: 32px; padding: 0; border: 0; background: none; cursor: pointer;
+  color: var(--color-text-muted); font: 500 13px/1.3 var(--font-ui); text-decoration: underline; text-underline-offset: 3px;
+}
+.ws-basket > .ws-basket__items > .ws-comment-link, .ws-basket > .ws-comment-link { align-self: flex-start; min-height: 44px; }
+.ws-comment-link:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
+
+/* Checkout and confirmation */
+.ws-quick .ws-field [aria-invalid=true] { border-color: var(--color-primary); }
+.ws-quick .ws-field .ws-form__err { margin: 8px 0 0; }
+.ws-co-step > .ws-co-ordering-shop { margin: 18px 0 0; }
+.ws-form > .ws-dayrow { margin-bottom: 16px; }
+.ws-order-summary__items { margin-top: 14px; }
+.ws-guest-email__send {
+  min-height: 48px; width: 100%; border: 1px solid var(--color-primary); border-radius: var(--radius-md); background: var(--color-surface);
+  color: var(--color-primary); font: 500 15px var(--font-ui); cursor: pointer;
+}
+.ws-guest-email__send:disabled { opacity: .5; cursor: default; }
+.ws-guest-email__ok { color: #1a6629; }
+
+/* The window title never runs under the close button. */
+.ws-modal__panel--narrow:has(.ws-form--register) .ws-modal__title { padding-right: 56px; }
+@media (max-width: 720px) { .ws-modal__panel--narrow:not(:has(.ws-form--register)) > .ws-modal__title { padding-right: 56px; font-size: 27px; } }
+
+/* My orders */
+.ws-resend { display: inline-flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 2px 10px; margin-left: auto; text-align: right; font: 400 12.5px/1.4 var(--font-ui); }
+.ws-resend__btn {
+  min-height: 32px; padding: 4px 0; border: 0; background: none; color: var(--color-text-muted); font: inherit; cursor: pointer;
+  text-decoration: underline; text-underline-offset: 2px;
+}
+.ws-resend__btn:disabled { opacity: .7; cursor: default; text-decoration: none; }
+.ws-resend__btn:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
+.ws-resend__ok { padding: 4px 0; color: #1a6629; }
+.ws-resend__err { color: var(--color-primary); }

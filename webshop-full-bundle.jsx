@@ -1,4 +1,4 @@
-import {beginQuickOrder, quickValid, quickError, quickPhone} from './webshop-quick.js';
+import {beginQuickOrder, quickValid, quickError, quickPhone, phoneTooShort} from './webshop-quick.js';
 import {useSuggestions, Suggestions, trackSuggestion} from './webshop-cross-sell.jsx';
 import './webshop-checkout.css';
 import {DietaryProvider, DietaryOptions, DietaryWarning, BasketDietaryWarning, useDietary} from './webshop-dietary.jsx';
@@ -7,6 +7,8 @@ import {PersonalLoyalty} from './webshop-personal-loyalty.jsx';
 import { searchProducts } from './webshop-product-search.js';
 import { productInformation } from './webshop-product-information.js';
 import { pregnancyOptionApplies, orderNoteWithPregnancy } from './webshop-pregnancy-option.js';
+import { orderLines, saveOrderLines } from './webshop-order-lines.js';
+import { linesUnavailableOn, basketDayMessage } from './webshop-basket-day.js';
 import './webshop-product-search.css';
 import {ShopPhoto} from './webshop-shop-photo.jsx';
 import {useVoucherActivation} from './webshop-voucher-activation.js';
@@ -266,7 +268,7 @@ const PLACEHOLDER_BY_CAT = {
   boissons:   'img/placeholders/hot-drink.png',
 };
 function getPlaceholder(p) {
-  return (p && p.subCat && PLACEHOLDER_BY_SUBCAT[p.subCat])
+  return (p && p.drawing) || (p && p.subCat && PLACEHOLDER_BY_SUBCAT[p.subCat])
       || (p && PLACEHOLDER_BY_CAT[p.cat])
       || 'img/placeholders/cake.png';
 }
@@ -1211,6 +1213,7 @@ function ProductDetail({ open, product, recommendations, mode, activeVoucher, on
   const displayedTotal = selectedPromotion ? wsPromotionDisplayTotal(selectedPromotion, total) : total;
 
   // Validity
+  let missingSlot = null;
   let valid = !personalEnabled || (!product?.personalization_error && !product?.personalization?.unavailable);
   if (personalEnabled) for (const group of personalGroups) {
     const count=group.options.filter(o=>personalChoices.includes(o.id)).length;
@@ -1221,7 +1224,7 @@ function ProductDetail({ open, product, recommendations, mode, activeVoucher, on
   }
   if (activeBundle) {
     for (const slot of (activeBundle.slots || [])) {
-      if (slot.required && slotPicked(slot).length < Math.max(1, slot.min_select || 1)) { valid = false; break; }
+      if (slotRequired(slot) && slotPicked(slot).length < Math.max(1, slot.min_select || 1)) { valid = false; missingSlot = slot; break; }
     }
   }
 
@@ -1284,6 +1287,11 @@ function ProductDetail({ open, product, recommendations, mode, activeVoucher, on
       if (cur.length >= Math.max(1, maxSel || 1)) return s;
       return { ...s, [slotId]: [...cur, choiceId] };
     });
+  }
+  // A menu whose steps are all optional would sell the plain product at the menu price:
+  // its first step (the drink) must then be chosen.
+  function slotRequired(slot, bundle = activeBundle) {
+    return slot.required || (!!bundle?.menu_id && bundle.slots[0] === slot && bundle.slots.every(item => !item.required));
   }
   function slotIsMulti(slot) { return (slot.max_select || 1) > 1 || slot.kind === 'multi'; }
   function slotPicked(slot) {
@@ -1474,7 +1482,8 @@ function ProductDetail({ open, product, recommendations, mode, activeVoucher, on
               {Array.isArray(product.allergens) && product.allergens.length > 0 && (
                 <div className="pdm-allergens ws-allergen-copy">
                   <strong>{t('allergen.title2')}</strong>
-                  <span>{[...new Set(product.allergens.filter(window.resolveAllergen).map(window.labelAllergen))].join(', ')}</span>
+                  <ul className="pdm-allergens__list">{[...new Set(product.allergens.map(window.resolveAllergen).filter(Boolean))].map(id =>
+                    <li key={id}><window.AllergenIcon name={id} size={22}/><span>{window.labelAllergen(id)}</span></li>)}</ul>
                   {product.allergens.some(code => !window.resolveAllergen(code)) && <span>{t('pd.allergenUnknown')}</span>}
                   {dietaryWarning}
                 </div>
@@ -1664,11 +1673,11 @@ function ProductDetail({ open, product, recommendations, mode, activeVoucher, on
                                   <div className="pdm-opt__head-l" style={{ marginBottom: 6 }}>
                                     <span className="pdm-opt__label">{slot.label}
                                       {slotIsMulti(slot)
-                                        ? <span className={'pdm-opt__req' + (slot.required ? '' : ' pdm-opt__req--soft')}>
+                                        ? <span className={'pdm-opt__req' + (slotRequired(slot, b) ? '' : ' pdm-opt__req--soft')}>
                                             {slotPicked(slot).length}/{Math.max(1, slot.max_select || 1)}
-                                            {slot.required ? ', ' + t('menu.choose', {count: Math.max(1, slot.min_select || 1)}) : ''}
+                                            {slotRequired(slot, b) ? ', ' + t('menu.choose', {count: Math.max(1, slot.min_select || 1)}) : ''}
                                           </span>
-                                        : slot.required && <span className="pdm-opt__req">{t('pd.required')}</span>}
+                                        : slotRequired(slot, b) && <span className="pdm-opt__req">{t('pd.required')}</span>}
                                     </span>
                                   </div>
                                   <div className="pdm-chips">
@@ -1679,7 +1688,7 @@ function ProductDetail({ open, product, recommendations, mode, activeVoucher, on
                                       return (
                                         <button key={c.id}
                                           className={klass + (cOn ? ' is-on' : '')}
-                                          {...wsTap(() => multi ? toggleSlotMulti(slot.id, c.id, slot.max_select) : setSlot(slot.id, !slot.required && cOn ? null : c.id))}>
+                                          {...wsTap(() => multi ? toggleSlotMulti(slot.id, c.id, slot.max_select) : setSlot(slot.id, !slotRequired(slot, b) && cOn ? null : c.id))}>
                                           {c.img && <span className="pdm-imgchip__tile"><img src={c.img} alt=""/></span>}
                                           <span>{c.label}</span>
                                           {c.delta > 0 && <span className={c.img ? 'pdm-imgchip__delta' : 'pdm-chip__delta'}>+{wsNumber(c.delta)}</span>}
@@ -1771,7 +1780,7 @@ function ProductDetail({ open, product, recommendations, mode, activeVoucher, on
 
             {/* Optional choices: closed by default, after the product's own options. */}
             <div className="pdm-folds">
-              <DietaryOptions t={t}/>
+              <DietaryOptions t={t} allergiesOnly={pregnancyEnabled}/>
               <details className="pdm-fold" data-private="" data-clarity-mask="true">
                 <summary>{t('note.product')}</summary>
                 <input className="pdm-note" value={note} onChange={event => setNote(event.target.value)} maxLength={255}
@@ -1812,7 +1821,7 @@ function ProductDetail({ open, product, recommendations, mode, activeVoucher, on
               quantity={qty} stockLimit={deliveryStockLeft} onChange={changeQuantity} t={t}
               bulkQuantityEnabled={product.webshop_bulk_quantity_enabled}/>}
             <button className="pdm-cta" aria-busy={adding} disabled={adding || (selectedPromotion && promotionPreviewPending) || product.is_weighted || !valid || deliveryBlocked || (deliveryStockLeft !== null && qty > deliveryStockLeft)} {...wsTap(handleConfirm, { shield: true })}>
-              <span>{deliveryBlocked ? t('pd.notForDelivery') : (uninitialized ? t('stock.checkAvailability') : deliveryStockLeft === 0 ? t('pd.outOfStock') : (valid ? (configureNext ? t('xsell.addContinue') : selectedPromotion || offerPicked ? t('pd.offerAdd') : t('pd.addToCart')) : t('pd.chooseOptions')))}</span>
+              <span>{deliveryBlocked ? t('pd.notForDelivery') : (uninitialized ? t('stock.checkAvailability') : deliveryStockLeft === 0 ? t('pd.outOfStock') : (valid ? (configureNext ? t('xsell.addContinue') : selectedPromotion || offerPicked ? t('pd.offerAdd') : t('pd.addToCart')) : t(/boisson|drank|drink|nap[oó]j/i.test(missingSlot?.label || '') ? 'pd.chooseDrink' : 'pd.chooseOptions')))}</span>
               <span className="pdm-cta__total" aria-live="polite" key={pulse}>
                 <span className="pdm-cta__total-anim">{wsCurrency(product.is_weighted ? product.price : displayedTotal + extrasTotal)}{product.is_weighted ? ' / kg' : ''}</span>
               </span>
@@ -1842,6 +1851,7 @@ const ProductCard = React.memo(function ProductCard({ p, onAdd, onOpen, mode, ba
   const stockExhausted = !uninitialized && limits.every(limit => limit === 0);
   const addDisabled = deliveryBlocked || stockExhausted || uninitialized || p.is_weighted;
   const allergenNames = [...new Set((p.allergens || []).filter(window.resolveAllergen).map(window.labelAllergen))].join(', ');
+  const allergenIds = [...new Set((p.allergens || []).map(window.resolveAllergen).filter(Boolean))];
 
   function handleCardClick() { if (!deliveryBlocked) onOpen(p); }
   return (
@@ -1908,7 +1918,8 @@ const ProductCard = React.memo(function ProductCard({ p, onAdd, onOpen, mode, ba
         <div className="ws-card__name">{p.name}</div>
         {(!Array.isArray(p.allergens) || p.allergens.some(code => !window.resolveAllergen(code)))
           && <small className="ws-card__unknown">{t('note.missing')}</small>}
-        {allergenNames && <small className="ws-card__allergens">{allergenNames}</small>}
+        {allergenNames && <span className="ws-card__allergens" role="img" aria-label={t('allergen.names', { names: allergenNames })}>
+          {allergenIds.map(id => <window.AllergenIcon key={id} name={id} size={22}/>)}</span>}
         {Array.isArray(p.allergens) && <DietaryWarning t={t} products={[p]}/>}
         <div className="ws-card__meta">
           <span className="ws-card__price">{wsCurrency(price)}{p.is_weighted ? ' / kg' : ''}{hasOptions && <span className="ws-card__from"> · {t('card.fromPrice')}</span>}</span>
@@ -2123,6 +2134,15 @@ function OrderNote({value, onChange, limit = 250, disabled, t}) {
   </label>;
 }
 
+// In the basket a comment is a link; the field opens under it, or stays open once filled in.
+function CommentLink({label, value, children}) {
+  const [open, setOpen] = React.useState(false);
+  const box = React.useRef(null);
+  React.useEffect(() => { if (open) box.current?.querySelector('input,textarea')?.focus(); }, [open]);
+  if (!open && !value) return <button type="button" className="ws-comment-link" onClick={() => setOpen(true)}>{label}</button>;
+  return <div ref={box} className="ws-comment" onFocus={() => setOpen(true)}>{children}</div>;
+}
+
 function PromotionGiftIcon() {
   return <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
     <rect x="3.5" y="8.5" width="17" height="4" rx="1"/>
@@ -2241,8 +2261,9 @@ function Basket({ drawer, hidePrices, contextLabel, officeName, shop, mode, bask
                 </div>
               )}
               {typeof onNote === 'function' && row.lines.map(item => (
-                <label key={item.line}>
+                <React.Fragment key={item.line}>
                   {groupedPromotion && <small className="ws-line__opt">{item.name}</small>}
+                <CommentLink label={t('note.add')} value={item.note}><label>
                   <span className="ws-line__notewrap">
                     <svg className="ws-line__note-ic" viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                       <path d="M12 20h9"/>
@@ -2255,7 +2276,7 @@ function Basket({ drawer, hidePrices, contextLabel, officeName, shop, mode, bask
                       onChange={(e) => onNote(item.line, e.target.value)}
                     />
                   </span>
-                </label>
+                </label></CommentLink></React.Fragment>
               ))}
             </div>
             <div className="ws-line__price">{pricesReady ? `${wsCurrency(row.price)}` : '—'}</div>
@@ -2277,10 +2298,12 @@ function Basket({ drawer, hidePrices, contextLabel, officeName, shop, mode, bask
                      basket={basket} placement="cart" onAdd={onCrossAdd}/>
         )}
         {basket.length > 0 && <>
-          <OrderNote value={orderNote} onChange={setOrderNote} t={t}/>
+          <CommentLink label={t('note.addOrder')} value={orderNote}><OrderNote value={orderNote} onChange={setOrderNote} t={t}/></CommentLink>
         </>}
       </div>
 
+      {/* Total and button stay in view while the items scroll. */}
+      <div className="ws-basket__dock">
       {hidePrices ? (
         <div className="ws-basket__office">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 21h18M5 21V5a1 1 0 0 1 1-1h8a1 1 0 0 1 1 1v16M15 9h3a1 1 0 0 1 1 1v11"/></svg>
@@ -2361,6 +2384,7 @@ function Basket({ drawer, hidePrices, contextLabel, officeName, shop, mode, bask
         {t(mode === 'collect' ? 'cart.chooseTime' : 'cart.checkout')}
         <Pict d={<path d="M5 12h14M13 5l7 7-7 7"/>} s={13}/>
       </button>
+      </div>
 
     </aside>
   );
@@ -2513,7 +2537,7 @@ function CategoryRow({ active, sub, onSelect, onSelectSub, onBack, accent, tint,
       {edges.right && <button type="button" className="ws-cats__arrow ws-cats__arrow--right" tabIndex={-1} aria-hidden="true" onClick={() => nudgeStrip(1)}>
         <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M9 6l6 6-6 6"/></svg>
       </button>}
-      <div className="ws-cats" ref={stripRef}
+      <div className={'ws-cats' + (subLevel ? ' ws-cats--subs' : '')} ref={stripRef}
            aria-label={subLevel ? t('nav.category.subsOf', { category: catName }) : t('nav.category.cats')}>
         {!subLevel && (
           <>
@@ -2523,6 +2547,18 @@ function CategoryRow({ active, sub, onSelect, onSelectSub, onBack, accent, tint,
               <span className="ws-cat__tile">{icons.all ? <img src={icons.all} alt=""/> : <svg className="ws-cat__all" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="4" y="4" width="6.5" height="6.5" rx="1.6"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.6"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.6"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.6"/></svg>}</span>
               <span className="ws-cat__lbl">{t('nav.category.all')}</span>
             </button>
+            {/* Periods first, in date order, then the categories. */}
+            {assorts.map((a) => {
+              const isOn = active === `season:${a.id}`;
+              return (
+                <button key={a.id} className={`ws-cat ws-cat--season${isOn ? ' is-active' : ''}`} {...wsTap(() => onSelect(`season:${a.id}`))} style={isOn ? activeStyle : {}}>
+                  <span className="ws-cat__tile">
+                    {a.img ? <img src={a.img} alt=""/> : null}
+                  </span>
+                  <span className="ws-cat__lbl">{a.label}</span>
+                </button>
+              );
+            })}
             {cats.map((c) => {
               const isOn = String(active) === String(c.id);
               return (
@@ -2532,19 +2568,6 @@ function CategoryRow({ active, sub, onSelect, onSelectSub, onBack, accent, tint,
                       décodage et log une erreur console par tuile et par rendu. */}
                   <span className="ws-cat__tile">{c.img ? <img src={c.img} alt=""/> : null}</span>
                   <span className="ws-cat__lbl">{tCategory(c.id, c.label)}</span>
-                </button>
-              );
-            })}
-            {/* Seasonal assortments : same badge style, but distinct shape (notched corner) */}
-            {assorts.length > 0 && <div className="ws-cats__sep" aria-hidden="true"/>}
-            {assorts.map((a) => {
-              const isOn = active === `season:${a.id}`;
-              return (
-                <button key={a.id} className={`ws-cat ws-cat--season${isOn ? ' is-active' : ''}`} {...wsTap(() => onSelect(`season:${a.id}`))} style={isOn ? activeStyle : {}}>
-                  <span className="ws-cat__tile">
-                    {a.img ? <img src={a.img} alt=""/> : null}
-                  </span>
-                  <span className="ws-cat__lbl">{a.label}</span>
                 </button>
               );
             })}
@@ -2567,7 +2590,7 @@ function CategoryRow({ active, sub, onSelect, onSelectSub, onBack, accent, tint,
                         aria-pressed={isOn}
                         {...wsTap(() => onSelectSub(isOn ? null : s.id))} style={isOn ? activeStyle : {}}>
                   <span className="ws-subcat__tile">{s.img ? <img src={s.img} alt=""/> : null}</span>
-                  <span className="ws-subcat__lbl">{s.label}</span>
+                  <span className="ws-subcat__lbl">{String(s.label || '').replace(' - ', ' ')}</span>
                 </button>
               );
             })}
@@ -3290,7 +3313,7 @@ function SmsPasswordReset({ onBack, onDone, onVerified, initialPhone = '', initi
   </form>;
 }
 
-function LoginModal({ open, onClose, recoveryPhone, onLogin, onRegister, onGoToAccount, shopId, initialTab = 'login', invitationRegistration = false }) {
+function LoginModal({ open, onClose, recoveryPhone, onLogin, onRegister, onGoToAccount, shopId, initialTab = 'login', invitationRegistration = false, checkout = null }) {
   const { t } = wsUseT();
   const [tab, setTab] = useState('login');
   useEffect(() => {
@@ -3446,7 +3469,8 @@ function LoginModal({ open, onClose, recoveryPhone, onLogin, onRegister, onGoToA
       const result = await window.WSAuth.login(registrationLogin.current);
       if (!result.ok) { setErr(result.error || wsText('error.credentials')); return; }
       registrationLogin.current = null;
-      onGoToAccount(result.user);
+      // During an order, the customer goes back to it instead of the account page.
+      if (checkout) onLogin(result.user); else onGoToAccount(result.user);
       onClose();
     } catch { setErr(wsText('error.network')); }
     finally { setLoading(false); }
@@ -3467,10 +3491,11 @@ function LoginModal({ open, onClose, recoveryPhone, onLogin, onRegister, onGoToA
       <h2 className="ws-modal__title">{t(activation.existing ? 'activation.title' : 'activation.created')}</h2>
       <p className="ws-modal__lede" role="status">{t(activation.existing ? 'activation.required' : activation.sent ? 'activation.sent' : 'activation.mailFailed', { email: activation.sentEmail || activation.email })}</p>
       {!activation.existing ? <div className="ws-form">
-        <p>{t('activation.accountWarning')}</p>
+        {checkout?.slot && <DayRow title={checkout.slot} sub={t('co.auth.keptShort')}/>}
+        <p>{t(checkout && activation.sent ? 'activation.within' : 'activation.accountWarning')}</p>
         {err && <p className="ws-form__err" role="alert">{wsMessage(err)}</p>}
         <button type="button" className="ws-cta ws-cta--block" disabled={loading} onClick={goToRegisteredAccount}>
-          {t(loading ? 'ui.loading' : 'activation.goToAccount')}
+          {t(loading ? 'ui.loading' : checkout ? 'activation.continueOrder' : 'activation.goToAccount')}
         </button>
       </div> : <form className="ws-form" onSubmit={resendActivation} noValidate>
         <label className="ws-field"><span>{t('form.email')}</span><input type="email" autoComplete="email" value={activation.email} onChange={e => setActivation(a => ({ ...a, email: e.target.value }))}/></label>
@@ -3639,7 +3664,6 @@ function AccountPurchases({ refreshRevision = 0, onDetailsChange }) {
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [cancellingRef, setCancellingRef] = useState('');
   const [selectedOrder, setSelectedOrder] = useState(null);
 
   useEffect(() => {
@@ -3666,20 +3690,6 @@ function AccountPurchases({ refreshRevision = 0, onDetailsChange }) {
   const formatTotal = (value) => Number(value || 0).toLocaleString(wsLocale(), { style: 'currency', currency: 'EUR' });
   const activeFilter = ORDER_FILTERS.find((item) => item.key === filter) || ORDER_FILTERS[0];
   const visibleOrders = activeFilter.status ? orders.filter((order) => statusKey(order.status) === activeFilter.status || (activeFilter.status === 'new' && statusKey(order.status) === 'inProduction')) : orders;
-  const cancelOrder = async (order) => {
-    if (!window.confirm(t('acc.orders.cancelConfirm'))) return;
-    setCancellingRef(order.orderRef); setError('');
-    try {
-      const result = await window.WSOrders.cancel(order.orderRef);
-      if (!result.ok) throw new Error(wsMessage(result.description || result.error || t('acc.orders.cancelError')));
-      setOrders((current) => current.map((item) => item.orderRef === order.orderRef ? { ...item, status: 'cancelled' } : item));
-    } catch (exception) {
-      setError(exception?.message || t('acc.orders.cancelError'));
-    } finally {
-      setCancellingRef('');
-    }
-  };
-
   if (selectedOrder) return <PurchaseDetails order={selectedOrder} onBack={() => { setSelectedOrder(null); onDetailsChange?.(false); setRevision(value => value + 1); }} />;
   return (
     <div className="ws-acc__section">
@@ -3727,15 +3737,9 @@ function AccountPurchases({ refreshRevision = 0, onDetailsChange }) {
               <StripeRetryButton orderRef={order.orderRef} verifyFirst onUpdated={() => setRevision(value => value + 1)}/>
             </div>
           )}
-          {order.canResendConfirmation === true && <ResendConfirmation order={order} t={t}/>}
           <div className="ws-purchase-actions">
           <button type="button" className="ws-linkbtn" onClick={() => { setSelectedOrder(order); onDetailsChange?.(true); }}>{t('acc.orders.details')}</button>
-          {order.source !== 'store' && statusKey(order.status) === 'new' && String(order.payment?.status || '').toLowerCase() === 'pending' && (
-            <button type="button" className="ws-acc__inv-cancel" disabled={cancellingRef === order.orderRef}
-              onClick={() => cancelOrder(order)}>
-              {cancellingRef === order.orderRef ? t('common.loading2') : t('acc.orders.cancel')}
-            </button>
-          )}
+          {order.canResendConfirmation === true && <ResendConfirmation order={order} t={t}/>}
           </div>
           </div>
         </details>
@@ -4630,7 +4634,7 @@ function CheckoutWizard({ open, onClose, shop, mode, basket, quoteState, user, o
     <footer className="ws-checkout__foot">
       {String(user?.id || '') === pendingOrder.client
         ? <button type="button" className="ws-btn" disabled={paying} onClick={() => retryOrder()}>{t('loyaltyUse.retryOrder')}</button>
-        : <button type="button" className="ws-btn" onClick={onLogin}>{t('loyaltyUse.sameAccount')}</button>}
+        : <button type="button" className="ws-btn" onClick={() => onLogin()}>{t('loyaltyUse.sameAccount')}</button>}
     </footer>
   </aside>;
 
@@ -4645,6 +4649,10 @@ function CheckoutWizard({ open, onClose, shop, mode, basket, quoteState, user, o
   const subtotal = T.sousTotal;
   const total = T.total;
 
+  // The account window shows the chosen time, so the customer sees that the order is kept.
+  function openLogin(tab) {
+    onLogin(tab, slot ? `${wsCap(wsLongDay(date))}, ${slot.label || slot}` : null);
+  }
   function contactValid() { return quick ? quickValid(contact) : Boolean(user) && (mode !== 'delivery' || Boolean(office && selectedSiteId && !deliveryFeeErr)); }
   function slotValid() { return Boolean(slot); }
   // Étape 3 : un moyen de paiement doit être proposé ET choisi. Sans ce test, le
@@ -4654,7 +4662,7 @@ function CheckoutWizard({ open, onClose, shop, mode, basket, quoteState, user, o
 
   async function handlePay() {
     if (submitting.current) return;
-    if (!user && !quick) { onLogin(); return; }
+    if (!user && !quick) { openLogin(); return; }
     if (quick && (!quickSession || quickSession.expiresAt <= Date.now())) { expireSession(); return; }
     if (quoteState.status !== 'ready') { setPayErr(wsText("error.quote")); return; }
     // Livraison bureau sans frais résolus : on REFUSE au lieu de facturer 0 €
@@ -4726,6 +4734,7 @@ function CheckoutWizard({ open, onClose, shop, mode, basket, quoteState, user, o
       }
       const attempt = JSON.parse(JSON.stringify({ payload, client: String(user?.id || ''), shopName: shop.name,
         quickSession:quick ? quickSession : null,
+        lines: orderLines(wsBasketDisplayRows(basket, freshQuote)),
         slot, payment: payload.payment.method, total, paymentMethods, freeVoucherOrder }));
       setPendingOrder(attempt);
       let result;
@@ -4797,6 +4806,7 @@ function CheckoutWizard({ open, onClose, shop, mode, basket, quoteState, user, o
   async function finishOrder(attempt, result) {
     clearDietary();
     setQuickSession(null);
+    if (attempt.quickSession) saveOrderLines(result.orderRef, attempt.lines);
     if (attempt.quickSession) result = {...result, recoveryPhone:quickPhone(contact)};
     const {slot, payment, total, paymentMethods, freeVoucherOrder} = attempt;
     /* PAIEMENT EN LIGNE (famille « stripe », servie par /payment-methods).
@@ -4852,7 +4862,7 @@ function CheckoutWizard({ open, onClose, shop, mode, basket, quoteState, user, o
       if (!slotValid()) return;
       setStep(step + 1);
     } else if (!user && !quick) {
-      onLogin();
+      openLogin();
     } else if (current === 'contact') {
       if (!contactValid()) return;
       if (quick) { startQuick(); return; }
@@ -4891,7 +4901,7 @@ function CheckoutWizard({ open, onClose, shop, mode, basket, quoteState, user, o
           <CheckoutStep1
             mode={mode} shop={shop} user={user} office={office} tour={tour}
             contact={contact} setContact={value => { setQuickSession(null); setPayErr(null); setContact(value); }}
-            disabled={paying} forceAuth={!user && !quick} onLoginNow={() => {setQuickSession(null); onLogin();}}
+            disabled={paying} forceAuth={!user && !quick} onLoginNow={tab => {setQuickSession(null); openLogin(tab);}}
             officeSites={officeSites} selectedSiteId={selectedSiteId} setSelectedSiteId={setSelectedSiteId}
             deliveryFeeResult={deliveryFeeResult}
           />
@@ -4907,6 +4917,9 @@ function CheckoutWizard({ open, onClose, shop, mode, basket, quoteState, user, o
             <span>{t('quick.guest')} · {t('acc.orders.pickup')} · {shop.name}</span>
             <span>{date.toLocaleDateString(wsLocale(), {dateStyle:'medium'})} · {slot?.label || slot}</span>
           </div>}
+          {user && slot && <DayRow title={`${wsCap(wsLongDay(date))}, ${slot.label || slot}`} onChange={paying ? undefined : () => setStep(slotStep)}
+            sub={mode === 'collect' ? [shop.name, shop.address, shop.city && !String(shop.address || '').includes(shop.city) && shop.city].filter(Boolean).join(', ')
+              : [office?.name, deliveryFeeResult?.site?.address || office?.address].filter(Boolean).join(', ')}/>}
           <CheckoutStep3 quick={quick}
             mode={mode} basket={basket} subtotal={subtotal} totaux={T} total={total}
             quoteState={quoteState} shoppingContext={shoppingContext} companyBilling={companyBilling} deliveryDate={date}
@@ -4962,6 +4975,9 @@ function CheckoutWizard({ open, onClose, shop, mode, basket, quoteState, user, o
 function CheckoutStep1({ mode, shop, user, office, tour, contact, setContact, disabled, forceAuth, onLoginNow,
                          officeSites, selectedSiteId, setSelectedSiteId, deliveryFeeResult }) {
   const { t } = wsUseT();
+  // Said once the customer has left the field, never while the number is being typed.
+  const [phoneLeft, setPhoneLeft] = React.useState(false);
+  const phoneError = phoneLeft && phoneTooShort(contact);
   // Office Shop: site selector + read-only delivery info
   if (mode === 'delivery' && user && office) {
     const activeSite = (officeSites || []).find((s) => s.id === selectedSiteId) || null;
@@ -5046,8 +5062,8 @@ function CheckoutStep1({ mode, shop, user, office, tour, contact, setContact, di
         <h3 className="ws-co-step__title">{t('co.auth.title')}</h3>
         <p className="ws-co-step__lede">{t(mode === 'collect' ? 'co.auth.kept' : 'co.auth.lede')}</p>
         <div className="ws-co-authwall">
-          <button className="ws-cta ws-cta--block" onClick={onLoginNow}>{t('co.auth.signin')}</button>
-          <button className="ws-btn-ghost" onClick={onLoginNow}>{t('auth.createAccount')}</button>
+          <button className="ws-cta ws-cta--block" onClick={() => onLoginNow('login')}>{t('co.auth.signin')}</button>
+          <button className="ws-btn-ghost" onClick={() => onLoginNow('register')}>{t('auth.createAccount')}</button>
         </div>
       </div>
     );
@@ -5056,7 +5072,7 @@ function CheckoutStep1({ mode, shop, user, office, tour, contact, setContact, di
     <div className="ws-co-step ws-quick" data-private="" data-clarity-mask="true">
       <div className="ws-toggle" role="group" aria-label={t('co.step1')}>
         <button type="button" className="ws-toggle__opt is-active" aria-pressed="true" disabled={disabled}>{t('quick.guest')}</button>
-        <button type="button" className="ws-toggle__opt" onClick={onLoginNow} disabled={disabled}>{t('quick.member')}</button>
+        <button type="button" className="ws-toggle__opt" onClick={() => onLoginNow('login')} disabled={disabled}>{t('quick.member')}</button>
       </div>
       <h3 className="ws-co-step__title">{t('co.contact.title')}</h3>
       <div className="ws-form">
@@ -5073,8 +5089,10 @@ function CheckoutStep1({ mode, shop, user, office, tour, contact, setContact, di
               onChange={event => setContact({...contact, phonePrefix:event.target.value})} label={t('form.phonePrefix')}/>
             <input id="quick-phone" type="tel" value={contact.phone} disabled={disabled} required maxLength={32}
               autoComplete="tel-national" placeholder="470 00 00 02"
+              aria-invalid={phoneError} aria-describedby={phoneError ? 'quick-phone-error' : undefined} onBlur={() => setPhoneLeft(true)}
               onChange={event => setContact({...contact, ...splitPhoneInput(event.target.value, contact.phonePrefix)})}/>
           </span>
+          {phoneError && <p id="quick-phone-error" className="ws-form__err" role="alert">{t(contact.phonePrefix === '+32' ? 'phone.shortBelgium' : 'phone.short')}</p>}
         </div>
       </div>
       <p className="ws-co-step__lede">{t('quick.notice')} <PolicyLinks/></p>
@@ -5330,13 +5348,6 @@ function CheckoutStep3({ quick, basket, subtotal, totaux, total, payment, setPay
 
   return (
     <div className="ws-co-step">
-      {shop && <section className="ws-co-ordering-shop" aria-label={shop.name}>
-        <strong>{shop.name}</strong>
-        <span>{shop.address}</span>
-        <span>{t('privacy.seller')}{window.WSI18n.getLang() === 'fr' ? '\u202F:' : ':'} {shop.legal_name || shop.representative_name || shop.name}</span>
-        {shop.vat_number && <span>VAT: {shop.vat_number}</span>}
-        {shop.email && <span>{shop.email}</span>}
-      </section>}
       <h3 className="ws-co-step__title">{t('sum.payment')}</h3>
       <p className="ws-co-step__lede">{t('co.pay.subtitle')}</p>
 
@@ -5455,6 +5466,13 @@ function CheckoutStep3({ quick, basket, subtotal, totaux, total, payment, setPay
       </div>
 
       <p className="ws-co-step__hint">{t('co.pay.secure')}</p>
+      {shop && <section className="ws-co-ordering-shop" aria-label={shop.name}>
+        <strong>{shop.name}</strong>
+        <span>{shop.address}</span>
+        <span>{t('privacy.seller')}{window.WSI18n.getLang() === 'fr' ? '\u202F:' : ':'} {shop.legal_name || shop.representative_name || shop.name}</span>
+        {shop.vat_number && <span>VAT: {shop.vat_number}</span>}
+        {shop.email && <span>{shop.email}</span>}
+      </section>}
     </div>
   );
 }
@@ -6012,6 +6030,7 @@ function ShopFrame({ variant }) {
     [basket]
   );
   const [authOpen, setAuthOpen] = useState(false);
+  const [authCheckout, setAuthCheckout] = useState(null); // {slot} when the window is opened from an order
   React.useEffect(() => {
     if (officeHint === null || officeHintHandled.current || !sessionRestored) return;
     if (user?.id) { setAuthOpen(false); setAccountOpen(false); setOfficeAccessOpen(true); officeHintHandled.current = true; }
@@ -6223,6 +6242,10 @@ function ShopFrame({ variant }) {
   React.useEffect(() => {
     if (hideOfficePeriods && isAssortment) { setCat('home'); setSubCat(null); }
   }, [hideOfficePeriods, isAssortment]);
+  React.useEffect(() => {
+    // The period is over on the chosen day: back to the home page.
+    if (isAssortment && categories.length && !assortments.some(a => `season:${a.id}` === cat)) { setCat('home'); setSubCat(null); }
+  }, [isAssortment, categories, assortments, cat]);
   const assortmentId = isAssortment ? cat.slice('season:'.length) : null;
   const assortment = assortmentId ? assortments.find((a) => a.id === assortmentId) : null;
   const [allProducts, setAllProducts] = React.useState([]);
@@ -6230,6 +6253,22 @@ function ShopFrame({ variant }) {
   const [catalogueError, setCatalogueError] = React.useState(false);
   const [catalogueRefresh, setCatalogueRefresh] = React.useState(0);
   const loadedCatalogueKey = React.useRef(null);
+  const dayChanged = React.useRef(null); // products on sale before the change of day
+  function keepSoldOn(day, products) {
+    const before = dayChanged.current;
+    if (!before) return;
+    dayChanged.current = null;
+    const lines = latestBasket.current;
+    if (Number(lines[0]?.shop_id || shopId) !== Number(shopId) || !sameShoppingContext(basketShoppingContext(lines), browseContext)) return;
+    const removed = linesUnavailableOn(lines, products, before);
+    if (!removed.length) { setNotice(null); return; }
+    const kept = wsRemoveBasketLines(lines, removed.map(line => line.line));
+    setBasket(kept);
+    setNotice({
+      titre: wsText(mode === 'delivery' ? 'cart.day.delivery' : 'cart.day.collect', { date: wsLongDay(day) }),
+      texte: basketDayMessage(lines.filter(line => !kept.includes(line)), kept, wsText, wsLocale()),
+    });
+  }
   // Refresh on return without removing the currently visible same-context catalogue.
   React.useEffect(() => {
     const refresh = () => { if (!document.hidden) setCatalogueRefresh(value => value + 1); };
@@ -6259,6 +6298,7 @@ function ShopFrame({ variant }) {
       .then((catalogue) => {
         if (!alive) return;
         loadedCatalogueKey.current = contextKey;
+        keepSoldOn(date, catalogue.products);
         window.WSBug?.clear?.('catalogue');
         setAllProducts(current => JSON.stringify(current) === JSON.stringify(catalogue.products) ? current : catalogue.products);
         setCatalogueContextData(catalogue);
@@ -6302,8 +6342,10 @@ function ShopFrame({ variant }) {
         labels.set(String(item.categoryId ?? item.id), window.WSI18n.tCategory(item.id, item.label));
       }
     }
-    return searchProducts(slotFiltered, productQuery, product => labels.get(String(product.cat_id)) ?? product.cat);
-  }, [slotFiltered, searchingProducts, productQuery, categories, window.WSI18n.getLang()]);
+    return searchProducts(slotFiltered, productQuery, product => [labels.get(String(product.cat_id)) ?? product.cat,
+      // « bûche de noël »: the period the product belongs to counts too.
+      ...(hideOfficePeriods ? [] : assortments.filter(a => product.seasons?.includes(a.id)).map(a => a.label))].join(' '));
+  }, [slotFiltered, searchingProducts, productQuery, categories, assortments, hideOfficePeriods, window.WSI18n.getLang()]);
 
   const products = useMemo(() => {
     let src = slotFiltered;
@@ -6530,14 +6572,25 @@ function ShopFrame({ variant }) {
      retire et le popstate ferme la fiche. La croix fait la même chose en
      passant par history.back(), pour ne pas laisser traîner une étape qui
      ferait « reculer dans le vide » au retour suivant. */
+  /* The phone basket works the same way. Going from the basket to a product (cross-sell)
+     reuses its history step: going back and forth at once would close the product. */
   const detailOpenRef = React.useRef(false);
+  const cartOpenRef = React.useRef(false);
   React.useEffect(() => {
     const opening = !!detailProduct && !detailOpenRef.current;
+    const cartOpening = cartDrawerOpen && !cartOpenRef.current;
+    const cartClosing = !cartDrawerOpen && cartOpenRef.current;
     detailOpenRef.current = !!detailProduct;
-    if (opening) { try { window.history.pushState({ wsDetail: 1 }, ''); } catch (_) {} }
-  }, [detailProduct]);
+    cartOpenRef.current = cartDrawerOpen;
+    try {
+      const onCartStep = !!window.history.state?.wsCart;
+      if (opening) window.history[onCartStep ? 'replaceState' : 'pushState']({ wsDetail: 1 }, '');
+      else if (cartOpening && !onCartStep) window.history.pushState({ wsCart: 1 }, '');
+      else if (cartClosing && onCartStep) window.history.back();
+    } catch (_) {}
+  }, [detailProduct, cartDrawerOpen]);
   React.useEffect(() => {
-    const onPopDetail = () => { setDetailProduct((cur) => (cur ? null : cur)); };
+    const onPopDetail = () => { setDetailProduct((cur) => (cur ? null : cur)); setCartDrawerOpen(false); };
     window.addEventListener('popstate', onPopDetail);
     return () => window.removeEventListener('popstate', onPopDetail);
   }, []);
@@ -6753,19 +6806,9 @@ function ShopFrame({ variant }) {
     const b = next instanceof Date ? next.toDateString() : String(next);
     if (a === b) return;
     setDate(next);
-    if (basket.some(line => line.menu_selection)) return;
-    setBasket([]);
-    if (basket.length) {
-      setNotice({
-        titre: wsText("ui.basketCleared"),
-        texte: wsText("ui.dateClearsBasket"),
-      });
-    }
-  }
-  // Changing the day from the basket keeps its lines, like the checkout does: the quote says what is no longer possible.
-  function handleBasketDate(next) {
-    datePickedByHand.current = true;
-    setDate(next);
+    // The basket stays. Once the catalogue of that day is here, only what the shop does not
+    // sell then is taken out (keepSoldOn).
+    if (basket.length) dayChanged.current ||= allProducts.map(product => product.id);
   }
   function handleAccount() {
     if (user) setAccountOpen(true);
@@ -6845,7 +6888,8 @@ function ShopFrame({ variant }) {
   }
   const loginDialog = <LoginModal open={authOpen} initialTab={authInitialTab} recoveryPhone={recovery?.phone}
     invitationRegistration={!!inviteToken && inviteAuthPending}
-    onClose={() => { setAuthOpen(false); setAuthInitialTab('login'); }}
+    checkout={checkoutOpen ? authCheckout : null}
+    onClose={() => { setAuthOpen(false); setAuthInitialTab('login'); setAuthCheckout(null); }}
     onLogin={loginFromModal} onRegister={handleLogin}
     onGoToAccount={u => { handleLogin(u); if (inviteToken) inviteAccountAfterJoin.current = true; else setAccountOpen(true); }}
     shopId={shopId}/>;
@@ -7087,6 +7131,16 @@ function ShopFrame({ variant }) {
             {searchResults.length ? t('productSearch.results', { count: searchResults.length }) : t('productSearch.empty')}
           </p>}
           <div className="ws-grid" aria-busy={catalogueLoading}>
+            {cat === 'home' && !searchingProducts && !hideOfficePeriods && navCats.length > 0 && seasonChips.map(period => (
+              <button key={'season:' + period.id} type="button" className="ws-card ws-category-card ws-category-card--season"
+                onClick={() => selectCat('season:' + period.id)}>
+                <span className="ws-card__photo">
+                  {period.img && <img className="ws-category-card__image" src={period.img} alt="" decoding="async" onError={event => { event.currentTarget.hidden = true; }}/>}
+                </span>
+                <span className="ws-card__body"><span className="ws-card__name">{period.label}</span>
+                  {period.end && <small className="ws-category-card__until">{t('season.until', { date: new Date(period.end + 'T12:00:00').toLocaleDateString(wsLocale(), { day: 'numeric', month: 'long' }) })}</small>}</span>
+              </button>
+            ))}
             {cat === 'home' && !searchingProducts ? navCats.map((category, index) => (
               <button key={category.id} type="button" className="ws-card ws-category-card"
                 onClick={() => selectCat(category.id)}>
@@ -7131,7 +7185,7 @@ function ShopFrame({ variant }) {
           <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M6 9l6 6 6-6"/></svg>
         </button>
 
-        <Basket hidePrices={hidePrices} contextLabel={basket.length ? contextLabel : null} officeName={userOffice?.name || ''} shop={cartShop} mode={mode} basket={basket} quoteState={quoteState} onCheckout={handleCheckout} onRemove={handleRemove} onQty={handleQty} onNote={handleNote} orderNote={orderNote} setOrderNote={setOrderNote} deliveryFeeResult={deliveryFeeResult} date={date} slotTime={crossSlotTime} onCrossAdd={offerExtras && inlineBasket && !cartDrawerOpen ? handleCrossAdd : undefined} onDate={handleBasketDate} onShop={() => { setCartDrawerOpen(false); openShopSwitcher(); }}/>
+        <Basket hidePrices={hidePrices} contextLabel={basket.length ? contextLabel : null} officeName={userOffice?.name || ''} shop={cartShop} mode={mode} basket={basket} quoteState={quoteState} onCheckout={handleCheckout} onRemove={handleRemove} onQty={handleQty} onNote={handleNote} orderNote={orderNote} setOrderNote={setOrderNote} deliveryFeeResult={deliveryFeeResult} date={date} slotTime={crossSlotTime} onCrossAdd={offerExtras && inlineBasket && !cartDrawerOpen ? handleCrossAdd : undefined} onDate={handleDate} onShop={() => { setCartDrawerOpen(false); openShopSwitcher(); }}/>
       </div>
 
       {/* Mobile navigation with direct access to the customer loyalty QR. */}
@@ -7169,7 +7223,7 @@ function ShopFrame({ variant }) {
             <button className="ws-drawer__close" onClick={() => setCartDrawerOpen(false)} aria-label={t('common.close2')}>×</button>
             <div className="ws-drawer__handle" aria-hidden="true"/>
             <h2 className="ws-basket__title ws-drawer__heading">{t('cart.title')}</h2>
-            <Basket drawer hidePrices={hidePrices} contextLabel={basket.length ? contextLabel : null} officeName={userOffice?.name || ''} shop={cartShop} mode={mode} basket={basket} quoteState={quoteState} onCheckout={handleCheckout} onRemove={handleRemove} onQty={handleQty} onNote={handleNote} orderNote={orderNote} setOrderNote={setOrderNote} date={date} slotTime={crossSlotTime} onCrossAdd={offerExtras ? handleCrossAdd : undefined} onDate={handleBasketDate} onShop={() => { setCartDrawerOpen(false); openShopSwitcher(); }}/>
+            <Basket drawer hidePrices={hidePrices} contextLabel={basket.length ? contextLabel : null} officeName={userOffice?.name || ''} shop={cartShop} mode={mode} basket={basket} quoteState={quoteState} onCheckout={handleCheckout} onRemove={handleRemove} onQty={handleQty} onNote={handleNote} orderNote={orderNote} setOrderNote={setOrderNote} date={date} slotTime={crossSlotTime} onCrossAdd={offerExtras ? handleCrossAdd : undefined} onDate={handleDate} onShop={() => { setCartDrawerOpen(false); openShopSwitcher(); }}/>
           </div>
         </div>
       )}
@@ -7230,7 +7284,7 @@ function ShopFrame({ variant }) {
         optionsLoading={Number(detailOptionsState.productId) === Number(detailProduct?.id) && ((canLoadDetailMenus && !currentDetailMenus) || !detailOptionsState.promotionsReady || detailOptionsState.personalizationReady===false)}
         stock={detailProduct ? allProducts.find(p => p.id === detailProduct.id)?.availability : null} basketUnits={detailProduct && Number(cartShopId) === Number(shopId) && sameShoppingContext(cartContext, browseContext) ? basketProductUnits(basket, detailProduct.id) : 0}/>
       {window.AllergensModal && <window.AllergensModal open={allergensOpen} onClose={() => setAllergensOpen(false)}/>}
-      <CheckoutWizard quickEnabled={quickEnabled} orderNote={orderNote} setOrderNote={setOrderNote} open={checkoutOpen} onClose={() => setCheckoutOpen(false)} shop={cartShop} mode={mode} basket={basket} quoteState={quoteState} user={user} onLogin={() => setAuthOpen(true)} onPlaced={handlePlaced} onQuoteChanged={() => setQuoteRevision(value => value + 1)}
+      <CheckoutWizard quickEnabled={quickEnabled} orderNote={orderNote} setOrderNote={setOrderNote} open={checkoutOpen} onClose={() => setCheckoutOpen(false)} shop={cartShop} mode={mode} basket={basket} quoteState={quoteState} user={user} onLogin={(tab, slot = null) => { setAuthInitialTab(tab === 'register' ? 'register' : 'login'); setAuthCheckout({slot}); setAuthOpen(true); }} onPlaced={handlePlaced} onQuoteChanged={() => setQuoteRevision(value => value + 1)}
         voucherInput={voucherInput} setVoucherInput={setVoucherInput}
         voucherApplied={voucherApplied} setVoucherApplied={setVoucherApplied}
         office={userOffice} tour={userTour} date={date} onDate={setDate}

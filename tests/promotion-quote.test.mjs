@@ -14,7 +14,7 @@ function extract(name) {
   assert.notEqual(start, -1, name);
   return source.slice(start, source.indexOf('\n}', start) + 2);
 }
-const context = { DietaryOptions: () => null, BasketDietaryWarning: () => null, React, useState: React.useState, useEffect: React.useEffect,
+const context = { CommentLink: () => null, DietaryOptions: () => null, BasketDietaryWarning: () => null, React, useState: React.useState, useEffect: React.useEffect,
   wsUseT: () => ({ t: key => key }), wsText: key => key, wsMessage: value => value,
   wsNumber: value => Number(value).toFixed(2), wsCurrency: value => `€${Number(value).toFixed(2)}`, Pict: () => null, LoyaltyBasketIcons: () => null,
   wsArrondi: value => Math.round(value * 100) / 100 };

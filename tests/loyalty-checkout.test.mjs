@@ -30,7 +30,7 @@ function setup({method='voucher',rejectFirst=true}={}) {
   wsUseT:()=>({t:key=>key}),wsText:key=>key,wsMessage:v=>v,wsCurrency:String,wsNumber:String,
   wsQuoteTotals:q=>q?{bon:0,sousTotal:Number(q.totals.gross_after_discount),total:Number(q.totals.gross_after_discount)}:null,
   wsQuoteLineKey:line=>'web-'+line.line,wsCheckoutQuoteComparable:q=>q,wsSelectedAutomaticPromotionId:()=>null,wsTap:fn=>({onClick:fn}),usePaymentMethods:()=>[{id:'stripe',method:'stripe',family:'stripe',label:'Card'}],
-  OrderNote:'OrderNote',CheckoutStep1:'CheckoutStep1',CheckoutStep2:'CheckoutStep2',CheckoutStep3:'CheckoutStep3',InvoiceBuyerFields:'InvoiceBuyerFields',Pict:'Pict',DayRow:'DayRow',wsCap:v=>v,wsLongDay:String};
+  OrderNote:'OrderNote',CheckoutStep1:'CheckoutStep1',CheckoutStep2:'CheckoutStep2',CheckoutStep3:'CheckoutStep3',InvoiceBuyerFields:'InvoiceBuyerFields',Pict:'Pict',DayRow:'DayRow',wsCap:v=>v,wsLongDay:String,orderLines:()=>[],saveOrderLines:()=>{},wsBasketDisplayRows:()=>[]};
  vm.createContext(context);vm.runInContext(validBuyer.replace('export ', '')+buyerPayload.replace('export ', '')+code,context);
  const render=()=>{index=0;return context.CheckoutWizard(props);};
  const find=predicate=>nodes(render()).find(predicate);
