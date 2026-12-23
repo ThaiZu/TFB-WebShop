@@ -66,7 +66,7 @@ async function run(browser, width) {
 }
 async function configure(browser,width) {
   const {page,requests,cart,next,openCart,chooseSlot,submitContact,screenshot,close} =
-    await shop(browser,{width,lang:'fr',recommend:true});
+    await shop(browser,{width,lang:'fr',recommend:true,noteProducts:[11,15]});
   try {
     await page.locator('.ws-card .ws-add').first().click();
     const sheet=page.locator('.pdm-scroll');

@@ -11,6 +11,7 @@
   "note.product": "Uwagi do produktu (opcjonalnie)",
   "note.order": "Uwagi do całego zamówienia (opcjonalnie)",
   "note.edit": "Uwagi do produktu {name}",
+  "note.disabled": "Jeden z produktów nie przyjmuje już komentarzy. Wróć do koszyka i usuń komentarz do produktu.",
   "note.shorten": "Skróć uwagi do {limit} znaków.",
   "xsell.choose": "Dodaj",
   "xsell.chosen": "Wybrano",
