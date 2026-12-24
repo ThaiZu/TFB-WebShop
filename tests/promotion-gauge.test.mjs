@@ -90,6 +90,5 @@ test('the basket shows the unfinished offer closest to its goal', () => {
 test('labels', () => {
   const t = (key, values) => `${key}:${values.need}+${values.gift}`;
   assert.equal(offerLabel(offer, t), 'promotion.gauge.freeOne:4+1');
-  assert.equal(offerLabel(offer, t, true), 'promotion.gauge.quartersOne:4+1');
   assert.equal(offerLabel({ ...offer, free: false, name: '2 Cookies !' }, t), '2 Cookies');
 });

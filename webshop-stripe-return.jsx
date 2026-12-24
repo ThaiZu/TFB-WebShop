@@ -60,11 +60,10 @@ export function StripeReturnDialog({shops = [], onRecover, signedIn}) {
     if (!pending) return null;
     // A user action opens status reconciliation only. Retrying payment is a
     // separate action, available once Stripe confirms the order is unpaid.
-    return <aside className="ws-activation-banner ws-resume-payment">
-      <span>{t('quick.pendingPayment')}</span>
-      <button type="button" className="ws-linkbtn" onClick={() => {
+    return <aside className="ws-resume-payment">
+      <button type="button" onClick={() => {
         if (pendingGuestOrder() === pending) setReference(pending);
-      }}>{t('quick.checkPayment')}</button>
+      }}>{t('quick.pendingPayment')}</button>
     </aside>;
   }
   const shop = shops.find(item => Number(item.id) === Number(reference.split('-')[1]));

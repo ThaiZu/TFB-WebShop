@@ -105,7 +105,8 @@
 .ws-checkout .ws-quick .ws-field > span:first-child,
 .ws-checkout .ws-quick .ws-field > label { text-transform:none; font-size:13px; letter-spacing:0; color:var(--color-text); }
 .pdm-head .ws-allergen-copy { display:grid; gap:6px; background:var(--color-bg-secondary); padding:12px; border-radius:12px; font:400 14px/1.4 var(--font-ui); }
-.ws-card__unknown, .ws-card__leadtime { color:var(--color-text-muted); font:400 12px/1.4 var(--font-ui); overflow-wrap:anywhere; }
+.ws-card__unknown { color:var(--color-text-muted); font:400 12px/1.4 var(--font-ui); overflow-wrap:anywhere; }
+.ws-card__unknown.is-marked { color:var(--color-text); }
 /* Keep the close control out of the scrollable line actions. */
 .ws .ws-drawer__panel > .ws-drawer__heading.ws-basket__title {
   display:block; flex:none; margin:0; padding:8px 68px 18px 18px; min-height:48px;
@@ -113,4 +114,7 @@
 }
 .ws-modal__panel:has(.ws-pw-flow) .ws-modal__title { padding-inline-end:42px; overflow-wrap:anywhere; }
 .ws-configure-next { margin:0 0 12px; font:400 14px/1.45 var(--font-ui); color:var(--color-text); }
-.ws-resume-payment .ws-linkbtn { min-height:44px; text-align:start; text-decoration:underline; }
+.ws-resume-payment { flex-shrink:0; background:#fff; border-bottom:1px solid var(--color-border-tertiary); }
+.ws-resume-payment button { display:block; width:100%; min-height:40px; padding:0 18px; border:0; background:none;
+  color:var(--color-text-muted); font:400 13px/1.4 var(--font-ui); text-align:center; text-decoration:underline; text-underline-offset:3px; cursor:pointer; }
+.ws-resume-payment button:focus-visible { outline:2px solid var(--color-primary); outline-offset:-2px; }

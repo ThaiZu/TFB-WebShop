@@ -101,8 +101,7 @@ export function basketGauge(offers, lines, quote, keyOf) {
     .sort((a, b) => b.filled / b.offer.size - a.filled / a.offer.size)[0] || null;
 }
 
-export function offerLabel(offer, t, card = false) {
+export function offerLabel(offer, t) {
   if (!offer.free) return offer.name.replace(/\s*!+\s*$/, '').trim();
-  const quarters = card && offer.pool.every(option => option.type === 'ONE_QUARTER');
-  return t(`promotion.gauge.${quarters ? 'quarters' : 'free'}${offer.gift > 1 ? 'Many' : 'One'}`, { need: offer.need, gift: offer.gift });
+  return t(`promotion.gauge.free${offer.gift > 1 ? 'Many' : 'One'}`, { need: offer.need, gift: offer.gift });
 }

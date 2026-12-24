@@ -44,5 +44,5 @@
 .ws-card__allergens { color: #60534a; font: 400 12px/1.4 var(--font-ui, sans-serif); overflow-wrap: anywhere; }
 .ws .ws-grid .ws-card:not(.ws-category-card) { grid-template-areas: "photo photo" "body body"; grid-template-rows: auto 1fr; }
 .ws .ws-grid .ws-card:not(.ws-category-card) > .ws-card__body { display: flex; flex-direction: column; padding: 10px 12px 12px; }
-.ws .ws-grid .ws-card:not(.ws-category-card) .ws-card__meta { display: flex; flex-wrap: wrap; align-items: center; min-height: 44px; margin-top: auto; padding-right: 50px; }
+.ws .ws-grid .ws-card:not(.ws-category-card) .ws-card__meta { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-start; gap: 2px 7px; min-height: 44px; margin-top: auto; padding-right: 50px; }
 .ws .ws-grid .ws-card:not(.ws-category-card) .ws-card__icons { grid-area: body; align-self: end; justify-self: end; z-index: 1; }

@@ -69,13 +69,12 @@ async function run(browser, width) {
     await page.goto('https://webshop.test/?shop=2');
     await page.getByRole('button',{name:'Compris',exact:true}).click();
     await page.locator('.ws-cats button',{hasText:'Bread'}).first().click();
-    // 1. The tile names the offer, only on its products.
-    await card('Apricot').locator('.ws-card__promo').waitFor();
-    assert.equal(await text(card('Apricot').locator('.ws-card__promo')), '4 + 1 offert');
-    assert.equal(await card('Plain').locator('.ws-card__promo').count(), 0);
+    // 1. The tile keeps the name, the price, the allergens and the portions icon: the offer is in the sheet.
+    await card('Apricot').waitFor();
     // 2. The sheet: add, remove, complete.
     await card('Apricot').locator('.ws-add').click();
     await has('.pdm .ws-gauge__head span', '1/5');
+    assert.doesNotMatch(await text(card('Apricot')), /offert/);
     assert.equal(await page.locator('.pdm-promotion').count(), 0, 'the old card is replaced');
     assert.equal(await page.locator('.pdm .ws-gauge__products li').count(), 2, 'the open product is not repeated');
     assert.match(await text(tile('Cherry')), /6,30 €/);
@@ -124,7 +123,7 @@ async function run(browser, width) {
     await has('.ws-basket .ws-line__price--free', 'Offert');
     // The offer survives a reload, like the other promotions.
     await page.reload();
-    await card('Apricot').locator('.ws-card__promo').waitFor();
+    await card('Apricot').waitFor();
     if (width < 1024) { await cart(); await has('.ws-basket .ws-line__price--free', 'Offert'); await page.goBack(); await page.waitForTimeout(400); }
     else await has('.ws-basket .ws-line__price--free', 'Offert');
     // 4. One product only: the gift fills the offer in one tap; units in the basket count.
@@ -147,9 +146,10 @@ async function run(browser, width) {
     await card('Cougnou').locator('.ws-add').click();
     await page.locator('.pdm-promotion button').first().click();
     const chosen = await text(page.locator('.pdm-cta'));
+    const loaded = page.waitForResponse(r => (r.request().postData() || '').includes('web-gauge-'));
     state.hold = false;
-    await card('Apricot').locator('.ws-card__promo').waitFor({state:'attached'});
-    await page.waitForTimeout(500);
+    await loaded;
+    await page.waitForTimeout(1000);
     assert.equal(await text(page.locator('.pdm-cta')), chosen);
     assert.equal(await page.locator('.pdm .ws-gauge').count(), 0);
     assert.deepEqual(errors, []);

@@ -1526,15 +1526,8 @@
 .ws-card__stock--out { color: #b00; }
 .ws-card__body { padding: 10px 12px 12px; display: flex; flex-direction: column; gap: 6px; }
 
-/* Compact "portions available" hint shown on the product card. */
-.ws-card__portions {
-  display: inline-flex; align-items: center; gap: 5px;
-  align-self: flex-start;
-  font-size: 10.5px; font-weight: 500;
-  color: var(--color-text-muted);
-  letter-spacing: .01em;
-}
-.ws-card__portions svg { flex: 0 0 auto; opacity: .85; }
+/* Small quartered disc next to the price: the product is also sold in portions. */
+.ws-card__portions { display: inline-flex; color: var(--color-text-muted); }
 
 .ws-card__name {
   font-size: 12.5px; font-weight: 500; line-height: 1.3;
@@ -4162,30 +4155,10 @@
   text-decoration: none;
 }
 
-/* ── BUNDLE ERP sur la vignette : le bundle se SIGNALE ici, il se choisit
-   dans la fiche. Même registre que « Disponible en portions » pour la
-   ligne « Avec Coca-Cola », et le prix bundle sous le prix produit, prix
-   normal barré. Données : catalogue → bundleOffer (aucune sans l'ERP). ── */
-.ws-card__offer {
-  display: inline-flex; align-items: center; gap: 5px;
-  align-self: flex-start;
-  font-size: 10.5px; font-weight: 600;
-  color: var(--color-primary);
-  letter-spacing: .01em;
-}
-.ws-card__offer svg { flex: none; }
-.ws-card__offerprice {
-  display: inline-flex; align-items: baseline; gap: 6px;
-  font-size: 11.5px; font-weight: 600; color: var(--color-primary);
-  white-space: nowrap;
-}
-.ws-card__offerprice s { font-weight: 400; color: var(--color-text-muted); }
-.ws-card__badge--offer { background: var(--color-primary); }
-
 /* ── PRIX MASQUÉS par bureau (0113) : le bureau du client connecté l'impose.
    Le prix reste résolu et facturé serveur ; ici, seul l'affichage disparaît :
    vignette, fiche, panier, récapitulatif. ── */
-.ws-noprice .ws-card__price, .ws-noprice .ws-card__offerprice, .ws-noprice .ws-card__from,
+.ws-noprice .ws-card__price, .ws-noprice .ws-card__from,
 .ws-noprice .ws-line__price, .ws-noprice .ws-xsell__p, .ws-noprice .ws-cross__save,
 .ws-noprice .pdm-cta__total, .ws-noprice .pdm-bcard__price, .ws-noprice .pdm-seg__delta, .ws-noprice .pdm-offer__save,
 .ws-noprice .pdm-bcard__lines li span:last-child,

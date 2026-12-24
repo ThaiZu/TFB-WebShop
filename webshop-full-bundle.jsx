@@ -1821,7 +1821,7 @@ function ProductDetail({ open, product, recommendations, mode, activeVoucher, on
 // =========================================================================
 // PRODUCT CARD
 // =========================================================================
-const ProductCard = React.memo(function ProductCard({ p, onAdd, onOpen, mode, basketQty, stock, platsBadge, promotionLabel = '', imagePriority = false }) {
+const ProductCard = React.memo(function ProductCard({ p, onAdd, onOpen, mode, basketQty, stock, platsBadge, imagePriority = false }) {
   const { t } = wsUseT();
   const price = p.price;
   const hasOptions = !!(p.options || p.bundle || p.upsells);
@@ -1877,38 +1877,13 @@ const ProductCard = React.memo(function ProductCard({ p, onAdd, onOpen, mode, ba
         </div>
       </div>
       <div className="ws-card__body">
-        {p.portions && (
-          <div className="ws-card__portions" aria-label={t('pd.portionsAvailable')}
-               title={wsText('ui.portionNames', { names: portionOptionList(p).map((o) => o.name).join(' · ') })}>
-            <PortionGlyph size={12}/>
-            <span>{t('pd.portionsAvailable')}</span>
-          </div>
-        )}
-        {/* BUNDLE ERP : il se SIGNALE ici (ligne « Avec Coca-Cola », prix bundle
-            avec le prix normal barré) et se CHOISIT dans la fiche. bundleOffer
-            vient du serveur ; sans bundle ERP tarifé, il est null et rien
-            n'apparaît. */}
-        {p.bundleOffer && (
-          <div className="ws-card__offer" title={p.bundleOffer.name}>
-            <Pict d={ICONS.check} s={10}/>
-            <span>{t('card.offerWith', { name: p.bundleOffer.items.filter((it) => it.productId !== p.id).map((it) => it.name).join(' + ') || p.bundleOffer.name })}</span>
-          </div>
-        )}
         <div className="ws-card__name">{p.name}</div>
-        {p.lead_time > 0 && <small className="ws-card__leadtime">{t(p.lead_time === 1 ? 'card.leadDay' : 'card.leadDays', { count: p.lead_time })}</small>}
-        {promotionLabel && !addDisabled && <div className="ws-card__promo">{promotionLabel}</div>}
-        {(!Array.isArray(p.allergens) || p.allergens.some(code => !window.resolveAllergen(code)))
-          && <small className="ws-card__unknown">{t('note.missing')}</small>}
-        <CardAllergens t={t} ids={allergenIds}/>
-        {Array.isArray(p.allergens) && <DietaryWarning t={t} products={[p]} shownIds={allergenIds}/>}
+        <CardAllergens t={t} ids={allergenIds}
+          incomplete={!Array.isArray(p.allergens) || p.allergens.some(code => !window.resolveAllergen(code))}/>
         <div className="ws-card__meta">
           <span className="ws-card__price">{wsCurrency(price)}{p.is_weighted ? ' / kg' : ''}{hasOptions && <span className="ws-card__from"> · {t('card.fromPrice')}</span>}</span>
-          {p.bundleOffer && (
-            <span className="ws-card__offerprice" title={p.bundleOffer.name}>
-              <span>{t('card.offer')} {wsCurrency(p.bundleOffer.price)}</span>
-              <s>{wsCurrency(p.bundleOffer.regular)}</s>
-            </span>
-          )}
+          {p.portions && <span className="ws-card__portions" role="img" aria-label={t('pd.portionsAvailable')}
+            title={wsText('ui.portionNames', { names: portionOptionList(p).map((o) => o.name).join(' · ') })}><PortionGlyph size={15}/></span>}
           {/* Compteur « X dispo » retiré des vignettes (demandé le 15/08) : il
               exposait le stock restant sur la grille. « Épuisé » reste : c'est
               une contrainte que le client doit voir avant d'ajouter. */}
@@ -6256,11 +6231,6 @@ function ShopFrame({ variant }) {
         img: product.img || getPlaceholder(product), fallback: getPlaceholder(product) }];
     }) };
   }), [gaugeOffers, allProducts, mode]);
-  const promotionLabels = useMemo(() => {
-    const labels = new Map();
-    promotionOffers.forEach(offer => offer.pool.forEach(option => { if (!labels.has(option.id_product)) labels.set(option.id_product, offerLabel(offer, t, true)); }));
-    return labels;
-  }, [promotionOffers, lang]);
   const [catalogueError, setCatalogueError] = React.useState(false);
   const [catalogueRefresh, setCatalogueRefresh] = React.useState(0);
   const loadedCatalogueKey = React.useRef(null);
@@ -7204,7 +7174,7 @@ function ShopFrame({ variant }) {
             )) : (searchingProducts ? searchResults : products).map((p, index) => {
               const bqty = Number(cartShopId) === Number(shopId) && sameShoppingContext(cartContext, browseContext) ? basketProductUnits(basket, p.id) : 0;
               const stock = p.availability;
-              return <ProductCard key={p.id} p={p} imagePriority={index < 4} onAdd={handleAdd} onOpen={openProductDetail} mode={mode} basketQty={bqty} stock={stock} promotionLabel={promotionLabels.get(Number(p.id))} platsBadge={mode === 'delivery' && selectedSlot === 'soir' && p.cat === 'plats'}/>;
+              return <ProductCard key={p.id} p={p} imagePriority={index < 4} onAdd={handleAdd} onOpen={openProductDetail} mode={mode} basketQty={bqty} stock={stock} platsBadge={mode === 'delivery' && selectedSlot === 'soir' && p.cat === 'plats'}/>;
             })}
           </div>
           <CookieConsent />
