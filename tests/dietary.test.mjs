@@ -33,8 +33,9 @@ test('checkout combines offer, menu and promotion components without duplicate w
     [{productId:2},{productId:2},{productId:3}]
   ]) {
     const html=render(lines);
-    assert.match(html,/Œufs, Sulfites/);
-    assert.equal(html.match(/Œufs/g).length,1);
+    assert.match(html,/aria-label="[^"]*Œufs, Sulfites/);
+    assert.equal(html.match(/ws-diet-alert__icons/g).length,1);
+    assert.doesNotMatch(html,/<span>[^<]*Œufs/,'icon only in the basket');
     assert.doesNotMatch(html,/Lait|diet.check/);
   }
 });

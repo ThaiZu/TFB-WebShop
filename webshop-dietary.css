@@ -37,6 +37,9 @@
   overflow-wrap: anywhere;
 }
 
+/* Basket: the icon alone, no « Contient … » line. */
+.ws-diet-alert__icons { display: flex; flex-wrap: wrap; gap: 8px; padding: 3px 2px; }
+
 /* Tiles: text on the full width, price and button aligned at the bottom. */
 .ws-card__allergens { color: #60534a; font: 400 12px/1.4 var(--font-ui, sans-serif); overflow-wrap: anywhere; }
 .ws .ws-grid .ws-card:not(.ws-category-card) { grid-template-areas: "photo photo" "body body"; grid-template-rows: auto 1fr; }

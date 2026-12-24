@@ -4,7 +4,21 @@ import './webshop-dietary.css';
 const empty = {pregnant: false, allergies: false, selected: []};
 const DietaryContext = React.createContext(null);
 
-export function DietaryProvider({shopId, clientId, products, children}) {
+// Allergen filter of the catalogue: products that contain at least one of the chosen allergens.
+// Products without (complete) allergen data are counted apart, never presented as free of them.
+export function filterByAllergens(products, ids) {
+  const matches = [];
+  let unknown = 0;
+  for (const product of products) {
+    const codes = Array.isArray(product.allergens) ? product.allergens.map(window.resolveAllergen) : [null];
+    if (codes.some(id => id && ids.includes(id))) matches.push(product);
+    else if (codes.some(id => !id)) unknown += 1;
+  }
+  return {matches, unknown};
+}
+
+const noFilter = [];
+export function DietaryProvider({shopId, clientId, products, filter = noFilter, children}) {
   const [preferences, set] = React.useState(empty);
   const clear = React.useCallback(() => set(empty), []);
   const previousClient = React.useRef(clientId);
@@ -26,7 +40,7 @@ export function DietaryProvider({shopId, clientId, products, children}) {
     };
   }, [clear]);
   const byId = React.useMemo(() => new Map(products.map(p => [String(p.id), p])), [products]);
-  const value = React.useMemo(() => ({...preferences, set, clear, byId}), [preferences, clear, byId]);
+  const value = React.useMemo(() => ({...preferences, filter, set, clear, byId}), [preferences, filter, clear, byId]);
   return <DietaryContext.Provider value={value}>{children}</DietaryContext.Provider>;
 }
 
@@ -66,15 +80,21 @@ export function DietaryOptions({t, allergiesOnly = false}) {
   </details>;
 }
 
+// Top-bar button: the wheat ear, or the icons of the allergens being filtered.
+export function AllergenFilterButton({onClick}) {
+  const {filter} = useDietary();
+  return window.AllergenNavButton ? <window.AllergenNavButton onClick={onClick} selected={filter}/> : null;
+}
+
 // An allergen icon, highlighted when the customer has selected this allergen.
 export function AllergenMark({id}) {
-  const {selected} = useDietary();
-  return <span className={'ws-allergen-mark' + (selected.includes(id) ? ' is-selected' : '')}><window.AllergenIcon name={id} size={18}/></span>;
+  const {selected, filter} = useDietary();
+  return <span className={'ws-allergen-mark' + (selected.includes(id) || filter.includes(id) ? ' is-selected' : '')}><window.AllergenIcon name={id} size={18}/></span>;
 }
 
 // `shownIds`: allergens whose icon is already displayed, highlighted, next to this warning.
 // Aggregate known warnings even if a different component of the order lacks data.
-export function DietaryWarning({t, products, extraIds = [], incomplete = false, shownIds = []}) {
+export function DietaryWarning({t, products, extraIds = [], incomplete = false, shownIds = [], iconsOnly = false}) {
   const {selected, byId} = useDietary();
   if (!selected.length) return null;
   const hits = new Set();
@@ -89,7 +109,10 @@ export function DietaryWarning({t, products, extraIds = [], incomplete = false, 
   }
   if (!hits.size && !missing) return null;
   return <span className="ws-diet-alert" data-private="" data-clarity-mask="true">
-    {hits.size > 0 && <span>{t('diet.contains', {names:[...hits].map(window.labelAllergen).join(', ')})}</span>}
+    {hits.size > 0 && (iconsOnly
+      ? <span className="ws-diet-alert__icons" role="img" aria-label={t('diet.contains', {names:[...hits].map(window.labelAllergen).join(', ')})}>
+          {[...hits].map(id => <AllergenMark key={id} id={id}/>)}</span>
+      : <span>{t('diet.contains', {names:[...hits].map(window.labelAllergen).join(', ')})}</span>)}
     {missing && <span>{t('diet.check')}</span>}
   </span>;
 }
@@ -111,5 +134,5 @@ export function BasketDietaryWarning({t, lines}) {
     }
     if (line.personalization_selection || (line.bundleId && !line.menu_product_ids?.length)) incomplete = true;
   }
-  return <DietaryWarning t={t} products={products} incomplete={incomplete}/>;
+  return <DietaryWarning t={t} products={products} incomplete={incomplete} iconsOnly/>;
 }

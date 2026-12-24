@@ -299,27 +299,38 @@
   // Navbar trigger button : opens the modal.
   // <AllergenNavButton onClick={...}/>
   // ---------------------------------------------------------------------
-  function AllergenNavButton({ onClick }) {
+  function AllergenNavButton({ onClick, selected = [] }) {
     useLangTick();
+    const label = selected.length
+      ? t('allergen.names', 'Allergènes : {names}').replace('{names}', selected.map(labelOf).join(', '))
+      : t('allergen.listAria', 'Liste des allergènes');
     return (
       <button
         type="button"
-        className="ws-nav__icon ws-nav__allergens-btn"
-        aria-label={t('allergen.listAria', 'Liste des allergènes')}
-        title={t('allergen.title2', 'Allergènes')}
+        className={'ws-nav__icon ws-nav__allergens-btn' + (selected.length ? ' is-on' : '')}
+        data-private="" data-clarity-mask="true"
+        aria-label={label}
+        title={selected.length ? label : t('allergen.title2', 'Allergènes')}
         onClick={onClick}
       >
         {/* Wheat-ear glyph from the design system, the canonical allergen pictogram */}
-        <AllergenIcon name="gluten" size={16} strokeWidth={1.6} title={t('allergen.title2', 'Allergènes')}/>
+        {selected.length
+          ? selected.slice(0, 2).map(id => <AllergenIcon key={id} name={id} size={18} strokeWidth={1.6}/>)
+          : <AllergenIcon name="gluten" size={16} strokeWidth={1.6} title={t('allergen.title2', 'Allergènes')}/>}
+        {selected.length > 2 && <span>+{selected.length - 2}</span>}
       </button>
     );
   }
 
   // ---------------------------------------------------------------------
-  // <AllergensModal open onClose />
+  // <AllergensModal open onClose value countFor onApply />
+  // The 14 allergens; choosing some shows the products that contain them.
   // ---------------------------------------------------------------------
-  function AllergensModal({ open, onClose }) {
+  function AllergensModal({ open, onClose, value, countFor, onApply }) {
     useLangTick();
+    const [chosen, setChosen] = React.useState(value);
+    // Reopening starts again from the active filter, not from choices abandoned earlier.
+    React.useLayoutEffect(() => { if (open) setChosen(value); }, [open, value]);
     const dialogRef = useRef(null);
 
     useEffect(() => {
@@ -335,10 +346,12 @@
     }, [open, onClose]);
 
     if (!open) return null;
+    const count = chosen.length ? countFor(chosen) : 0;
 
     return (
       <div
         className="al-modal"
+        data-private="" data-clarity-mask="true"
         role="dialog"
         aria-modal="true"
         aria-labelledby="al-modal-title"
@@ -352,7 +365,7 @@
                 {tRichAl('allergen.title', 'Les __14 allergènes__ majeurs')}
               </h2>
               <p className="al-modal__lede">
-                {t('allergen.lede', 'Les pictogrammes utilisés sur nos fiches produit. Conforme au règlement européen n° 1169/2011.')}
+                {t('allergen.lede', 'Voir les produits qui contiennent :')}
               </p>
             </div>
             <button type="button" className="al-modal__close" aria-label={t('common.close', 'Fermer')} onClick={onClose}>
@@ -363,20 +376,31 @@
           </header>
 
           <div className="al-modal__grid">
-            {ALLERGENS.map((a, i) => (
-              <div key={a.id} className="al-card">
-                <span className="al-card__num">{String(i + 1).padStart(2, '0')}</span>
-                <div className="al-card__icon">
-                  <AllergenIcon name={a.id} size={36} strokeWidth={1.4}/>
-                </div>
+            {ALLERGENS.map(a => (
+              <button key={a.id} type="button" className="al-card" aria-pressed={chosen.includes(a.id)}
+                onClick={() => setChosen(ids => ids.includes(a.id) ? ids.filter(id => id !== a.id) : [...ids, a.id])}>
+                <span className="al-card__check" aria-hidden="true">
+                  {chosen.includes(a.id) && <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>}
+                </span>
+                <span className="al-card__icon" aria-hidden="true"><AllergenIcon name={a.id} size={36} strokeWidth={1.4}/></span>
                 <span className="al-card__name">{tAllergen(a)}</span>
-              </div>
+              </button>
             ))}
           </div>
 
           <footer className="al-modal__foot">
             <span>{t('allergen.foot', 'Règlement UE n° 1169/2011 : substances ou produits provoquant des allergies ou intolérances.')}</span>
           </footer>
+          <div className="al-actions">
+            <button type="button" disabled={!chosen.length && !value.length}
+              onClick={() => value.length ? onApply([]) : setChosen([])}>{t('allergen.filterClear', 'Effacer')}</button>
+            <button type="button" className="al-actions__go" disabled={!count} onClick={() => onApply(chosen)} aria-live="polite">
+              {!chosen.length ? t('allergen.filterPick', 'Choisissez un allergène')
+                : !count ? t('productSearch.empty', 'Aucun produit trouvé.')
+                : (count === 1 ? t('allergen.filterShowOne', 'Voir le produit')
+                  : t('allergen.filterShow', 'Voir les {count} produits').replace('{count}', count))}
+            </button>
+          </div>
         </div>
       </div>
     );

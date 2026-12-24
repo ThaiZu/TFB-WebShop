@@ -88,7 +88,8 @@ async function run(browser, width) {
     await page.locator('.pdm-cta').waitFor({state:'detached'});
     if (width<1024) await page.locator('.ws-tabbar__btn--cart').click();
     const cart=page.locator('.ws-basket:visible');
-    assert.match(await cart.locator('.ws-line .ws-diet-alert').innerText(),/Jaja/);
+    assert.match(await cart.locator('.ws-line .ws-diet-alert__icons').getAttribute('aria-label'),/Jaja/);
+    assert.doesNotMatch(await cart.locator('.ws-line').innerText(),/Jaja/,'icon only, no text');
     await cart.locator('.ws-xsell__n').first().waitFor();
     assert.deepEqual(await cart.locator('.ws-xsell__n').allTextContents(),['Plain']);
     assert.ok(!sent.slice(beforeChoice).some(([url])=>url.endsWith('/stats')),'Filtered suggestions are never reported');
