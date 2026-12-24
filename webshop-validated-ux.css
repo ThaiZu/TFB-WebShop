@@ -11,7 +11,7 @@
 @media (min-width: 761px) { .ws-shopselect__cardcopy { height: 144px; flex: none; align-content: start; } }
 
 /* Catalogue */
-.ws .ws-grid .ws-card .ws-card__allergens { display: flex; flex-wrap: wrap; gap: 6px; margin: 5px 0 0; color: #60534a; line-height: 0; }
+.ws .ws-grid .ws-card .ws-card__allergens { display: flex; flex-wrap: wrap; gap: 6px; margin: 5px 0 7px; color: #60534a; line-height: 0; }
 .ws-category-card--season .ws-card__photo { background: #fbf1e3; }
 .ws-category-card__until { display: block; margin-top: 3px; color: var(--color-text-muted); font: 400 13px/1.4 var(--font-ui); }
 .ws .ws-cats--subs { align-items: flex-start; gap: 8px; }
