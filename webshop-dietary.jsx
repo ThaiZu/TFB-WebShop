@@ -66,8 +66,15 @@ export function DietaryOptions({t, allergiesOnly = false}) {
   </details>;
 }
 
+// An allergen icon, highlighted when the customer has selected this allergen.
+export function AllergenMark({id}) {
+  const {selected} = useDietary();
+  return <span className={'ws-allergen-mark' + (selected.includes(id) ? ' is-selected' : '')}><window.AllergenIcon name={id} size={18}/></span>;
+}
+
+// `shownIds`: allergens whose icon is already displayed, highlighted, next to this warning.
 // Aggregate known warnings even if a different component of the order lacks data.
-export function DietaryWarning({t, products, extraIds = [], incomplete = false}) {
+export function DietaryWarning({t, products, extraIds = [], incomplete = false, shownIds = []}) {
   const {selected, byId} = useDietary();
   if (!selected.length) return null;
   const hits = new Set();
@@ -77,7 +84,7 @@ export function DietaryWarning({t, products, extraIds = [], incomplete = false})
     for (const code of product.allergens) {
       const id = window.resolveAllergen(code);
       if (!id) missing = true;
-      else if (selected.includes(id)) hits.add(id);
+      else if (selected.includes(id) && !shownIds.includes(id)) hits.add(id);
     }
   }
   if (!hits.size && !missing) return null;

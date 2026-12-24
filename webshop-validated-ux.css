@@ -11,7 +11,7 @@
 @media (min-width: 761px) { .ws-shopselect__cardcopy { height: 144px; flex: none; align-content: start; } }
 
 /* Catalogue */
-.ws .ws-grid .ws-card .ws-card__allergens { display: flex; flex-wrap: wrap; gap: 5px; margin: 4px 0 0 -2px; color: #60534a; line-height: 0; }
+.ws .ws-grid .ws-card .ws-card__allergens { display: flex; flex-wrap: wrap; gap: 6px; margin: 5px 0 0; color: #60534a; line-height: 0; }
 .ws-category-card--season .ws-card__photo { background: #fbf1e3; }
 .ws-category-card__until { display: block; margin-top: 3px; color: var(--color-text-muted); font: 400 13px/1.4 var(--font-ui); }
 .ws .ws-cats--subs { align-items: flex-start; gap: 8px; }
@@ -37,6 +37,9 @@
 .pdm-scrim .pdm .ws-diet .ws-diet__intro { margin-bottom: 12px; }
 .pdm-scrim .pdm .ws-diet .pdm-pregnancy { align-items: flex-start; min-height: 0; margin: 0 0 8px; }
 .pdm-scrim .pdm .pdm-pregnancy:not(:has(input:checked)) { border-color: var(--color-border-tertiary); }
+/* The allergen chosen by the customer: its icon is highlighted, no extra « Contient … » line. */
+.ws-allergen-mark { display: inline-flex; border-radius: 5px; line-height: 0; }
+.ws-allergen-mark.is-selected { background: var(--color-primary); box-shadow: 0 0 0 2px var(--color-primary); color: #fff; }
 /* The text scrolls under the close button instead of behind it. */
 @media (min-width: 761px) { .pdm-scrim .pdm .pdm-scroll { margin-top: 58px; padding-top: 4px; } }
 

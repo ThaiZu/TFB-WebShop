@@ -1,7 +1,7 @@
 import {beginQuickOrder, quickValid, quickError, quickPhone, phoneTooShort} from './webshop-quick.js';
 import {useSuggestions, Suggestions, trackSuggestion} from './webshop-cross-sell.jsx';
 import './webshop-checkout.css';
-import {DietaryProvider, DietaryOptions, DietaryWarning, BasketDietaryWarning, useDietary} from './webshop-dietary.jsx';
+import {DietaryProvider, DietaryOptions, DietaryWarning, BasketDietaryWarning, AllergenMark, useDietary} from './webshop-dietary.jsx';
 import {planVoucherBasket} from './webshop-voucher-basket.js';
 import {PersonalLoyalty} from './webshop-personal-loyalty.jsx';
 import { searchProducts } from './webshop-product-search.js';
@@ -1214,7 +1214,8 @@ function ProductDetail({ open, product, recommendations, mode, activeVoucher, on
   const extraIds = offerPicked ? bundleOffer.items.map(item => item.productId)
     : selectedPromotion ? (selectedPromotion.items || []).map(item => item.id_product)
     : (activeBundle?.slots || []).flatMap(slot => slotPicked(slot).map(id => slot.choices.find(c => c.id === id)?.product_id));
-  const dietaryWarning = <DietaryWarning t={t} products={Array.isArray(product?.allergens) ? [product] : []}
+  const shownAllergens = [...new Set((product?.allergens || []).map(window.resolveAllergen).filter(Boolean))];
+  const dietaryWarning = <DietaryWarning t={t} shownIds={shownAllergens} products={Array.isArray(product?.allergens) ? [product] : []}
     extraIds={extraIds.filter(id => String(id) !== String(product?.id))}
     incomplete={personalOptions.length > 0 || (!offerPicked && Object.values(upsellIds).some(Boolean))}/>;
   const personalDelta = personalOptions.reduce((sum,o)=>sum+Number(o.price_delta),0);
@@ -1495,8 +1496,8 @@ function ProductDetail({ open, product, recommendations, mode, activeVoucher, on
               {Array.isArray(product.allergens) && product.allergens.length > 0 && (
                 <div className="pdm-allergens ws-allergen-copy">
                   <strong>{t('allergen.title2')}</strong>
-                  <ul className="pdm-allergens__list">{[...new Set(product.allergens.map(window.resolveAllergen).filter(Boolean))].map(id =>
-                    <li key={id}><window.AllergenIcon name={id} size={22}/><span>{window.labelAllergen(id)}</span></li>)}</ul>
+                  <ul className="pdm-allergens__list">{shownAllergens.map(id =>
+                    <li key={id}><AllergenMark id={id}/><span>{window.labelAllergen(id)}</span></li>)}</ul>
                   {product.allergens.some(code => !window.resolveAllergen(code)) && <span>{t('pd.allergenUnknown')}</span>}
                   {dietaryWarning}
                 </div>
@@ -1932,8 +1933,8 @@ const ProductCard = React.memo(function ProductCard({ p, onAdd, onOpen, mode, ba
         {(!Array.isArray(p.allergens) || p.allergens.some(code => !window.resolveAllergen(code)))
           && <small className="ws-card__unknown">{t('note.missing')}</small>}
         {allergenNames && <span className="ws-card__allergens" role="img" aria-label={t('allergen.names', { names: allergenNames })}>
-          {allergenIds.map(id => <window.AllergenIcon key={id} name={id} size={22}/>)}</span>}
-        {Array.isArray(p.allergens) && <DietaryWarning t={t} products={[p]}/>}
+          {allergenIds.map(id => <AllergenMark key={id} id={id}/>)}</span>}
+        {Array.isArray(p.allergens) && <DietaryWarning t={t} products={[p]} shownIds={allergenIds}/>}
         <div className="ws-card__meta">
           <span className="ws-card__price">{wsCurrency(price)}{p.is_weighted ? ' / kg' : ''}{hasOptions && <span className="ws-card__from"> · {t('card.fromPrice')}</span>}</span>
           {p.bundleOffer && (

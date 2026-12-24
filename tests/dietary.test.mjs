@@ -54,6 +54,13 @@ test('detail includes extra products and unknown composition, without modifying 
   assert.match(html,/diet.check/);
   assert.deepEqual(base,{allergens:[]});
 });
+test('no text for an allergen whose icon is shown, but other products still warn',()=>{
+  const html=renderToStaticMarkup(React.createElement(module.exports.DietaryWarning,{t,products:[{allergens:['eggs']}],extraIds:[3],shownIds:['eggs']}));
+  assert.doesNotMatch(html,/Œufs/);
+  assert.match(html,/Sulfites/);
+  const alone=renderToStaticMarkup(React.createElement(module.exports.DietaryWarning,{t,products:[{allergens:['eggs']}],shownIds:['eggs']}));
+  assert.equal(alone,'');
+});
 test('dietary reminders and privacy notice are translated in all storefront languages',()=>{
   for (const lang of ['fr','nl','pl']) {
     const values=JSON.parse(load('public/locales/'+lang+'.json'));
