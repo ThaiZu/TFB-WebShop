@@ -55,7 +55,9 @@ export async function acceptedEntries(entries, accepts, budget = { calls: 12 }) 
   return [...await acceptedEntries(entries.slice(0, half), accepts, budget), ...await acceptedEntries(entries.slice(half), accepts, budget)];
 }
 
-export async function loadGaugeOffers({ quote, seeds, products, context }) {
+// The full check takes the live API several seconds: `onList` gets the offers as soon as they are listed,
+// and the returned ones are what the API confirmed.
+export async function loadGaugeOffers({ quote, seeds, products, context, onList = () => {} }) {
   let answer = null;
   for (const seed of seeds.slice(0, 3)) {
     const line = { line: 'gauge-list', productId: seed.id, qty: 1, id_product_portion: seed.id_product_portion ?? null, shopping_context: context };
@@ -79,8 +81,14 @@ export async function loadGaugeOffers({ quote, seeds, products, context }) {
     const found = await acceptedEntries(others.map(product => ({ offer, product })), part => accepts(part, wholeLines)).catch(() => []);
     return { ...offer, whole: found.map(entry => Number(entry.product.id)) };
   };
+  const listed = checks.map(check => withPool(check.offer, check.entries));
+  onList(listed);
   // Usual case: one call confirms every offer.
-  if (!checks.length || await accepts(checks.flatMap(check => check.entries))) return Promise.all(checks.map(check => withWhole(withPool(check.offer, check.entries))));
+  const checked = !checks.length || accepts(checks.flatMap(check => check.entries));
+  const early = Promise.all(listed.map(withWhole));
+  early.then(onList);
+  if (await checked) return early;
+  await early; // never after the corrected list
   // Otherwise each offer apart. One that cannot be fully checked keeps its usual card: a partial list would count wrong.
   let calls = 30;
   const confirmed = [];

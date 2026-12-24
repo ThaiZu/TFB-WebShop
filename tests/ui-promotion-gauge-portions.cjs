@@ -35,6 +35,8 @@ async function run(browser, width) {
   const context = await browser.newContext({viewport:{width,height:900},isMobile:width<600,hasTouch:width<600,serviceWorkers:'block'});
   const page = await context.newPage();
   const errors = [], sent = [];
+  let checked;
+  const held = new Promise(resolve => { checked = resolve; }); // the long check of the offers
   page.setDefaultTimeout(7500);
   page.on('pageerror', error => errors.push(error.message));
   await context.route('**/*', async route => {
@@ -46,7 +48,8 @@ async function run(browser, width) {
     else if (url.pathname.endsWith('/products/available')) data = products;
     else if (url.pathname.endsWith('/config')) data = {fidelityTabEnabled:false};
     else if (url.pathname.endsWith('/privacy-config')) data = {schemaVersion:1,scope:'atelierby',policyVersion:'test',consentMode:'basic',choiceLifetimeMonths:6,status:'ready',policies:{},integrations:{}};
-    else if (url.pathname.endsWith('/cart/quote')) { const body = route.request().postDataJSON(); sent.push(body); data = quote(body); }
+    else if (url.pathname.endsWith('/cart/quote')) { const body = route.request().postDataJSON(); sent.push(body); data = quote(body);
+      if (body.products.some(line => line.line_key.startsWith('web-gauge-') && line.quantity === 5)) await held; }
     return route.fulfill({json:data});
   });
   const has = (selector, value) => page.waitForFunction(([s, v]) => [...document.querySelectorAll(s)].some(n => n.offsetParent && n.innerText.replace(/[\s\u00a0\u202f]+/g, ' ').trim() === v), [selector, value]);
@@ -61,6 +64,7 @@ async function run(browser, width) {
     // Every portion counts for what it is, and the long card is gone.
     for (const [index, progress] of [[2,'1/5'],[1,'2/5'],[0,'4/5']]) { await pick(index); await has('.pdm .ws-gauge__head span', progress); }
     await has('.pdm .ws-gauge__head strong', '4 + 1 offert');
+    checked(); // all of this without waiting for the check
     assert.equal(await page.locator('.pdm-promotion').count(), 0, 'the old card is replaced');
     assert.equal(await sheet.locator('.ws-gauge__products li').count(), 2, 'a quarter of the open cake can be the gift');
     // A whole cake, then a quarter: the quarter is free.

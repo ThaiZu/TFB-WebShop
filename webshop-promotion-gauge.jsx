@@ -14,9 +14,10 @@ export function useGaugeOffers({ enabled, contextKey, products, quote, context }
       .map(product => ({ id: product.id, id_product_portion: product.portionOptions?.[0]?.id_product_portion ?? null }));
     // The page comes first: the offers are read once it is idle.
     const timer = setTimeout(() => {
-      loadGaugeOffers({ quote: (basket, preview) => quote(basket, preview, controller.signal), seeds, products, context })
-        .then(offers => { if (!controller.signal.aborted) setState({ key, offers }); })
-        .catch(() => { if (!controller.signal.aborted) setState({ key, offers: NONE }); });
+      const show = offers => { if (!controller.signal.aborted) setState({ key, offers }); };
+      loadGaugeOffers({ quote: (basket, preview) => quote(basket, preview, controller.signal), seeds, products, context, onList: show })
+        .then(show)
+        .catch(() => {}); // not checked is not refused: a gauge already shown stays
     }, 300);
     return () => { clearTimeout(timer); controller.abort(); };
   }, [key]);

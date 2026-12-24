@@ -133,3 +133,28 @@ test('a cake sold only whole counts as bought once the API says so', async () =>
   const [kept] = await loadGaugeOffers({ quote: async (basket, preview) => { if (preview) return { promotion_suggestions: [portions] }; if (calls++) throw new Error('offline'); }, seeds: [{ id: 99 }], products, context: {} });
   assert.deepEqual([kept.pool.length, kept.whole], [3, []]);
 });
+test('the gauge does not wait for the check, which can only correct it', async () => {
+  const portions = suggestion({ trigger: { quantity: 1, quantity_unit: 'PIECE_FRACTION', any_portion: true } });
+  const products = [{ id: 10, cat: 5 }, { id: 11, cat: 5 }, { id: 12, cat: 5 }, { id: 13, cat: 5 }];
+  for (const bad of [null, 11]) {
+    const seen = [];
+    let release;
+    const held = new Promise(resolve => { release = resolve; });
+    const quote = async (basket, preview) => {
+      if (preview) return { promotion_suggestions: [portions] };
+      if (basket.length === 3) await held; // the long call, with every product of the offer
+      if (basket.some(item => item.productId === bad && item.qty === 5)) throw refused();
+    };
+    const loading = loadGaugeOffers({ quote, seeds: [{ id: 99 }], products, context: {}, onList: offers => seen.push(offers) });
+    await new Promise(resolve => setTimeout(resolve, 20));
+    assert.deepEqual(seen[0][0].pool.map(option => option.id_product), [10, 11, 12], 'shown at once');
+    assert.equal(gaugeState(seen[0][0], countForOffer(seen[0][0], [W(10)])).filled, 4);
+    assert.deepEqual(seen.at(-1)[0].whole, [13]);
+    release();
+    const [offer] = await loading, shown = seen.length;
+    assert.deepEqual(offer.pool.map(option => option.id_product), bad ? [10, 12] : [10, 11, 12]);
+    assert.deepEqual(offer.whole, bad ? [11, 13] : [13]);
+    await new Promise(resolve => setTimeout(resolve, 5));
+    assert.equal(seen.length, shown, 'nothing comes after the confirmed list');
+  }
+});
