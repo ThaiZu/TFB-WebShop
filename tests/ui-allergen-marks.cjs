@@ -114,6 +114,7 @@ async function run(browser, width) {
       const [icons, stepper] = ['.ws-diet-alert', '.ws-line__stepper'].map(name => node.querySelector(name).getBoundingClientRect());
       return icons.right <= stepper.x && Math.abs(icons.y + icons.height / 2 - stepper.y - stepper.height / 2) < 2;
     }), 'icons beside the quantity');
+    assert.equal(await line.locator('.ws-allergen-mark svg').first().evaluate(node => node.getBoundingClientRect().height), 14, 'smaller in the basket than the 18 px of the tiles');
     if (width < 1024) await page.locator('.ws-drawer__close:visible').first().click();
     await button.click();
     assert.equal(await tile('Œufs').getAttribute('aria-pressed'), 'true');
