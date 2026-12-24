@@ -58,6 +58,8 @@ test('an incomplete phone number is refused, a complete one is not', () => {
   assert.equal(quickValid(contact('470 12 34 5')), false);
   assert.equal(quickValid(contact('470 12 34 56')), true);
   assert.equal(phoneTooShort(contact('6 12 34 56 78', '+33')), false);
+  assert.equal(quickValid(contact('0470/12.34.56')), true, 'the usual Belgian spelling');
+  assert.equal(phoneTooShort(contact('0470/12.34')), true);
 });
 
 test('a change of day only takes out what the shop does not sell then', () => {

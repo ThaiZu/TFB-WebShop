@@ -40,6 +40,7 @@ import { availablePortions, basketProductUnits, stockMessageKey } from './websho
 import linkedOfficeIcon from './assets/icons/linked_office.svg';
 import noLinkedOfficeIcon from './assets/icons/no_linked_office.svg';
 import { isMenuUnavailable, menuAvailabilityKey } from './webshop-menu-availability.js';
+import { quoteProblem } from './webshop-quote-problem.js';
 import { menuStepRequired, menuLinePrice, menuStepExtras, menuStepPending } from './webshop-menu-price.js';
 import { PwaInstallPrompt } from './webshop-pwa-install.jsx';
 
@@ -4611,11 +4612,13 @@ function CheckoutWizard({ open, onClose, shop, mode, basket, quoteState, user, o
     <div className="ws-checkout__body"><p role={quoteState.status === 'error' ? 'alert' : 'status'}>{quoteState.status === 'error' ? wsMessage(quoteState.error) : t('ui.updatingPrices')}</p></div>
     <footer className="ws-checkout__foot"><button type="button" className="ws-btn-ghost" onClick={onClose}>{t('common.close2')}</button></footer>
   </aside>;
-  const unavailableMenu = isMenuUnavailable(quoteState.error);
+  const problem = quoteProblem(quoteState);
   const voucherDiscount = T.bon;
   const subtotal = T.sousTotal;
   const total = T.total;
 
+  // What the last payment attempt said about the voucher goes with it.
+  function changeVoucher(value) { setPayErr(null); setVoucherApplied(value); }
   // The account window shows the chosen time, so the customer sees that the order is kept.
   function openLogin(tab) {
     onLogin(tab, slot ? `${wsCap(wsLongDay(date))}, ${slot.label || slot}` : null);
@@ -4901,7 +4904,7 @@ function CheckoutWizard({ open, onClose, shop, mode, basket, quoteState, user, o
             shop={shop}
             shopId={shop && shop.id}
             voucherInput={voucherInput} setVoucherInput={setVoucherInput}
-            voucherApplied={voucherApplied} setVoucherApplied={setVoucherApplied}
+            voucherApplied={voucherApplied} setVoucherApplied={changeVoucher}
             voucherDiscount={voucherDiscount}
             customerId={user ? user.id : null}
           />
@@ -4919,11 +4922,17 @@ function CheckoutWizard({ open, onClose, shop, mode, basket, quoteState, user, o
       </div>
 
       <footer className="ws-checkout__foot">
-        {(unavailableMenu || payErr) && <div className="ws-checkout__pay-err" role="alert">{unavailableMenu ? t('menu.dateUnavailable') : wsMessage(payErr)}</div>}
+        {(problem || payErr) && <div className="ws-checkout__pay-err" role="alert">
+          <span>{wsMessage(problem ? problem.text : payErr)}</span>
+          {problem?.retry && <button type="button" className="ws-linkbtn" onClick={() => onQuoteChanged?.()}>{t('loyalty.retry')}</button>}
+          {/* The payment step already shows the code with its own remove button. */}
+          {problem?.voucher && current !== 'payment' && <button type="button" className="ws-linkbtn"
+            onClick={() => { changeVoucher(null); setVoucherInput(''); }}>{t('co.voucherOff')}</button>}
+        </div>}
         {current === 'payment' && paymentMethods.length === 0 && <div className="ws-checkout__pay-err" role="alert">{t('error.noPayments')}</div>}
         <div className="ws-checkout__foot-total">
           <span className="ws-checkout__foot-k">{t('sum.total')}</span>
-          <span className="ws-checkout__foot-v">{unavailableMenu ? '—' : wsCurrency(total)}</span>
+          <span className="ws-checkout__foot-v">{problem && quoteState.status !== 'voucherError' ? '—' : wsCurrency(total)}</span>
         </div>
         {step === 3 && orderNote.length > noteLimit && <p role="alert">{t('note.shorten',{limit:noteLimit})}</p>}
         {/* Signed out, the account step already shows its two buttons. */}
@@ -5297,7 +5306,6 @@ function CheckoutStep3({ quick, basket, subtotal, totaux, total, payment, setPay
   const { t } = wsUseT();
   const allowVoucher = !quick && shoppingContext?.mode !== 'office_offer';
   const voucherLoading = quoteState?.status === 'loading';
-  const voucherErr = quoteState?.status === 'error' ? quoteState.error : null;
   const displayRows = wsBasketDisplayRows(basket, quoteState?.quote || null);
   // paymentMethods vient du wizard (prop) : plus de second appel à /payment-methods.
   // Si le moyen sélectionné n'est plus proposé (profil/boutique), prendre le premier dispo.
@@ -5356,7 +5364,6 @@ function CheckoutStep3({ quick, basket, subtotal, totaux, total, payment, setPay
             <button type="button" className="ws-co-voucher__apply" onClick={() => applyVoucher()} disabled={!voucherInput.trim() || voucherLoading}>{voucherLoading ? '…' : t('co.apply')}</button>
           </div>
         )}
-        {voucherErr && <div className="ws-co-voucher__err">{wsMessage(voucherErr)}</div>}
 
       </div>}
 

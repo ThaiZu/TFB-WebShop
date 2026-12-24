@@ -15,7 +15,7 @@ const catalogue = [
 ];
 const launch = () => chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined,headless:true,args:['--no-sandbox']});
 
-async function shop(browser, {width,lang='fr',enabled=true,recommend=false,lost=false,expiry=false,redirect=false,recoverPayment=false,promotion=false,noteProducts=[11,12],todayOnly=[],shops=['Shop A']}) {
+async function shop(browser, {width,lang='fr',enabled=true,recommend=false,lost=false,expiry=false,redirect=false,recoverPayment=false,promotion=false,noteProducts=[11,12],todayOnly=[],shops=['Shop A'],quoteFault}) {
   const context = await browser.newContext({viewport:{width,height:890},isMobile:width<600,hasTouch:width<600,serviceWorkers:'block'});
   const page = await context.newPage();
   const calls = [], errors = [];
@@ -40,6 +40,8 @@ async function shop(browser, {width,lang='fr',enabled=true,recommend=false,lost=
       .filter(p=>!todayOnly.includes(p.id) || url.searchParams.get('date')===today)
       .map(p=>noteProducts.includes(p.id) ? {...p,order_note_enabled:1} : p);
     else if (path.endsWith('/cart/quote')) {
+      const fault = quoteFault && !body.promotion_preview_line_key && quoteFault(body,today);
+      if (fault) return fault==='offline' ? route.abort() : route.fulfill({status:400,json:{code:fault}});
       const items=body.products.map(line=>{
         const price=Number(catalogue.find(c=>c.id===line.id_product).webshop.price_gross);
         return {...line,total_gross_value_after_discount:price*line.quantity,unit_gross_price:price};

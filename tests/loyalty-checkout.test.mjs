@@ -1,3 +1,4 @@
+import { quoteProblem } from '../webshop-quote-problem.js';
 import { isMenuUnavailable } from '../webshop-menu-availability.js';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
@@ -26,7 +27,7 @@ function setup({method='voucher',rejectFirst=true}={}) {
   place:async payload=>{calls.push(JSON.parse(JSON.stringify(payload)));if(failure){const error=failure;failure=null;throw error;}return {orderRef:'WEB-TEST',total:method==='voucher'?0:1,paymentType:method,paymentStatus:method==='voucher'?'paid':'pending'};},
   pay:async ref=>{payments.push(ref);return {status:'paid'};}}};
  const clears=[];
- const context={useDietary:()=>({clear:()=>clears.push(true)}),isMenuUnavailable,React,useState,useEffect:()=>{},window,basketShoppingContext,normaliseShoppingContext,orderNoteRoom,orderNoteWithPregnancy,
+ const context={useDietary:()=>({clear:()=>clears.push(true)}),isMenuUnavailable,quoteProblem,React,useState,useEffect:()=>{},window,basketShoppingContext,normaliseShoppingContext,orderNoteRoom,orderNoteWithPregnancy,
   wsUseT:()=>({t:key=>key}),wsText:key=>key,wsMessage:v=>v,wsCurrency:String,wsNumber:String,
   wsQuoteTotals:q=>q?{bon:0,sousTotal:Number(q.totals.gross_after_discount),total:Number(q.totals.gross_after_discount)}:null,
   wsQuoteLineKey:line=>'web-'+line.line,wsCheckoutQuoteComparable:q=>q,wsSelectedAutomaticPromotionId:()=>null,wsTap:fn=>({onClick:fn}),usePaymentMethods:()=>[{id:'stripe',method:'stripe',family:'stripe',label:'Card'}],
@@ -85,7 +86,7 @@ test('checkout action handles click directly and reports stale pricing instead o
  assert.equal(button.props.ref,undefined,'Finalization must not depend on the touch-event suppression helper');
  h.props.quoteState={status:'loading',quote:h.props.quoteState.quote};
  h.find(action).props.onClick();
- assert.ok(h.find(node=>node.props.role==='alert'&&node.children.includes('error.quote')));
+ assert.ok(h.find(node=>node.props.role==='alert'&&JSON.stringify(node.children).includes('"error.quote"')));
  assert.equal(h.calls.length,0);
 });
 

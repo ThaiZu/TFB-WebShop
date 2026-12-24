@@ -113,7 +113,7 @@
   "WEBSHOP_PROMOTION_GROUP_INVALID": "error.promotionConditions",
   "WEBSHOP_MULTIPLE_PROMOTION_SELECTIONS": "error.promotionConditions",
   "WEBSHOP_PROMOTION_SELECTION_CONFLICT": "error.promotionConditions",
-  "WEBSHOP_SELECTED_PROMOTION_UNAVAILABLE": "error.promotionConditions",
+  "WEBSHOP_SELECTED_PROMOTION_UNAVAILABLE": "co.offerGone",
   "Stock non tenu : please debug.": "error.stock",
   "Order API is unavailable.": "error.orderUnavailable",
   "Suggestions unavailable": "error.service",

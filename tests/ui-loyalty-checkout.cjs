@@ -7,10 +7,10 @@ const local=process.env.CHECKOUT_LOCAL_URL||null;
 const pageData=(items,nextCursor=null)=>({status:'available',asOf:new Date().toISOString(),items,nextCursor});
 (async()=>{
  const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined,headless:true,args:['--no-sandbox','--host-resolver-rules=MAP webshop.tfbuddy.local 127.0.0.1']});
- try {for(const width of [1440,390]) {for(const scenario of (process.env.CHECKOUT_SCENARIOS||'none,reserved,expired,mismatch,optional,free,pickup,unavailable,mixed,invoice').split(',')) {
+ try {for(const width of [1440,390]) {for(const scenario of (process.env.CHECKOUT_SCENARIOS||'none,reserved,expired,mismatch,optional,free,voucherday,pickup,unavailable,mixed,invoice').split(',')) {
   const context=await browser.newContext({ignoreHTTPSErrors:true,viewport:{width,height:1000},isMobile:width<600,hasTouch:width<600,serviceWorkers:'block'});
   await context.addInitScript(()=>{const now=Date.now()-3600000;for(const [key,value] of [['ws.lang','pl'],['ws_auth_token','test-A'],['ws_auth_refresh_token','refresh-A']])sessionStorage.setItem('ws.session.v1:'+key,JSON.stringify({value,createdAt:now,expiresAt:now+43200000}));});
-  const errors=[],orders=[],quotes=[];let stripeCalls=0,rewardMode=['optional','free'].includes(scenario)?'ready':['pickup','unavailable','mixed'].includes(scenario)?'none':scenario;
+  const errors=[],orders=[],quotes=[];let stripeCalls=0,rewardMode=['optional','free','voucherday'].includes(scenario)?'ready':['pickup','unavailable','mixed'].includes(scenario)?'none':scenario;
   const loyaltyApi=require('./helpers/loyalty-api-fixture.cjs')({accessToken:'test-A',findVoucher:code=>code==='PERSONAL-4'?{name:'Personal bread'}:null});
   await context.route('**/*',async route=>{
    const req=route.request(),url=new URL(req.url());
@@ -27,8 +27,8 @@ const pageData=(items,nextCursor=null)=>({status:'available',asOf:new Date().toI
    else if(url.pathname.endsWith('/shops'))data=[{id:2,name:'Shop A',default_lang:'pl',languages:'pl,fr,nl',collect_enabled:1}];
    else if(url.pathname.endsWith('/products/available'))data=[{id:11,name:'Test bread',id_category:3,is_active:1,webshop_active:1,is_piece_based:1,click_and_collect:1,category:{id:3,name:'Bread',groups:[]},webshop:{price_gross:'10.00',allergen_codes:['eggs'],ingredients:''},portions:[],availability_periods:[],webshop_availability:{status:'not_enforced',inventory_enforced:false}}];
    else if(url.pathname.endsWith('/cart/quote')){
-    const p=req.postDataJSON();quotes.push(p);const discount=p.voucher_code?'10.00':'0.00',total=p.voucher_code?'0.00':'10.00';
-    data={items:p.products.map(line=>({...line,unit_gross_price:'10.00',total_gross_value_before_discount:'10.00',total_gross_value_after_discount:total,item_discount_value:discount})),shopping_context:p.shopping_context,billing:{mode:'person'},totals:{gross_before_discount:'10.00',gross_after_discount:total,discount},promotion_suggestions:[],...(p.voucher_code?{voucher:{code:p.voucher_code,valid:true,matches_cart:true}}:{})};
+    const p=req.postDataJSON();quotes.push(p);const matches=scenario!=='voucherday'||p.delivery_date===new Date().toLocaleDateString('sv-SE'),free=p.voucher_code&&matches,discount=free?'10.00':'0.00',total=free?'0.00':'10.00';
+    data={items:p.products.map(line=>({...line,unit_gross_price:'10.00',total_gross_value_before_discount:'10.00',total_gross_value_after_discount:total,item_discount_value:discount})),shopping_context:p.shopping_context,billing:{mode:'person'},totals:{gross_before_discount:'10.00',gross_after_discount:total,discount},promotion_suggestions:[],...(p.voucher_code?{voucher:{code:p.voucher_code,valid:true,matches_cart:matches}}:{})};
    }
    else if(url.pathname.endsWith('/availability/slots'))data=[{id:1,label:'15:00 – 15:30',capacity:30,current_orders:0,available:true}];
    else if(url.pathname.endsWith('/payment-methods'))data=scenario==='unavailable'?[]:scenario==='pickup'?[{method:'shop',family:'shop',label:'Pay at pickup'}]:[...(scenario==='mixed'?[{method:'shop',family:'shop',label:'Pay at pickup'}]:[]),{method:'stripe',family:'stripe',label:'Karta'}];
@@ -59,7 +59,7 @@ const pageData=(items,nextCursor=null)=>({status:'available',asOf:new Date().toI
    if(await page.locator('.ws-cookie-panel').count()){await page.locator('.ws-cookie-actions button').last().click();await page.locator('.ws-cookie-panel').waitFor({state:'detached'});}
    await page.locator('.ws-nav__avatar').waitFor({state:'attached'}).catch(async error=>{console.log({width,scenario,errors,auth:await page.evaluate(()=>({auth:!!window.WSAuth,token:!!window.WSSessionStorage?.getItem('ws_auth_token')}))});await page.screenshot({path:'/tmp/checkout-startup-stuck.png'});throw error;});
    await page.locator('.ws-tabbar__btn--loyalty').waitFor({state:'attached'});
-   if(scenario==='free') {
+   if(['free','voucherday'].includes(scenario)) {
     await page.locator(width<1024?'.ws-tabbar__btn--account':'.ws-nav__avatar').click();
     await page.getByRole('tab',{name:'Moje Vouchery',exact:true}).click();
     await page.locator('.ws-vouchers__item summary').filter({hasText:'Test bread'}).click();
@@ -85,6 +85,17 @@ const pageData=(items,nextCursor=null)=>({status:'available',asOf:new Date().toI
    if(width<1024)await page.locator('.ws-tabbar__btn--cart').click();
    await page.locator('.ws-basket:visible .ws-cta').click();
    const next=page.locator('.ws-checkout__foot-actions .ws-cta');
+   if(scenario==='voucherday'){
+    // The voucher stops matching on the new day: the checkout says so and lets it go.
+    await page.locator('.ws-checkout .ws-dayrow__change').click();
+    await page.locator('.ws-checkout .ws-daytile').nth(1).click();
+    const problem=page.locator('.ws-checkout__foot [role=alert]');
+    await problem.getByText(/^Voucher jest ważny/).waitFor();
+    assert.equal(await next.isDisabled(),true);
+    if(process.env.GUEST_SCREEN_DIR)await page.screenshot({path:`${process.env.GUEST_SCREEN_DIR}/voucher-${width}.png`,animations:'disabled'});
+    await problem.getByRole('button',{name:'Usuń voucher',exact:true}).click();
+    await problem.waitFor({state:'detached'});
+   }
    await page.getByText('15:00 – 15:30',{exact:true}).click().catch(async error=>{await page.screenshot({path:'/tmp/checkout-stuck.png'});console.log({width,mode,errors,checkout:await page.locator('.ws-checkout').innerText().catch(()=>null),button:await next.evaluate(el=>({disabled:el.disabled,conf:!!el.__wsTapConf,press:el.__wsTap})).catch(()=>null)});throw error;});await next.click();await next.click();
    if(!['unavailable','pickup'].includes(scenario))await page.locator('input[name=payment]:checked').waitFor({state:'attached'}).catch(async error=>{await page.screenshot({path:'/tmp/checkout-payment-stuck.png'});console.log({width,mode,errors,checkout:await page.locator('.ws-checkout').innerText().catch(()=>null),button:await next.evaluate(el=>({disabled:el.disabled,conf:!!el.__wsTapConf,press:el.__wsTap})).catch(()=>null)});throw error;});
    if(scenario==='none')await page.locator('.ws-co-summary__name .ws-diet-alert svg:has(title)').filter({hasText:/Jaja/}).first().waitFor();
@@ -125,7 +136,7 @@ const pageData=(items,nextCursor=null)=>({status:'available',asOf:new Date().toI
    assert.equal(await page.locator('input[name=payment][value=shop]').count(),0,'Paid goods never offer pickup payment');
    assert.equal(await pay.evaluate(node=>getComputedStyle(node).cursor),'not-allowed');
    assert.equal(orders.length,0);assert.equal(stripeCalls,0);
-  } else if(['none','optional','free','mixed','invoice'].includes(scenario)) {
+  } else if(['none','optional','free','voucherday','mixed','invoice'].includes(scenario)) {
    if(scenario==='mixed')assert.equal(await page.locator('input[name=payment][value=shop]').count(),0,'Old API pickup option is filtered out');
    await page.screenshot({path:`/tmp/fidelity-checkout-${scenario}-${width}.png`});
    if(scenario==='optional'){await pay.focus();await page.keyboard.press('Enter');}

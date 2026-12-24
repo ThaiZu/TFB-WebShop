@@ -1,5 +1,5 @@
 export function quickPhone({phone, phonePrefix}) {
-  const digits = phone.replace(/[\s().-]/g, '');
+  const digits = phone.replace(/[\s()./-]/g, '');
   return phonePrefix + (phonePrefix === '+39' ? digits : digits.replace(/^0+/, ''));
 }
 

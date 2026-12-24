@@ -1392,5 +1392,7 @@
   "promotion.gauge.freeMany": "{need} + {gift} offerts",
   "promotion.gauge.complete": "Compléter l’offre",
   "promotion.gauge.remove": "Retirer un {name}",
+  "co.offerGone": "Une offre du panier n’est plus valable. Changez de jour ou retirez-la du panier.",
+  "co.voucherOff": "Retirer le bon",
   "sum.promotion": "Promotion"
 }

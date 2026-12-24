@@ -1392,5 +1392,7 @@
   "promotion.gauge.freeMany": "{need} + {gift} gratis",
   "promotion.gauge.complete": "Aanbieding aanvullen",
   "promotion.gauge.remove": "Eén {name} minder",
+  "co.offerGone": "Een aanbieding in je winkelmandje is niet meer geldig. Kies een andere dag of verwijder ze.",
+  "co.voucherOff": "Bon verwijderen",
   "sum.promotion": "Promotie"
 }
