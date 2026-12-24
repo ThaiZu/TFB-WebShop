@@ -48,6 +48,7 @@ export default defineConfig(({ command, mode }) => {
     }
     next();
   };
+  const buildStamp = new Date().toISOString().slice(0, 16).replace('T', ' ') + ' UTC';
   const standaloneI18n = () => readFileSync(new URL('./webshop-i18n.jsx', import.meta.url), 'utf8').replace("import.meta.env.BASE_URL + 'locales/'", "new URL('locales/', document.currentScript.src).href");
   // Temporary local catalogue images. Preserve paths for the same deployment layout.
   const catalogueImages = {};
@@ -98,7 +99,7 @@ export default defineConfig(({ command, mode }) => {
   },
   // Tampon de build : affiché par ?tapdebug=1 et window.__WS_BUILD pour
   // savoir QUELLE version un téléphone sert réellement (cache SW vs code).
-  define: { __WS_POSTCODE_LOCALITIES__: JSON.stringify(postcodeLocalities), __WS_POLICY_CONTROLLER__: JSON.stringify(policyManifest.status === 'approved' ? policyManifest.controllerNotice : {}), __WS_PUBLIC_POLICIES__: JSON.stringify(policyManifest.status === 'approved'), __WS_POLICY_PREVIEW__: JSON.stringify(policyPreview), __WS_LOCAL_IMAGES__: JSON.stringify(catalogueImages), __WS_IMAGE_BASE__: JSON.stringify(base), __WS_API_BASE_URL__: JSON.stringify(browserApiBase), __WS_BUILD__: JSON.stringify(new Date().toISOString().slice(0, 16).replace('T', ' ') + ' UTC') },
+  define: { __WS_POSTCODE_LOCALITIES__: JSON.stringify(postcodeLocalities), __WS_POLICY_CONTROLLER__: JSON.stringify(policyManifest.status === 'approved' ? policyManifest.controllerNotice : {}), __WS_PUBLIC_POLICIES__: JSON.stringify(policyManifest.status === 'approved'), __WS_POLICY_PREVIEW__: JSON.stringify(policyPreview), __WS_LOCAL_IMAGES__: JSON.stringify(catalogueImages), __WS_IMAGE_BASE__: JSON.stringify(base), __WS_API_BASE_URL__: JSON.stringify(browserApiBase), __WS_BUILD__: JSON.stringify(buildStamp) },
   esbuild: {
     jsx: 'transform', // classic runtime → React.createElement (React injecté ci-dessous)
     jsxInject: "import React from 'react';import * as ReactDOM from 'react-dom/client';",
@@ -183,11 +184,10 @@ export default defineConfig(({ command, mode }) => {
         globIgnores: ['privacy-preview/**', 'privacy/**', 'assets/product_pictures/**', 'assets/category_icons/**', 'assets/season_icons/**'],
         importScripts: ['privacy-sw-cleanup.js'],
         cleanupOutdatedCaches: true,
-        // locales/<lang>.json is fetched with ?v=<build> so that a service worker
-        // from an EARLIER version (which does not ignore v) misses its stale copy
-        // and goes to the network. This worker ignores v: offline it still serves
-        // its own precached dictionary (same build), instead of failing.
-        ignoreURLParametersMatching: [/^utm_/, /^fbclid$/, /^v$/],
+        // locales/<lang>.json is fetched with ?v-<build>. A worker ignores only the
+        // parameter of its OWN build: offline it serves its precached dictionary, and
+        // a page from another build (new version, or a rollback) reaches the server.
+        ignoreURLParametersMatching: [/^utm_/, /^fbclid$/, new RegExp('^v-' + buildStamp.replace(/\W+/g, '-') + '$')],
         skipWaiting: true,
         clientsClaim: true,
         // PAS de fallback de navigation : le scope du SW couvre /webshop/* et

@@ -285,11 +285,10 @@
   const loadedLanguages = new Set();
   const pending = new Map();
   const localeBase = import.meta.env.BASE_URL + 'locales/';
-  // Build stamp on the dictionary URL: a service worker from an earlier version
-  // precached locales/<lang>.json under the bare URL and kept serving that old
-  // copy to the new bundle (new keys showed as raw keys). A versioned URL always
-  // reaches the server.
-  const localeVersion = (typeof __WS_BUILD__ !== 'undefined') ? '?v=' + encodeURIComponent(__WS_BUILD__) : '';
+  // Build stamp in the parameter NAME of the dictionary URL: the service worker of
+  // another version would otherwise serve its own precached copy to this bundle (new
+  // keys showed as raw keys). Each worker ignores only its own stamp (vite.config.js).
+  const localeVersion = (typeof __WS_BUILD__ !== 'undefined') ? '?v-' + __WS_BUILD__.replace(/\W+/g, '-') : '';
 
   function loadLanguage(lang) {
     if (loadedLanguages.has(lang)) return Promise.resolve(true);
