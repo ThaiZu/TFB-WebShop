@@ -72,7 +72,8 @@ const raw=()=>({id:11,name:'Office test cake',id_category:3,is_active:1,webshop_
   }
   assert.ok(Math.abs(menuBox.y+menuBox.height/2-modesBox.y-modesBox.height/2)<2,'Catalogues and fulfilment share one row');
   const manageBox=await page.locator('.ws-nav--A .ws-office-manage').boundingBox();
-  assert.ok(Math.abs(manageBox.x+manageBox.width-menuBox.x-menuBox.width)<2,'My offices is right aligned '+JSON.stringify({menuBox,manageBox}));
+  const langBox=await page.locator('.ws-nav--A .ws-nav__lang').boundingBox(),allergensBox=await page.locator('.ws-nav--A .ws-nav__allergens-btn').boundingBox();
+  assert.ok(langBox.x+langBox.width<=manageBox.x&&manageBox.x+manageBox.width<allergensBox.x,'My offices is the first icon after the language '+JSON.stringify({langBox,manageBox,allergensBox}));
   }else{
     const topBox=await page.locator('.ws-nav--A .ws-nav__left').boundingBox();
     assert.ok(modesBox.y>=topBox.y+topBox.height,'Fulfilment below shop and date');

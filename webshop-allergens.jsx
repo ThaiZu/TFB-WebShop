@@ -315,9 +315,9 @@
       >
         {/* Wheat-ear glyph from the design system, the canonical allergen pictogram */}
         {selected.length
-          ? selected.slice(0, 2).map(id => <AllergenIcon key={id} name={id} size={18} strokeWidth={1.6}/>)
-          : <AllergenIcon name="gluten" size={16} strokeWidth={1.6} title={t('allergen.title2', 'Allergènes')}/>}
-        {selected.length > 2 && <span>+{selected.length - 2}</span>}
+          ? <AllergenIcon name={selected[0]} size={20} strokeWidth={1.6}/>
+          : <AllergenIcon name="gluten" size={20} strokeWidth={1.6} title={t('allergen.title2', 'Allergènes')}/>}
+        {selected.length > 1 && <span className="ws-nav__count">{selected.length}</span>}
       </button>
     );
   }

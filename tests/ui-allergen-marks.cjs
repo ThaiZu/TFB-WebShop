@@ -58,7 +58,8 @@ async function run(browser, width) {
     assert.equal(await marks.count(), 2);
     assert.match(await page.locator('.ws-card', {hasText:'Brioche'}).locator('.ws-card__allergens').getAttribute('aria-label'), /^Contient Lait\. Allergènes/);
     assert.equal(await page.locator('.ws-diet-alert').count(), 0, 'icons only, no text');
-    assert.equal(await button.locator('svg').count(), 2);
+    assert.equal(await button.locator('svg').count(), 1, 'one drawing, then how many');
+    assert.equal(await button.locator('.ws-nav__count').innerText(), '2');
     assert.match(await button.getAttribute('aria-label'), /Sésame, Lait/);
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'no page overflow');
     // An allergen that no product contains changes nothing in the list either.

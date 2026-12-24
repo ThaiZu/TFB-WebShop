@@ -38,8 +38,6 @@ import { OfficeMembershipModal } from './webshop-office-membership.jsx';
 import { OfficeDeliveryModal } from './webshop-office-delivery.jsx';
 import { createPortal } from 'react-dom';
 import { availablePortions, basketProductUnits, stockMessageKey } from './webshop-stock.js';
-import linkedOfficeIcon from './assets/icons/linked_office.svg';
-import noLinkedOfficeIcon from './assets/icons/no_linked_office.svg';
 import { isMenuUnavailable, menuAvailabilityKey } from './webshop-menu-availability.js';
 import { quoteProblem } from './webshop-quote-problem.js';
 import { menuStepRequired, menuLinePrice, menuStepExtras, menuStepPending } from './webshop-menu-price.js';
@@ -320,6 +318,7 @@ const ICONS = {
   cal:     <><rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/></>,
   search:  <><circle cx="11" cy="11" r="6"/><path d="M16 16l4 4"/></>,
   user:    <><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0116 0"/></>,
+  office:  <path d="M4 20V7l7-3v16M11 10h9v10M3 20h18M14.5 13.5h1.5M14.5 16.5h1.5M7 9.5h1M7 13h1"/>,
   bag:     <><path d="M6 7h12l-1 13H7L6 7z"/><path d="M9 7a3 3 0 016 0"/></>,
   pin:     <><path d="M12 21s-7-6-7-11a7 7 0 0114 0c0 5-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></>,
   shop:    <><path d="M4 9l1.5-4h13L20 9"/><path d="M4 9v11h16V9"/><path d="M9 13h6v7H9z"/></>,
@@ -2670,7 +2669,7 @@ function wsUseFitUnderLogo(logoRef, labelRef, text) {
 }
 
 function NavbarA({ shop, mode, onMode, onSwitchShop, cartCount, date, onDate, user, onAccount, onAllergens, loyaltyEnabled, onLoyalty, activeVoucher, newVouchers,
-                   collectCutoffPassed, collectCutoffLabel, deliveryCutoffPassed, deliveryCutoffLabel, minLeadDays, officeMenus, productSearch, searchToggle }) {
+                   collectCutoffPassed, collectCutoffLabel, deliveryCutoffPassed, deliveryCutoffLabel, minLeadDays, officeMenus, officeButton, productSearch, searchToggle }) {
   const { t } = wsUseT();
   const shopShortName = wsShopShortName(shop.name);
   const logoRef = React.useRef(null), shopNameRef = React.useRef(null);
@@ -2694,21 +2693,20 @@ function NavbarA({ shop, mode, onMode, onSwitchShop, cartCount, date, onDate, us
       </div>
       <div className="ws-nav__right">
         {window.LangChip && <window.LangChip className="ws-nav__lang" />}
+        {officeButton}
         {searchToggle}
         <AllergenButton onClick={onAllergens}/>
         {loyaltyEnabled && <button type="button" className="ws-nav__icon ws-nav__loyalty" aria-label={t('loyaltyWallet.open')} title={activeVoucher ? `${t('loyaltyWallet.open')} · ${t('vouchers.active')}` : t('loyaltyWallet.open')} aria-haspopup="dialog" onClick={onLoyalty}>
           <LoyaltyCardIcon size={22} active={!!activeVoucher} updated={newVouchers}/>
         </button>}
-        <button className="ws-nav__icon" aria-label={t('nav.accountAria')} onClick={onAccount}>
+        <button className={`ws-nav__icon${user ? ' is-on' : ''}`} aria-label={t('nav.accountAria')} onClick={onAccount}>
           {user
             ? <span className="ws-nav__avatar" aria-hidden="true">{user.firstName?.[0] || user.email?.[0]?.toUpperCase() || '·'}</span>
-            : <Pict d={ICONS.user} s={15}/>}
+            : <Pict d={ICONS.user} s={20}/>}
         </button>
-        <button className={`ws-nav__icon ws-nav__cart${cartCount > 0 ? ' ws-nav__cart--full' : ''}`} aria-label={t('nav.cartAria')}>
-          <span className="ws-nav__cart-ico">
-            <Pict d={ICONS.bag} s={17}/>
-            {cartCount > 0 && <span className="ws-nav__cart-badge">{cartCount}</span>}
-          </span>
+        <button className={`ws-nav__icon ws-nav__cart${cartCount > 0 ? ' is-on' : ''}`} aria-label={t('nav.cartAria')}>
+          <Pict d={ICONS.bag} s={20}/>
+          {cartCount > 0 && <span className="ws-nav__count">{cartCount}</span>}
         </button>
       </div>
       <div className="ws-nav__ordering">
@@ -7131,7 +7129,9 @@ function ShopFrame({ variant }) {
   const menuOffices = mode === 'delivery' && userOffice
     ? officeMemberships.filter(office => Number(office.id) === Number(userOffice.id))
     : [];
-  const officeMenus = user ? (<div className="ws-office-menus" aria-label={t('officeAccess.title')}>
+  const officeButton = user && allowOfficeLinking ? <button type="button" className={`ws-nav__icon ws-office-manage${hasOfficeMembership ? ' is-linked' : ''}`}
+    aria-label={t('officeAccess.manage')} title={t('officeAccess.manage')} onClick={() => setOfficeAccessOpen(true)}><Pict d={ICONS.office} s={20}/></button> : null;
+  const officeMenus = menuOffices.length ? (<div className="ws-office-menus" aria-label={t('officeAccess.title')}>
               <div className="ws-office-menu-links">
               {menuOffices.map(office => <React.Fragment key={office.id}>
                 <button type="button" className="ws-office-catalog-button" aria-label={t('officeAccess.catalogue', { name: office.name })} title={office.name} aria-pressed={browseContext.mode === 'office_catalog' && Number(browseContext.office_id) === Number(office.id)} onClick={() => browseOfficeMenu({ mode: 'office_catalog', office_id: office.id })}>
@@ -7139,7 +7139,7 @@ function ShopFrame({ variant }) {
                 </button>
                 {(office.offers || []).map(offer => <button type="button" key={offer.id} aria-pressed={browseContext.mode === 'office_offer' && Number(browseContext.offer_id) === Number(offer.id)} onClick={() => browseOfficeMenu({ mode: 'office_offer', office_id: office.id, offer_id: offer.id })}>{t('officeAccess.offer', { name: offer.name })}</button>)}
               </React.Fragment>)}
-              </div>{allowOfficeLinking && <button type="button" className="ws-office-manage" onClick={() => setOfficeAccessOpen(true)}><img className={hasOfficeMembership ? 'is-linked' : undefined} src={hasOfficeMembership ? linkedOfficeIcon : noLinkedOfficeIcon} alt="" aria-hidden="true"/><span>{t('officeAccess.manage')}</span></button>}
+              </div>
             </div>) : null;
   return (
     <DietaryProvider shopId={shopId} clientId={user?.id} products={allProducts}>
@@ -7152,14 +7152,14 @@ function ShopFrame({ variant }) {
                if (mobileSearchOpen) setProductQuery('');
                setMobileSearchOpen(!mobileSearchOpen);
              }}><Pict d={ICONS.search} s={20}/></button>}
-           officeMenus={officeMenus} shop={shop} mode={mode} onMode={handleMode} onSwitchShop={openShopSwitcher}
+           officeMenus={officeMenus} officeButton={officeButton} shop={shop} mode={mode} onMode={handleMode} onSwitchShop={openShopSwitcher}
            cartCount={cartCount} date={date} onDate={handleDate} user={user} onAccount={handleAccount}
            loyaltyEnabled={loyaltyEnabled} onLoyalty={handleLoyalty} activeVoucher={!!activeVoucher} newVouchers={voucherNotifications.hasUnread}
            onAllergens={() => setAllergensOpen(true)}
            collectCutoffPassed={collectCutoffPassed} collectCutoffLabel={collectCutoffLabel}
            deliveryCutoffPassed={deliveryCutoffPassed} deliveryCutoffLabel={deliveryCutoffLabel}
            minLeadDays={minLeadDays}/>
-      {variant !== 'A' && officeMenus}
+      {variant !== 'A' && <>{officeMenus}{officeButton}</>}
       {sessionRestored && <StripeReturnDialog key={user?.id} signedIn={!!user} shops={shops} onRecover={openRecovery}/>}
       {user?.activationRequired === true && <aside className="ws-activation-banner" role="status">
         <span>{t('activation.accountWarning')}</span>

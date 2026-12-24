@@ -209,53 +209,9 @@ body { background: var(--color-bg); }
   }
   .ws .ws-nav.ws-nav--A .ws-office-menus { order: 5; flex: 0 0 auto; }
   .ws .ws-nav.ws-nav--A .ws-product-search--desktop { min-width: 160px; }
-  .ws .ws-nav.ws-nav--A .ws-office-menus .ws-office-manage {
-    height: 44px; padding: 0 12px; border-radius: 10px;
-    border: 0; background: transparent;
-  }
-  .ws .ws-nav.ws-nav--A .ws-office-menus .ws-office-manage:hover { background: var(--color-bg-secondary); }
-  /* Office access keeps its label for screen readers; the header shows the icon only. */
-  .ws .ws-nav.ws-nav--A .ws-office-menus .ws-office-manage span {
-    position: absolute; width: 1px; height: 1px; overflow: hidden;
-    clip: rect(0 0 0 0); white-space: nowrap;
-  }
-
   /* Right group */
-  .ws .ws-nav.ws-nav--A .ws-nav__right { order: 6; margin-left: auto; gap: 4px; flex: 0 0 auto; }
-  .ws .ws-nav.ws-nav--A .ws-nav__icon {
-    height: 44px; min-width: 40px; padding: 0 10px;
-    border-radius: 10px; border: 0; background: transparent;
-    color: var(--color-text);
-  }
-  .ws .ws-nav.ws-nav--A .ws-nav__icon:hover { background: var(--color-bg-secondary); }
+  .ws .ws-nav.ws-nav--A .ws-nav__right { order: 6; margin-left: auto; flex: 0 0 auto; }
   .ws .ws-nav.ws-nav--A .ws-nav__lang { height: 44px; }
-  /* Avatar and cart sized like the other header icons (40 px hit area, ~20-32 px visual). */
-  .ws .ws-nav.ws-nav--A .ws-nav__icon:has(.ws-nav__avatar) { padding: 0 4px; min-width: 40px; }
-  .ws .ws-nav.ws-nav--A .ws-nav__avatar {
-    width: 34px; height: 34px;
-    border: 0; box-shadow: none;
-    background: var(--color-primary); color: #fff;
-    font-size: 13px; font-weight: 500;
-  }
-  .ws .ws-nav.ws-nav--A .ws-nav__cart {
-    width: 40px; height: 44px; min-width: 40px; padding: 0;
-    display: inline-flex; align-items: center; justify-content: center;
-    border-radius: 10px; border: 0; background: transparent;
-    color: var(--color-text);
-    transition: background .3s, color .3s;
-  }
-  .ws .ws-nav.ws-nav--A .ws-nav__cart:hover { background: var(--color-bg-secondary); }
-  .ws .ws-nav.ws-nav--A .ws-nav__icon.ws-nav__cart.ws-nav__cart--full {
-    width: 34px; height: 34px; min-width: 34px; min-height: 34px; max-height: 34px; aspect-ratio: 1;
-    flex: 0 0 34px; align-self: center; margin: 0 3px; border-radius: 8px;
-    background: var(--color-primary); color: #fff;
-  }
-  .ws .ws-nav.ws-nav--A .ws-nav__cart--full svg { width: 18px; height: 18px; }
-  .ws .ws-nav.ws-nav--A .ws-nav__cart .ws-nav__cart-badge {
-    top: -13px; right: -14px; min-width: 16px; height: 16px; padding: 0 4px;
-    border-radius: 5px; border-width: 1px; font-size: 10px;
-  }
-  .ws .ws-nav.ws-nav--A .ws-nav__cart--full:hover { background: var(--color-primary-hover); }
 }
 /* Medium desktop: shorter controls so the cart never leaves the row. */
 @media (min-width: 768px) and (max-width: 1500px) {
@@ -267,17 +223,46 @@ body { background: var(--color-bg); }
   .ws .ws-nav.ws-nav--A .ws-mode .ws-mode__lbl-full { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
   .ws .ws-nav.ws-nav--A .ws-mode { padding: 0 14px; }
 }
-.ws-nav__cart-ico { position: relative; display: inline-flex; }
-.ws-nav__cart .ws-nav__cart-badge {
-  position: absolute; top: -9px; right: -11px; left: auto;
-  min-width: 20px; height: 20px; padding: 0 5px;
-  border-radius: 6px;
-  background: var(--color-secondary); color: var(--color-on-abricot);
-  border: 1.5px solid var(--color-primary);
-  font-size: 11px; font-weight: 500; line-height: 1;
-  display: flex; align-items: center; justify-content: center;
+/* Header icons: office, search, allergens, loyalty card, account and cart are the same rounded square,
+   at the same distance, with a drawing of the same size (approved 24/12/2026).
+   Beige; bordeaux when signed in, filled or chosen; apricot for a linked office. */
+.ws .ws-nav.ws-nav--A { --ws-nav-tile: 44px; }
+@media (min-width: 768px) { .ws .ws-nav.ws-nav--A { --ws-nav-tile: 50px; } }
+.ws .ws-nav.ws-nav--A .ws-nav__right { gap: 10px; }
+/* The empty room around « FR » gives the icons their space, so the search field keeps its width. */
+@media (min-width: 768px) { .ws .ws-nav.ws-nav--A .ws-nav__right .ws-nav__lang { margin: 0 -8px 0 -10px; } }
+.ws .ws-nav.ws-nav--A .ws-nav__right .ws-nav__icon {
+  position: relative; flex: 0 0 auto;
+  width: var(--ws-nav-tile); height: var(--ws-nav-tile); min-height: 0; padding: 0;
+  border: 0; border-radius: 10px;
+  background: var(--color-bg-secondary); color: var(--color-text);
+  cursor: pointer; transition: background .2s;
 }
-/* Empty cart: no badge, outlined button. Full cart: bordeaux fill + count. */
+.ws .ws-nav.ws-nav--A .ws-nav__right .ws-nav__icon > svg,
+.ws .ws-nav.ws-nav--A .ws-nav__right .ws-loyalty-shortcut__card { width: 25px; height: 25px; flex: none; stroke-width: 1.7; }
+.ws .ws-nav.ws-nav--A .ws-nav__right .ws-office-manage.is-linked { background: var(--color-secondary); color: var(--color-on-abricot); }
+.ws .ws-nav.ws-nav--A .ws-nav__right .ws-nav__icon.is-on { background: var(--color-primary); color: #fff; }
+@media (hover: hover) {
+  .ws .ws-nav.ws-nav--A .ws-nav__right .ws-nav__icon:hover { background: var(--color-bg); }
+  .ws .ws-nav.ws-nav--A .ws-nav__right .ws-office-manage.is-linked:hover { background: color-mix(in srgb, var(--color-secondary) 88%, var(--color-on-abricot)); }
+  .ws .ws-nav.ws-nav--A .ws-nav__right .ws-nav__icon.is-on:hover { background: var(--color-primary-hover); }
+}
+.ws .ws-nav.ws-nav--A .ws-nav__avatar {
+  width: auto; height: auto; border: 0; border-radius: 0; background: none; color: inherit;
+  font: 600 20px/1 var(--font-ui); letter-spacing: 0;
+}
+/* How many: products in the cart, allergens chosen. */
+.ws-nav--A .ws-nav__count {
+  position: absolute; top: -6px; right: -6px; z-index: 1;
+  display: grid; place-items: center; box-sizing: border-box;
+  min-width: 21px; height: 21px; padding: 0 5px;
+  border: 1px solid var(--color-primary); border-radius: 6px;
+  background: var(--color-surface); color: var(--color-primary);
+  font: 600 11px/1 var(--font-ui);
+}
+.ws-nav--A .ws-nav__loyalty .ws-loyalty-shortcut__badge { top: -6px; right: -6px; border-radius: 6px; }
+.ws-nav--A .ws-nav__loyalty .ws-loyalty-shortcut__badge svg { width: 13px; height: 13px; }
+.ws-nav--A .ws-nav__loyalty .ws-loyalty-shortcut__notice { top: -6px; left: -6px; border-radius: 6px; }
 @media (max-width: 767px) {
   .ws-nav--A .ws-nav__brandblock { display: contents; }
   .ws-nav--A .ws-nav__logo { display: none; }
@@ -1454,11 +1439,8 @@ body { background: var(--color-bg); }
 /* 10 · Shop choice: the kicker repeated the title word for word */
 .ws-shopselect__kicker { display: none; }
 
-/* 11 · Header icon buttons: one treatment, one stroke weight */
-.ws .ws-nav--A .ws-nav__icon svg { stroke-width: 1.8; }
-.ws .ws-nav .ws-nav__loyalty { background: transparent; color: var(--color-primary); }
-.ws .ws-nav .ws-nav__loyalty:hover { background: var(--color-bg-secondary); }
-.ws .ws-nav--A .ws-langchip__btn { height: 44px; padding: 0 12px; border: 0; border-radius: 10px; background: transparent; font-size: 13px; font-weight: 500; letter-spacing: .06em; }
+/* 11 · Header language */
+.ws .ws-nav--A .ws-langchip__btn { height: 44px; padding: 0 10px; border: 0; border-radius: 10px; background: transparent; font-size: 13px; font-weight: 500; letter-spacing: .06em; }
 .ws .ws-nav--A .ws-langchip__btn:hover { background: var(--color-bg-secondary); }
 
 /* 12 · Login: Email / Téléphone is a light switch, not a second big tab bar */
@@ -1668,20 +1650,6 @@ body { background: var(--color-bg); }
 }
 .ws-odm__titles:not(:has(.ws-odm__intro)) { align-self: center; padding-top: 0; }
 
-/* Header (desktop): every icon drawn at the same 18 px, every button the same 40 × 44 hit area;
-   avatar and full cart share the same 34 px shape. */
-@media (min-width: 768px) {
-  .ws .ws-nav.ws-nav--A .ws-nav__right .ws-nav__icon,
-  .ws .ws-nav.ws-nav--A .ws-office-menus .ws-office-manage { min-width: 40px; height: 44px; padding: 0 10px; }
-  .ws .ws-nav.ws-nav--A .ws-nav__right .ws-nav__icon svg,
-  .ws .ws-nav.ws-nav--A .ws-office-menus .ws-office-manage img {
-    width: 18px; height: 18px; min-width: 18px; flex: 0 0 18px;
-  }
-  .ws .ws-nav.ws-nav--A .ws-nav__right .ws-nav__icon:has(.ws-nav__avatar) { padding: 0 3px; }
-  .ws .ws-nav.ws-nav--A .ws-nav__right .ws-nav__icon.ws-nav__cart { padding: 0; }
-  .ws .ws-nav.ws-nav--A .ws-nav__right .ws-nav__icon.ws-nav__cart.ws-nav__cart--full { height: 34px; min-width: 34px; }
-}
-
 /* Checkout · payment step · invoice block (option 2 « liste simple », 27/11/2026):
    no panel and no fieldset frame; the two choices are rows of one white card. */
 .ws-checkout .ws-b2b { margin-top: 18px; padding: 0; gap: 12px; border: 0; border-radius: 0; background: none; }
@@ -1806,16 +1774,6 @@ body { background: var(--color-bg); }
 @media (min-width: 768px) { .ws-policy-footer { max-width: 420px; margin: 32px auto 0; } }
 @media (prefers-reduced-motion: reduce) { .ws-policy-drop__chev { transition: none; } }
 
-/* Header (desktop): the « linked office » badge is a filled abricot circle with a small building.
-   At 18 px the building was a speck; at 30 px the circle matches the 34 px avatar and the building
-   reads as large as the other 18 px icons. The bare « no office » icon stays at 18 px. */
-@media (min-width: 768px) {
-  .ws .ws-nav.ws-nav--A .ws-office-menus .ws-office-manage img.is-linked {
-    width: 30px; height: 30px; min-width: 30px; flex: 0 0 30px;
-  }
-  .ws .ws-nav.ws-nav--A .ws-office-menus .ws-office-manage:has(img.is-linked) { padding: 0 5px; }
-}
-
 /* =========================================================================
    AUDIT 2 (28/11/2026) — block A + points 8–18, 19, 20, 22, 25
    ========================================================================= */
@@ -1882,8 +1840,7 @@ body { background: var(--color-bg); }
 .ws-acc2__sidefoot .ws-acc__logout { color: var(--color-text); }
 .ws .ws-acc__inv-cancel { color: var(--color-text-muted); }
 
-/* 9 · Abricot is the office-delivery colour only: cart count and Bingo rewards go neutral. */
-.ws-nav__cart .ws-nav__cart-badge { background: var(--color-surface); color: var(--color-primary); }
+/* 9 · Abricot is the office-delivery colour only: Bingo rewards go neutral. */
 
 /* 10 · One selection style per kind of control.
    Segmented controls on a beige track: white segment, bordeaux text, soft shadow. */
