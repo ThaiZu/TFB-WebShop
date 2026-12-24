@@ -4566,6 +4566,12 @@ function CheckoutWizard({ open, onClose, shop, mode, basket, quoteState, user, o
     }
   }, [open]);
 
+  // An empty basket gets no quote, so the checkout would wait for prices forever. An order
+  // being sent, or whose answer was lost, keeps its screen.
+  useEffect(() => {
+    if (open && !basket.length && !pendingOrder && !paying) onClose();
+  }, [open, basket.length, pendingOrder, paying]);
+
   // Moyens de paiement : chargés ICI, AVANT tout return conditionnel, un hook
   // placé après « if (!open) return null » change le nombre de hooks entre deux
   // rendus, ce que React refuse (écran blanc à l'ouverture du tunnel).
