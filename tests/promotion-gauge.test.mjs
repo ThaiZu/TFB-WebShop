@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { gaugeCandidates, acceptedEntries, loadGaugeOffers, countForOffer, gaugeState, basketGauge, promotionSaving, offerLabel, optionKey } from '../webshop-promotion-gauge.js';
+import { gaugeCandidates, acceptedEntries, loadGaugeOffers, countForOffer, gaugeState, basketGauge, promotionSaving, offerLabel, optionKey, offerCovers } from '../webshop-promotion-gauge.js';
 
 const suggestion = (over = {}) => ({ id_promotion: 2, name: '4 Quarts + 1', promotion_type: 'BUY_X_GET_Y', is_available: true, minimum_receipt_gross: null,
   trigger: { quantity: 4, quantity_unit: 'ITEM' }, reward: { delivery_mode: 'IMMEDIATE', type: 'FREE', quantity: 1 },
@@ -12,7 +12,7 @@ const refused = () => Object.assign(new Error('x'), { code: 'WEBSHOP_PROMOTION_G
 
 test('only item-count offers with an immediate reward get a gauge', () => {
   assert.equal(offer.size, 5);
-  for (const over of [{ promotion_type: 'BUNDLE_PROMOTION' }, { trigger: { quantity: 1, quantity_unit: 'PIECE_FRACTION' } }, { is_available: false },
+  for (const over of [{ promotion_type: 'BUNDLE_PROMOTION' }, { trigger: { quantity: 1, quantity_unit: 'PIECE_FRACTION', any_portion: false } }, { trigger: { quantity: 0.5, quantity_unit: 'PIECE_FRACTION', any_portion: true } }, { is_available: false },
     { reward: { delivery_mode: 'VOUCHER', type: 'FREE', quantity: 1 } }, { minimum_receipt_gross: '20.00' }, { reward_options: [] }, { trigger: { quantity: 1.5, quantity_unit: 'ITEM' } }]) {
     assert.deepEqual(gaugeCandidates([suggestion(over)]), [], JSON.stringify(over));
   }
@@ -91,4 +91,45 @@ test('labels', () => {
   const t = (key, values) => `${key}:${values.need}+${values.gift}`;
   assert.equal(offerLabel(offer, t), 'promotion.gauge.freeOne:4+1');
   assert.equal(offerLabel({ ...offer, free: false, name: '2 Cookies !' }, t), '2 Cookies');
+});
+// The live shops sell « 4 quarters + 1 » as « one whole cake in any portions, then a quarter ».
+const [parts] = gaugeCandidates([suggestion({ trigger: { quantity: 1, quantity_unit: 'PIECE_FRACTION', any_portion: true } })]);
+const W = (id, qty = 1) => line(id, null, qty, { portion: 'entier' }), H = (id, qty = 1) => line(id, 100 + id, qty, { portion: 'demi' }), Q = (id, qty = 1) => line(id, id - 9, qty, { portion: 'quart' });
+test('a whole cake in any portions is counted in quarters', () => {
+  assert.deepEqual([parts.need, parts.gift, parts.size], [4, 1, 5]);
+  assert.ok(offerCovers(parts, 10, null) && offerCovers(parts, 10, 110) && offerCovers(parts, 10, 1));
+  assert.ok(!offerCovers(parts, 99, null));
+  assert.ok(offerCovers(offer, 10, 1) && !offerCovers(offer, 10, null), 'an offer counted in items keeps its exact portions');
+  const { trigger, reward, ...rest } = suggestion({ trigger: { quantity: 1, quantity_unit: 'PIECE_FRACTION', any_portion: true } });
+  assert.deepEqual(gaugeCandidates([{ ...rest, trigger, reward, reward_options: [{ id_product: 10, id_product_portion: 1, product_portion_type: 'ONE_QUARTER' }, { id_product: 11, id_product_portion: null }] }]), [], 'mixed rewards keep the card');
+});
+test('the portion gauge follows the answers read on the live API', () => {
+  // [basket, times the API gave the reward, what the gauge shows out of 5]
+  for (const [lines, filled] of [
+    [[Q(10, 5)], 5], [[Q(10, 4)], 4], [[Q(10, 2), Q(11, 2), Q(12)], 5], [[W(10)], 4], [[W(10), Q(11)], 5], [[H(10, 2), Q(11)], 5],
+    [[H(10), H(11), Q(12)], 5], [[H(10), Q(11, 2), Q(12)], 5], [[H(10), Q(11, 3)], 5], [[H(10, 3), Q(10)], 2], [[W(10, 2)], 4],
+    [[W(10, 2), Q(10, 2)], 5], [[W(10, 2), Q(10)], 4], [[Q(10, 10)], 5], [[W(10), Q(10, 5)], 4], [[Q(10, 9)], 4], [[W(10), Q(10, 4)], 3],
+    [[H(10)], 2], [[H(10, 3)], 4], [[], 0], [[W(99)], 0],
+  ]) assert.equal(gaugeState(parts, countForOffer(parts, lines)).filled, filled, JSON.stringify(lines.map(l => [l.productId, l.portion, l.qty])));
+});
+test('a cake sold only whole counts as bought once the API says so', async () => {
+  const portions = suggestion({ trigger: { quantity: 1, quantity_unit: 'PIECE_FRACTION', any_portion: true } });
+  const products = [{ id: 10, cat: 5 }, { id: 11, cat: 5 }, { id: 12, cat: 5 }, { id: 13, cat: 5 }, { id: 14, cat: 5 }, { id: 15, cat: 6 }];
+  const asked = [];
+  const quote = async (basket, preview) => {
+    if (preview) return { promotion_suggestions: [portions] };
+    asked.push(basket);
+    if (basket.some(item => item.productId === 14)) throw refused();
+  };
+  const [found] = await loadGaugeOffers({ quote, seeds: [{ id: 99 }], products, context: {} });
+  assert.deepEqual(found.whole, [13], '14 is refused, 15 is in another category');
+  assert.deepEqual(asked[1].filter(item => item.productId === 13).map(item => [item.qty, item.id_product_portion]), [[1, null]]);
+  assert.ok(asked[1].filter(item => item.productId === 10).every(item => item.qty === 1 && item.id_product_portion === 1), 'with one offered portion');
+  assert.equal(gaugeState(found, countForOffer(found, [W(13)])).filled, 4);
+  assert.equal(gaugeState(found, countForOffer(found, [W(13), Q(10)])).filled, 5);
+  assert.equal(countForOffer(found, [W(14)]), 0);
+  // A failed call leaves the offer as it is.
+  let calls = 0;
+  const [kept] = await loadGaugeOffers({ quote: async (basket, preview) => { if (preview) return { promotion_suggestions: [portions] }; if (calls++) throw new Error('offline'); }, seeds: [{ id: 99 }], products, context: {} });
+  assert.deepEqual([kept.pool.length, kept.whole], [3, []]);
 });

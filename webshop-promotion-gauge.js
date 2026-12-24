@@ -1,19 +1,32 @@
 // « Buy X, get Y » offers shown as a gauge. The browser only counts products: which
 // products belong to an offer, and every discount, are confirmed by the quote API.
+import { portionTypes } from './webshop-catalog-adapter.js';
+import { portionFactors } from './webshop-stock.js';
+
 export const optionKey = (id, portion) => `${Number(id)}-${portion == null ? 0 : Number(portion)}`;
 const lineKey = line => optionKey(line.productId, line.id_product_portion);
 const whole = value => Number.isInteger(Number(value)) && Number(value) > 0 ? Number(value) : 0;
 
+// « One whole cake in any portions, then a quarter » is counted in the offered portion: the part of
+// a whole it stands for, or 0 when the offer is another one or gives several kinds of portions.
+function offeredShare(item) {
+  const types = new Set((item.reward_options || []).map(option => option.product_portion_type || 'WHOLE'));
+  if (item.trigger?.quantity_unit !== 'PIECE_FRACTION' || item.trigger.any_portion !== true || types.size !== 1) return 0;
+  const [type] = types;
+  return type === 'WHOLE' ? 1 : portionFactors[portionTypes[type]?.[0]] || 0;
+}
+
 // Offers the gauge can explain: a number of items, then the reward straight away.
-// Everything else (sets, fractions of a cake, vouchers, minimum amounts) keeps its card.
+// Everything else (sets, vouchers, minimum amounts) keeps its card.
 export function gaugeCandidates(suggestions) {
   return (Array.isArray(suggestions) ? suggestions : []).flatMap(item => {
-    const need = whole(item.trigger?.quantity), gift = whole(item.reward?.quantity);
-    if (item.promotion_type !== 'BUY_X_GET_Y' || item.trigger?.quantity_unit !== 'ITEM' || item.reward?.delivery_mode === 'VOUCHER'
+    const share = item.trigger?.quantity_unit === 'ITEM' ? null : offeredShare(item);
+    const need = whole(share ? whole(item.trigger.quantity) / share : item.trigger?.quantity), gift = whole(item.reward?.quantity);
+    if (item.promotion_type !== 'BUY_X_GET_Y' || share === 0 || item.reward?.delivery_mode === 'VOUCHER'
       || item.is_available === false || Number(item.minimum_receipt_gross || 0) > 0 || !need || !gift || need + gift > 30) return [];
     const pool = (item.reward_options || []).map(option => ({ key: optionKey(option.id_product, option.id_product_portion),
       id_product: Number(option.id_product), id_product_portion: option.id_product_portion ?? null, type: option.product_portion_type || null }));
-    return pool.length ? [{ id: Number(item.id_promotion), name: item.name || '', free: item.reward.type === 'FREE', need, gift, size: need + gift, pool }] : [];
+    return pool.length ? [{ id: Number(item.id_promotion), name: item.name || '', free: item.reward.type === 'FREE', need, gift, size: need + gift, share, pool }] : [];
   });
 }
 
@@ -23,6 +36,13 @@ export function proofLines(entries, context) {
   return entries.map(({ offer, option }) => ({ line: `gauge-${offer.id}-${option.key}`, productId: option.id_product, qty: offer.size,
     id_product_portion: option.id_product_portion, shopping_context: context, promotion_group: `gauge-${option.key}-${offer.id}`, promotion_id: offer.id }));
 }
+
+// A whole cake that is never offered itself (no such portion on sale), with one offered portion.
+const wholeLines = (entries, context) => entries.flatMap(({ offer, product }) => [
+  { id_product: product.id, id_product_portion: null, qty: offer.need * offer.share },
+  { ...offer.pool[0], qty: offer.gift },
+].map(({ id_product, id_product_portion, qty }, index) => ({ line: `gauge-${offer.id}-whole-${product.id}-${index}`, productId: id_product, qty,
+  id_product_portion, shopping_context: context, promotion_group: `gauge-whole-${product.id}-${offer.id}`, promotion_id: offer.id })));
 
 // `budget.spent` tells « not checked » from « refused » when the calls run out.
 export async function acceptedEntries(entries, accepts, budget = { calls: 12 }) {
@@ -42,16 +62,25 @@ export async function loadGaugeOffers({ quote, seeds, products, context }) {
     try { answer = await quote([line], line.line); break; } catch (error) { if (!error?.code) throw error; }
   }
   const offers = gaugeCandidates(answer?.promotion_suggestions);
-  const accepts = async part => {
-    try { await quote(proofLines(part, context)); return true; }
+  const accepts = async (part, linesOf = proofLines) => {
+    try { await quote(linesOf(part, context)); return true; }
     catch (error) { if (!error?.code) throw error; return false; }
   };
   const checks = offers.map(offer => ({ offer, entries: offer.pool
     .filter(option => products.some(product => Number(product.id) === option.id_product && !product.has_personalization && !product.is_weighted))
     .map(option => ({ offer, option })) })).filter(check => check.entries.length);
   const withPool = (offer, entries) => ({ ...offer, pool: entries.map(entry => entry.option) });
+  // Counted in portions, the other products of the same categories may count as bought.
+  const withWhole = async offer => {
+    if (!offer.share) return offer;
+    const listed = new Set(offer.pool.map(option => option.id_product));
+    const categories = new Set(products.filter(product => listed.has(Number(product.id))).map(product => product.cat));
+    const others = products.filter(product => !listed.has(Number(product.id)) && product.cat != null && categories.has(product.cat) && !product.has_personalization && !product.is_weighted);
+    const found = await acceptedEntries(others.map(product => ({ offer, product })), part => accepts(part, wholeLines)).catch(() => []);
+    return { ...offer, whole: found.map(entry => Number(entry.product.id)) };
+  };
   // Usual case: one call confirms every offer.
-  if (!checks.length || await accepts(checks.flatMap(check => check.entries))) return checks.map(check => withPool(check.offer, check.entries));
+  if (!checks.length || await accepts(checks.flatMap(check => check.entries))) return Promise.all(checks.map(check => withWhole(withPool(check.offer, check.entries))));
   // Otherwise each offer apart. One that cannot be fully checked keeps its usual card: a partial list would count wrong.
   let calls = 30;
   const confirmed = [];
@@ -59,7 +88,7 @@ export async function loadGaugeOffers({ quote, seeds, products, context }) {
     const start = Math.min(12, calls), budget = { calls: start };
     const accepted = await acceptedEntries(entries, accepts, budget);
     calls -= start - budget.calls;
-    if (accepted.length && !budget.spent) confirmed.push(withPool(offer, accepted));
+    if (accepted.length && !budget.spent) confirmed.push(await withWhole(withPool(offer, accepted)));
   }
   return confirmed;
 }
@@ -74,15 +103,33 @@ export function promotionSaving(quote, id = null) {
   return cents / 100;
 }
 
+// Counted in portions, any portion of a product of the offer counts; otherwise only the listed one.
+export function offerCovers(offer, productId, id_product_portion) {
+  return offer.share ? offer.pool.some(option => option.id_product === Number(productId)) || !!offer.whole?.includes(Number(productId))
+    : offer.pool.some(option => option.key === optionKey(productId, id_product_portion));
+}
+
+// Bigger portions fill the bought part but are never the offered one, so units may stay over.
+function countPortions(offer, lines) {
+  const keys = new Set(offer.pool.map(option => option.key));
+  let units = 0, offered = 0;
+  for (const { line, qty } of lines) {
+    if (keys.has(lineKey(line))) { units += qty; offered += qty; }
+    else units += qty * (portionFactors[line.portion] ?? 1) / offer.share;
+  }
+  const sets = Math.min(Math.floor(units / offer.size), Math.floor(offered / offer.gift));
+  return sets * offer.size + Math.min(Math.floor(units - sets * offer.size), offer.need + offered - sets * offer.gift);
+}
+
 // `keyOf` gives a basket line its quote key: units already used by another offer do not count twice.
 export function countForOffer(offer, lines, quote = null, keyOf = null) {
-  const keys = new Set(offer.pool.map(option => option.key));
   const used = {};
   if (keyOf) applications(quote).filter(item => Number(item.id_promotion) !== offer.id).forEach(item => {
     Object.entries(item.protected_line_quantities || {}).forEach(([key, quantity]) => { used[key] = (used[key] || 0) + Number(quantity || 0); });
   });
-  return (lines || []).reduce((sum, line, index) => plain(line) && keys.has(lineKey(line))
-    ? sum + Math.max(0, Number(line.qty || 0) - (keyOf ? used[keyOf(line, index)] || 0 : 0)) : sum, 0);
+  const counted = (lines || []).flatMap((line, index) => plain(line) && offerCovers(offer, line.productId, line.id_product_portion)
+    ? [{ line, qty: Math.max(0, Number(line.qty || 0) - (keyOf ? used[keyOf(line, index)] || 0 : 0)) }] : []);
+  return offer.share ? countPortions(offer, counted) : counted.reduce((sum, { qty }) => sum + qty, 0);
 }
 
 export function gaugeState(offer, count, quote = null) {

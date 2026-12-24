@@ -7,7 +7,7 @@ import { categoryDrawing, categoryRank, periodWindow } from './webshop-category-
 const number = (value) => value === null || value === '' || value === undefined ? null
   : (Number.isFinite(Number(value)) ? Number(value) : null);
 const enabled = (value) => value === true || value === 1 || value === '1';
-const portionTypes = { ONE_HALF: ['demi', '1/2'], ONE_QUARTER: ['quart', '1/4'], ONE_EIGHTH: ['huitieme', '1/8'] };
+export const portionTypes = { ONE_HALF: ['demi', '1/2'], ONE_QUARTER: ['quart', '1/4'], ONE_EIGHTH: ['huitieme', '1/8'] };
 
 export function adaptShopCatalogue(rows, { mode, date } = {}) {
   if (!Array.isArray(rows)) throw new Error('Invalid shop catalogue: expected an array.');

@@ -3,7 +3,7 @@ import {useSuggestions, Suggestions, trackSuggestion} from './webshop-cross-sell
 import './webshop-checkout.css';
 import {DietaryProvider, DietaryOptions, DietaryWarning, BasketDietaryWarning, AllergenMark, CardAllergens, AllergenButton, AllergenWindow, useDietary} from './webshop-dietary.jsx';
 import {useGaugeOffers, PromotionGauge, PromotionProducts} from './webshop-promotion-gauge.jsx';
-import {optionKey, countForOffer, gaugeState, basketGauge, promotionSaving, offerLabel} from './webshop-promotion-gauge.js';
+import {optionKey, offerCovers, countForOffer, gaugeState, basketGauge, promotionSaving, offerLabel} from './webshop-promotion-gauge.js';
 import {planVoucherBasket} from './webshop-voucher-basket.js';
 import {PersonalLoyalty} from './webshop-personal-loyalty.jsx';
 import { searchProducts } from './webshop-product-search.js';
@@ -1182,7 +1182,7 @@ function ProductDetail({ open, product, recommendations, mode, activeVoucher, on
 
   // Offers shown as a gauge replace their card; the others keep it.
   const openedKey = product ? optionKey(product.id, portOpt?.id_product_portion) : null;
-  const productOffers = React.useMemo(() => promotionOffers.filter(offer => offer.id !== Number(selectedPromotionId) && offer.pool.some(option => option.key === openedKey)),
+  const productOffers = React.useMemo(() => promotionOffers.filter(offer => offer.id !== Number(selectedPromotionId) && product && offerCovers(offer, product.id, portOpt?.id_product_portion)),
     [promotionOffers, openedKey, selectedPromotionId]); // a card already chosen stays until it is released
   const promotionSuggestions = React.useMemo(() => allPromotionSuggestions.filter(item => !productOffers.some(offer => offer.id === Number(item.id_promotion))),
     [allPromotionSuggestions, productOffers]);
@@ -1688,7 +1688,7 @@ function ProductDetail({ open, product, recommendations, mode, activeVoucher, on
               const state = gaugeState(offer, countForOffer(offer, composition, gaugeQuote, wsQuoteLineKey), gaugeQuote);
               const options = offer.options.filter(option => option.key !== openedKey);
               const limit = deliveryStockLeft ?? 99;
-              const complete = offer.pool.length === 1 && qty + state.missing <= limit ? () => changeQuantity(q => Math.min(q + state.missing, limit)) : null;
+              const complete = offer.pool.length === 1 && offer.pool[0].key === openedKey && qty + state.missing <= limit ? () => changeQuantity(q => Math.min(q + state.missing, limit)) : null;
               return <section className="pdm-gauge" key={offer.id} aria-label={offerLabel(offer, t)}>
                 <PromotionGauge offer={offer} filled={state.filled} saving={state.saving} money={wsCurrency} icon={<PromotionGiftIcon/>} onComplete={complete} t={t}/>
                 {options.length > 0 && <PromotionProducts t={t} counts={promotionPicks} disabled={adding}
