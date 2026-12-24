@@ -1,31 +1,5 @@
 .ws-diet { color: #302925; text-align: left; min-width: 0; overflow-wrap: anywhere; }
 .ws-diet p { margin: 0 0 6px; color: #60534a; font-size: 13px; }
-.ws-diet .ws-diet__hint { padding-left: 31px; }
-.ws-diet__options label {
-  cursor: pointer;
-  min-height: 44px;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  font-weight: 400;
-}
-.ws-diet__options input[type="checkbox"] {
-  appearance: auto;
-  width: 22px;
-  height: 22px;
-  margin: 0;
-  flex: none;
-  accent-color: var(--color-primary, #8d1d2c);
-}
-.ws-diet__options fieldset { min-width: 0; border: 0; padding: 0; margin: 4px 0; }
-.ws-diet__choices {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0 12px;
-  margin: 0 0 8px;
-}
-.ws-diet label:has(input:checked) { color: var(--color-primary, #8d1d2c); }
-.ws-diet__options .ws-linkbtn { min-height: 38px; }
 .ws-diet-alert {
   display: grid;
   gap: 2px;
@@ -37,7 +11,8 @@
   overflow-wrap: anywhere;
 }
 
-/* Basket: the icon alone, no « Contient … » line. */
+/* Basket: the icon alone, beside the quantity, no « Contient … » line. */
+.ws .ws-basket .ws-line > .ws-diet-alert { grid-area: diet; align-self: center; margin: 0; }
 .ws-diet-alert__icons { display: flex; flex-wrap: wrap; gap: 8px; padding: 3px 2px; }
 
 /* Tiles: text on the full width, price and button aligned at the bottom. */

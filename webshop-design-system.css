@@ -2310,7 +2310,7 @@ body { background: var(--color-bg); }
 .ws-checkout__body > .ws-dayrow { margin-bottom: 20px; }
 
 .ws .ws-basket .ws-line {
-  grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "body price" "qty remove"; gap: 8px 12px; padding: 14px 0;
+  grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "body body price" "qty diet remove"; gap: 8px 12px; padding: 14px 0;
 }
 .ws .ws-basket .ws-line__body { grid-area: body; }
 .ws .ws-basket .ws-line__price { grid-area: price; align-self: start; justify-self: end; }

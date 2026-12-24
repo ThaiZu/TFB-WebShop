@@ -55,7 +55,8 @@ async function shop(browser, {width,lang='fr',enabled=true,recommend=false,lost=
       if(enabled===null) status=503;
       json={quickOrderEnabled:enabled};
     }
-    else if (path.endsWith('/cross-sell') && recommend) json=catalogue.slice(1).filter(p=>!body.productIds.includes(p.id))
+    else if (path.endsWith('/cross-sell') && recommend) json=catalogue.slice(1)
+      .filter(p=>!body.productIds.includes(p.id) && (recommend===true || recommend.includes(p.id)))
       .map(p=>({ruleId:99,productId:p.id,name:p.name,price:Number(p.webshop.price_gross),allergen_codes:p.webshop.allergen_codes}));
     else if (path.endsWith('/availability/slots')) json=[{id:1,label:'15:00 – 15:30',capacity:30,current_orders:0,available:true}];
     else if (path.endsWith('/payment-methods')) json=['shop','deferred','stripe'].map(method=>({method,family:method,label:method}));
@@ -102,6 +103,13 @@ async function shop(browser, {width,lang='fr',enabled=true,recommend=false,lost=
   const cart = page.locator('.ws-basket:visible');
   const next = page.locator('.ws-checkout__foot-actions .ws-cta');
   const openCart = async () => {if (width<=1024) await page.locator('.ws-tabbar__btn--cart').click();};
+  // Highlights an allergen from the « 14 allergens » window.
+  const mark = async name => {
+    await page.locator('.ws-nav__allergens-btn').click();
+    await page.locator('.al-card',{hasText:name}).click();
+    await page.locator('.al-actions__go').click();
+    await page.locator('.al-modal').waitFor({state:'detached'});
+  };
   const add = async note => {
     await page.locator('.ws-card .ws-add').first().click();
     if (note) {
@@ -129,6 +137,6 @@ async function shop(browser, {width,lang='fr',enabled=true,recommend=false,lost=
     }
   };
   const close = async () => {await context.close();assert.deepEqual(errors,[]);};
-  return {page,errors,calls,requests,ref,url,cart,next,openCart,add,chooseSlot,submitContact,screenshot,close};
+  return {page,errors,calls,requests,ref,url,cart,next,openCart,add,mark,chooseSlot,submitContact,screenshot,close};
 }
 module.exports={launch,shop};

@@ -8,7 +8,7 @@ import {planVoucherBasket} from './webshop-voucher-basket.js';
 import {PersonalLoyalty} from './webshop-personal-loyalty.jsx';
 import { searchProducts } from './webshop-product-search.js';
 import { productInformation } from './webshop-product-information.js';
-import { pregnancyOptionApplies, orderNoteWithPregnancy } from './webshop-pregnancy-option.js';
+import { pregnancyOptionApplies, orderNoteRoom, orderNoteWithPregnancy } from './webshop-pregnancy-option.js';
 import { orderLines, saveOrderLines } from './webshop-order-lines.js';
 import { linesUnavailableOn, basketDayMessage } from './webshop-basket-day.js';
 import './webshop-product-search.css';
@@ -1230,14 +1230,13 @@ function ProductDetail({ open, product, recommendations, mode, activeVoucher, on
   // Units of one product across the sheet, so that the tiles never go past its stock.
   const pickMax = option => availablePortions(option.product.availability, option.portion,
     basketProductUnits(composition.filter(line => line.pick !== option.key), option.productId));
-  // Include the selected composition. The base product already has a permanent missing-data message.
+  // Include the selected composition.
   const extraIds = offerPicked ? bundleOffer.items.map(item => item.productId)
     : selectedPromotion ? (selectedPromotion.items || []).map(item => item.id_product)
     : [...picks.map(pick => pick.option.productId), ...(activeBundle?.slots || []).flatMap(slot => slotPicked(slot).map(id => slot.choices.find(c => c.id === id)?.product_id))];
   const shownAllergens = [...new Set((product?.allergens || []).map(window.resolveAllergen).filter(Boolean))];
   const dietaryWarning = <DietaryWarning t={t} shownIds={shownAllergens} products={Array.isArray(product?.allergens) ? [product] : []}
-    extraIds={extraIds.filter(id => String(id) !== String(product?.id))}
-    incomplete={personalOptions.length > 0 || (!offerPicked && Object.values(upsellIds).some(Boolean))}/>;
+    extraIds={extraIds.filter(id => String(id) !== String(product?.id))}/>;
   const personalDelta = personalOptions.reduce((sum,o)=>sum+Number(o.price_delta),0);
   const unitTotal = offerPicked ? bundleOffer.price : (unit + bundleDelta + upsellDelta + personalDelta);
   const grossTotal = unitTotal * qty;
@@ -1765,7 +1764,7 @@ function ProductDetail({ open, product, recommendations, mode, activeVoucher, on
                 <input type="checkbox" checked={pregnancy} onChange={e => setPregnancy(e.target.checked)}/>
                 <span><strong>{t('pregnancy.check')}</strong><small>{t('pregnancy.hint')}</small></span>
               </label>}
-              <DietaryOptions t={t} allergiesOnly={pregnancyEnabled}/>
+              {!pregnancyEnabled && <DietaryOptions t={t}/>}
               {product.order_note_enabled && <details className="pdm-fold" data-private="" data-clarity-mask="true">
                 <summary>{t('note.product')}</summary>
                 <input className="pdm-note" value={note} onChange={event => setNote(event.target.value)} maxLength={255}
@@ -2203,7 +2202,6 @@ function Basket({ drawer, hidePrices, contextLabel, officeName, shop, mode, bask
               : <div className="ws-line__qty">×{groupedPromotion ? 1 : row.quantity}</div>}
             <div className="ws-line__body">
               <div className="ws-line__name">{displayName}</div>
-              <BasketDietaryWarning t={t} lines={row.lines}/>
               {groupedPromotion
                 ? row.lines.map((line) => <div key={line.line} className="ws-line__opt" hidden>×{line.qty} {line.portion_label || (line.options || []).map(option => option.label).join(', ')} {line.name}</div>)
                 : l.options.map((o, i) => (<div key={i} className="ws-line__opt">{o.label}</div>))}
@@ -2237,6 +2235,7 @@ function Basket({ drawer, hidePrices, contextLabel, officeName, shop, mode, bask
                 </label></CommentLink></React.Fragment>
               ))}
             </div>
+            <BasketDietaryWarning t={t} lines={row.lines}/>
             {pricesReady && !groupedPromotion && row.price === 0 && row.promotionDiscount > 0
               ? <div className="ws-line__price ws-line__price--free">{t('promotion.inline.freeReward')}</div>
               : <div className="ws-line__price">{pricesReady ? `${wsCurrency(row.price)}` : '—'}</div>}
@@ -4535,7 +4534,7 @@ function CheckoutWizard({ open, onClose, shop, mode, basket, quoteState, user, o
   useEffect(() => { if (!slot) setStep((s) => Math.min(s, slotStep)); }, [slot, slotStep, step]);
 
   const [invoiceBuyer, setInvoiceBuyer] = useState({type: 'none'});
-  const noteLimit = user && !officeContext && invoiceBuyer.type !== 'none' ? 1000 : 250;
+  const noteLimit = orderNoteRoom(user && !officeContext && invoiceBuyer.type !== 'none' ? 1000 : 250, basket);
   const [poNumber, setPoNumber] = useState('');
 
   // Payment : reset to 'deferred' for deferred sites, 'bancontact' otherwise

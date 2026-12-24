@@ -51,6 +51,12 @@ async function run(browser, width) {
     const openCard = async name => { await card(name).locator('.ws-add').click(); await cta.waitFor();
       assert.equal(await page.locator('.pdm-fold[open]').count(),0,'Optional choices start closed');
       await options.locator('summary').click(); };
+    const mark = async (...names) => {
+      await page.locator('.ws-nav__allergens-btn').click();
+      for (const name of names) await page.locator('.al-card',{hasText:name}).click();
+      await page.locator('.al-actions__go').click();
+      await page.locator('.al-modal').waitFor({state:'detached'});
+    };
     const closeCard = async () => { await page.locator('.pdm-close').click(); await cta.waitFor({state:'detached'}); };
     const card = name => page.locator('.ws-card').filter({hasText:name});
     await card('Brioche').waitFor();
@@ -63,16 +69,14 @@ async function run(browser, width) {
     await openCard('Brioche');
     assert.match(await options.innerText(),/nie przekazujemy go sklepowi/);
     assert.equal(await options.locator(':checked').count(),0);
-    const toggles=options.locator('.ws-diet__options > label input');
-    await toggles.first().check();
+    assert.equal(await options.locator('input').count(),1,'only the pregnancy checkbox');
+    await options.locator('input').check();
     await options.locator('.pdm-pregnancy small').waitFor();
     assert.equal(await page.locator('.ws-card').count(),4);
-    await toggles.last().check();
-    assert.equal(await options.locator('fieldset input').count(),14);
-    await options.getByLabel('Jaja',{exact:true}).check();
-    await options.getByLabel('Siarczyny',{exact:true}).check();
-    const beforeChoice=sent.length;
     assert.ok(await options.evaluate(n=>n.scrollWidth<=n.clientWidth+1));
+    await closeCard();
+    await mark('Jaja','Siarczyny');
+    await card('Brioche').locator('.ws-add').click();
     assert.equal(await page.locator('.ws-allergen-copy .ws-allergen-mark.is-selected').count(),2);
     assert.equal(await page.locator('.ws-allergen-copy .ws-diet-alert').getByText(/Jaja|Siarczyny/).count(),0,'no text when the icon is shown');
     await closeCard();
@@ -82,7 +86,7 @@ async function run(browser, width) {
     for(const name of ['Unknown','Unmapped','Plain'])assert.match((await card(name).innerText()).replace(/\s+/g,' '),new RegExp('^\\+ ?'+name+' [\\d,]+ (zł|€)$'),'no allergen icon, no text');
     assert.equal(await card('Plain').locator('.ws-diet-alert').count(),0);
     await card('Brioche').locator('.ws-add').click();
-    assert.equal(await page.locator('.pdm-scroll .ws-diet :checked').count(),4);
+    assert.equal(await page.locator('.pdm-scroll .ws-diet :checked').count(),1);
     await page.locator('.pdm-scroll .ws-allergen-mark.is-selected').first().waitFor();
     await page.locator('.pdm-cta').click();
     await page.locator('.pdm-cta').waitFor({state:'detached'});
@@ -91,16 +95,19 @@ async function run(browser, width) {
     assert.match(await cart.locator('.ws-line .ws-diet-alert__icons').getAttribute('aria-label'),/Jaja/);
     assert.doesNotMatch(await cart.locator('.ws-line').innerText(),/Jaja/,'icon only, no text');
     await cart.locator('.ws-xsell__n').first().waitFor();
-    assert.deepEqual(await cart.locator('.ws-xsell__n').allTextContents(),['Plain']);
-    assert.ok(!sent.slice(beforeChoice).some(([url])=>url.endsWith('/stats')),'Filtered suggestions are never reported');
+    assert.deepEqual(await cart.locator('.ws-xsell__n').allTextContents(),['Unknown','Plain'],'no suggestion is hidden');
+    assert.equal(await cart.locator('.ws-diet-alert').count(),1,'no sentence about missing data');
     const stored=await page.evaluate(()=>JSON.stringify([localStorage,sessionStorage,document.cookie,location.href,window.dataLayer]));
     assert.doesNotMatch(stored,forbidden);
     assert.doesNotMatch(JSON.stringify(sent),forbidden);
     assert.equal(await cart.locator('.ws-diet').count(),0);
     if (width<1024) { await page.locator('.ws-basket:visible .ws-drawer__close, .ws-drawer__close:visible').first().click(); }
-    await openCard('Plain');
-    await options.locator('.ws-linkbtn').click();
+    await page.locator('.ws-nav__allergens-btn').click();
+    await page.locator('.al-actions button').first().click();
+    await page.locator('.al-modal').waitFor({state:'detached'});
     assert.equal(await page.locator('.ws-diet-alert').count(),0);
+    await openCard('Plain');
+    assert.ok(await options.locator('input').isChecked(),'the allergen window leaves the pregnancy choice alone');
     const pregnancy=options.locator('input').first();
     for (const event of ['ws:session-ended','pagehide']) {
       await pregnancy.check();

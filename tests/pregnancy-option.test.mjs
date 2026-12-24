@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { pregnancyOptionApplies, pregnancyOrderNote, orderNoteWithPregnancy } from '../webshop-pregnancy-option.js';
+import { pregnancyOptionApplies, pregnancyOrderNote, orderNoteRoom, orderNoteWithPregnancy } from '../webshop-pregnancy-option.js';
 
 test('la case ne concerne que les plateaux fromage', () => {
   assert.equal(pregnancyOptionApplies({ id: 2200001 }), true);
@@ -29,4 +29,11 @@ test('la note du client est gardée, la ligne femme enceinte vient après', () =
   assert.equal(orderNoteWithPregnancy('', basket), 'Version femme enceinte : Plateau de fromage × 1');
   assert.equal(orderNoteWithPregnancy('  ', []), null);
   assert.equal(orderNoteWithPregnancy('Merci', []), 'Merci');
+});
+
+test('commentaire et ligne femme enceinte tiennent ensemble dans la limite', () => {
+  const basket = [{ name: 'Plateau de fromage & salaisons', qty: 1, pregnancy_safe: true }];
+  const room = orderNoteRoom(250, basket);
+  assert.equal(orderNoteWithPregnancy('a'.repeat(room), basket).length, 250);
+  assert.equal(orderNoteRoom(250, []), 250);
 });

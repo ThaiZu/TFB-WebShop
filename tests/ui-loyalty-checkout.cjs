@@ -69,13 +69,17 @@ const pageData=(items,nextCursor=null)=>({status:'available',asOf:new Date().toI
     await page.locator('.ws-modal').waitFor({state:'detached'});
     if(await page.locator('.ws-toast__close').count())await page.locator('.ws-toast__close').click();
    }
+   if(scenario==='none'){
+    await page.locator('.ws-nav__allergens-btn').click();
+    await page.locator('.al-card',{hasText:'Jaja'}).click();
+    await page.locator('.al-actions__go').click();
+    await page.locator('.al-modal').waitFor({state:'detached'});
+   }
    await page.locator('.ws-card .ws-add').first().click();
    if(scenario==='none'){
     const options=page.locator('.pdm-scroll .ws-diet');
     await options.locator('summary').click();
-    await options.locator('.ws-diet__options > label input').first().check();
-    await options.locator('.ws-diet__options > label input').last().check();
-    await options.getByRole('checkbox',{name:'Jaja',exact:true}).check();
+    await options.locator('input').check();
    }
    await page.locator('.pdm-cta').click();await page.locator('.pdm-cta').waitFor({state:'detached'});
    if(width<1024)await page.locator('.ws-tabbar__btn--cart').click();

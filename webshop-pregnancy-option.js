@@ -22,6 +22,12 @@ export function pregnancyOrderNote(basket) {
   return 'Version femme enceinte : ' + lines.map((line) => `${line.name} × ${line.qty}`).join(', ');
 }
 
+// Place laissée au commentaire du client : la ligne ajoutée compte dans la limite de l'API.
+export function orderNoteRoom(limit, basket) {
+  const line = pregnancyOrderNote(basket);
+  return line ? Math.max(0, limit - line.length - 1) : limit;
+}
+
 export function orderNoteWithPregnancy(note, basket) {
   const text = [typeof note === 'string' ? note.trim() : '', pregnancyOrderNote(basket)].filter(Boolean).join('\n');
   return text || null;

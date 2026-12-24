@@ -15,7 +15,7 @@ runInNewContext(transformSync(source, {loader:'jsx', format:'cjs'}).code, {
   window, module, React:{...React,useContext:()=>state}
 });
 const state = {
-  selected:['eggs','sulphites'], highlighted:['eggs','sulphites'],
+  highlighted:['eggs','sulphites'],
   byId:new Map([
     ['1',{allergens:[],bundleOffer:{id:5,items:[{productId:2},{productId:3}]}}],
     ['2',{allergens:['eggs','egg','milk']}],
@@ -36,23 +36,23 @@ test('checkout combines offer, menu and promotion components without duplicate w
     assert.match(html,/aria-label="[^"]*Œufs, Sulfites/);
     assert.equal(html.match(/ws-diet-alert__icons/g).length,1);
     assert.doesNotMatch(html,/<span>[^<]*Œufs/,'icon only in the basket');
-    assert.doesNotMatch(html,/Lait|diet.check/);
+    assert.doesNotMatch(html,/Lait/);
   }
 });
-test('partial data or unavailable options keep the known warning and signal uncertainty',()=>{
+test('missing data keeps the known warning, without any sentence about it',()=>{
   for(const line of [{productId:4},{productId:5},{productId:6},{productId:1,bundleOfferId:10},
     {productId:1,personalization_selection:{option_ids:[10]}}]) {
     const html=render([{productId:2},line]);
-    assert.match(html,/Œufs/);
-    assert.match(html,/diet.check/);
+    assert.match(html,/aria-label="[^"]*Œufs/);
+    assert.equal(html.replace(/<[^>]+>/g,'').replace('Œufs',''),'','icons only');
+    assert.equal(render([line]),'');
   }
   assert.equal(render([{productId:1}]),'');
 });
-test('detail includes extra products and unknown composition, without modifying product data',()=>{
+test('detail includes extra products, without modifying product data',()=>{
   const base={allergens:[]};
   const html=renderToStaticMarkup(React.createElement(module.exports.DietaryWarning,{t,products:[base],extraIds:[3,42]}));
   assert.match(html,/Sulfites/);
-  assert.match(html,/diet.check/);
   assert.deepEqual(base,{allergens:[]});
 });
 test('no text for an allergen whose icon is shown, but other products still warn',()=>{
@@ -61,16 +61,6 @@ test('no text for an allergen whose icon is shown, but other products still warn
   assert.match(html,/Sulfites/);
   const alone=renderToStaticMarkup(React.createElement(module.exports.DietaryWarning,{t,products:[{allergens:['eggs']}],shownIds:['eggs']}));
   assert.equal(alone,'');
-});
-test('an allergen chosen in the 14 allergens window shows its icon, without the incomplete data sentence',()=>{
-  const {selected}=state;
-  state.selected=[];
-  try {
-    const html=render([{productId:2},{productId:4}]);
-    assert.match(html,/aria-label="[^"]*Œufs/);
-    assert.doesNotMatch(html,/diet.check/);
-    assert.equal(render([{productId:4}]),'');
-  } finally { state.selected=selected; }
 });
 test('dietary reminders and privacy notice are translated in all storefront languages',()=>{
   for (const lang of ['fr','nl','pl']) {

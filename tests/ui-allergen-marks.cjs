@@ -93,23 +93,24 @@ async function run(browser, width) {
     assert.equal(await marks.count(), 1);
     await button.click();
     await tile('Gluten').click();
+    await tile('Œufs').click();
     await show.click();
     assert.deepEqual(await names(), ['Sesame bread'], 'the search stays as it was');
     await search.fill('');
     await marks.nth(1).waitFor();
-    // A choice in the product sheet is the same highlight: the basket shows it, « Effacer » switches it off.
+    // The product sheet has no allergen list to tick. The basket shows the highlight, « Effacer » switches it off.
     const openBrioche = () => page.locator('.ws-card', {hasText:'Brioche'}).locator('.ws-add').click();
     const sheet = page.locator('.pdm-scroll .ws-diet');
     await openBrioche();
-    await sheet.locator('summary').click();
-    await sheet.locator('.ws-diet__options > label input').last().check();
-    await sheet.getByLabel('Œufs', {exact:true}).check();
+    assert.equal(await sheet.locator('input').count(), 1, 'only the pregnancy checkbox');
     await page.locator('.pdm-cta').click();
     await page.locator('.pdm-cta').waitFor({state:'detached'});
     if (width < 1024) await page.locator('.ws-tabbar__btn--cart').click();
     const line = page.locator('.ws-basket:visible .ws-line');
     assert.match(await line.locator('.ws-diet-alert__icons').getAttribute('aria-label'), /Contient Œufs, Lait/);
     assert.doesNotMatch(await line.innerText(), /Lait|Œufs/, 'icon only, no text');
+    const icons = await line.locator('.ws-diet-alert').boundingBox(), stepper = await line.locator('.ws-line__stepper').boundingBox();
+    assert.ok(icons.x >= stepper.x + stepper.width && Math.abs(icons.y + icons.height / 2 - stepper.y - stepper.height / 2) < 2, 'icons beside the quantity');
     if (width < 1024) await page.locator('.ws-drawer__close:visible').first().click();
     await button.click();
     assert.equal(await tile('Œufs').getAttribute('aria-pressed'), 'true');
