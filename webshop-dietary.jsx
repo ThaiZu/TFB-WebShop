@@ -108,18 +108,16 @@ export function AllergenMark({id}) {
   return <span className={'ws-allergen-mark' + (highlighted.includes(id) ? ' is-selected' : '')}><window.AllergenIcon name={id} size={18}/></span>;
 }
 
-// The allergens of a product card: icons, and « Allergènes ? » when the list is missing or incomplete,
-// darker once the customer looks for an allergen. Screen readers also hear which chosen ones it contains.
-export function CardAllergens({t, ids, incomplete}) {
+// The allergen icons of a product card, nothing when there are none: the product sheet says when the
+// list is missing. Screen readers also hear which chosen allergens the product contains.
+export function CardAllergens({t, ids}) {
   const {highlighted} = useDietary();
+  if (!ids.length) return null;
   const names = list => list.map(window.labelAllergen).join(', ');
   const hits = ids.filter(id => highlighted.includes(id));
-  return <>
-    {incomplete && <small className={'ws-card__unknown' + (highlighted.length ? ' is-marked' : '')}>{t('note.missing')}</small>}
-    {ids.length > 0 && <span className="ws-card__allergens" role="img"
-      aria-label={(hits.length ? t('diet.contains', {names: names(hits)}) + '. ' : '') + t('allergen.names', {names: names(ids)})}>
-      {ids.map(id => <AllergenMark key={id} id={id}/>)}</span>}
-  </>;
+  return <span className="ws-card__allergens" role="img"
+    aria-label={(hits.length ? t('diet.contains', {names: names(hits)}) + '. ' : '') + t('allergen.names', {names: names(ids)})}>
+    {ids.map(id => <AllergenMark key={id} id={id}/>)}</span>;
 }
 
 // `shownIds`: allergens whose icon is already displayed, highlighted, next to this warning.

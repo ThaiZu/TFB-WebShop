@@ -1878,8 +1878,7 @@ const ProductCard = React.memo(function ProductCard({ p, onAdd, onOpen, mode, ba
       </div>
       <div className="ws-card__body">
         <div className="ws-card__name">{p.name}</div>
-        <CardAllergens t={t} ids={allergenIds}
-          incomplete={!Array.isArray(p.allergens) || p.allergens.some(code => !window.resolveAllergen(code))}/>
+        <CardAllergens t={t} ids={allergenIds}/>
         <div className="ws-card__meta">
           <span className="ws-card__price">{wsCurrency(price)}{p.is_weighted ? ' / kg' : ''}{hasOptions && <span className="ws-card__from"> · {t('card.fromPrice')}</span>}</span>
           {p.portions && <span className="ws-card__portions" role="img" aria-label={t('pd.portionsAvailable')}

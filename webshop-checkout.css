@@ -105,8 +105,6 @@
 .ws-checkout .ws-quick .ws-field > span:first-child,
 .ws-checkout .ws-quick .ws-field > label { text-transform:none; font-size:13px; letter-spacing:0; color:var(--color-text); }
 .pdm-head .ws-allergen-copy { display:grid; gap:6px; background:var(--color-bg-secondary); padding:12px; border-radius:12px; font:400 14px/1.4 var(--font-ui); }
-.ws-card__unknown { color:var(--color-text-muted); font:400 12px/1.4 var(--font-ui); overflow-wrap:anywhere; }
-.ws-card__unknown.is-marked { color:var(--color-text); }
 /* Keep the close control out of the scrollable line actions. */
 .ws .ws-drawer__panel > .ws-drawer__heading.ws-basket__title {
   display:block; flex:none; margin:0; padding:8px 68px 18px 18px; min-height:48px;

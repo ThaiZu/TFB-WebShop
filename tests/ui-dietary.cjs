@@ -79,7 +79,7 @@ async function run(browser, width) {
     assert.equal(await card('Brioche').locator('.ws-allergen-mark.is-selected').count(),2);
     assert.equal(await card('Brioche').locator('.ws-diet-alert').count(),0,'no text when the icon is shown');
     assert.equal(await card('Plain').locator('.ws-allergen-mark.is-selected').count(),0);
-    for(const name of ['Unknown','Unmapped'])await card(name).locator('.ws-card__unknown').waitFor();
+    for(const name of ['Unknown','Unmapped','Plain'])assert.match((await card(name).innerText()).replace(/\s+/g,' '),new RegExp('^\\+ ?'+name+' [\\d,]+ (zł|€)$'),'no allergen icon, no text');
     assert.equal(await card('Plain').locator('.ws-diet-alert').count(),0);
     await card('Brioche').locator('.ws-add').click();
     assert.equal(await page.locator('.pdm-scroll .ws-diet :checked').count(),4);

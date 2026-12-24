@@ -6,7 +6,6 @@
   "xsell.configureFor": "Choisir les options de {name}",
   "quick.paid": "Votre commande est payée. Présentez ce numéro au comptoir lors du retrait.",
   "note.short": "Commentaire",
-  "note.missing": "Allergènes ?",
   "note.product": "Commentaire sur ce produit (facultatif)",
   "note.order": "Commentaire pour toute la commande (facultatif)",
   "note.edit": "Commentaire pour {name}",
