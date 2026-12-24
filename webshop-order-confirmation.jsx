@@ -46,7 +46,7 @@ export function OrderSummary({ order, total, shop }) {
     </section>}
     {!guest && order.payment?.status === 'paid' && Number.isSafeInteger(order.creditedPoints) &&
       <div className="ws-order-summary__reference"><span>{t('confirmation.creditedPoints')}</span><strong>{order.creditedPoints.toLocaleString(locale)}</strong></div>}
-    {items.length > 0 && <><h3>{t('acc.orders.details')}</h3>
+    {items.length > 0 && <>{!guest && <h3>{t('acc.orders.details')}</h3>}
     <ul className="ws-order-summary__items">{items.map((line,index) => <li key={line.id || index}>
       <div><strong>{line.name}</strong>
         <small>{Number(line.quantity).toLocaleString(locale)} × {money(line.unitGrossPrice)}</small>

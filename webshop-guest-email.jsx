@@ -19,7 +19,7 @@ export function GuestEmail({ orderRef }) {
     {state === 'sent' ? <p role="status" className="ws-guest-email__ok">{t('acc.orders.resendSent')}</p>
       : <form className="ws-form" onSubmit={send} noValidate>
         <label className="ws-field"><span>{t('confirmation.emailField')}</span>
-          <input type="email" autoComplete="email" maxLength={255} value={email} aria-invalid={state === 'invalid'}
+          <input type="email" autoComplete="email" maxLength={255} placeholder={t('confirmation.emailPlaceholder')} value={email} aria-invalid={state === 'invalid'}
             onChange={event => { setEmail(event.target.value); setState('idle'); }}/></label>
         {['invalid', 'error'].includes(state) && <p className="ws-form__err" role="alert">{t(state === 'invalid' ? 'error.email' : 'acc.orders.resendError')}</p>}
         <button className="ws-guest-email__send" type="submit" disabled={state === 'busy'}>{t(state === 'busy' ? 'ui.sending' : 'confirmation.emailSend')}</button>

@@ -118,6 +118,17 @@ if ('serviceWorker' in navigator) {
   const ping = () => navigator.serviceWorker.getRegistration().then((r) => r && r.update()).catch(() => {});
   document.addEventListener('visibilitychange', () => { if (!document.hidden) ping(); });
   setInterval(ping, 60000);
+  // A returning device first opens the version kept in its cache. When the new one takes over,
+  // reload once, but only if the customer has not touched the page and is not coming back from
+  // a payment or an e-mail link.
+  const query = [...new URLSearchParams(window.location.search).keys()];
+  let idle = !!navigator.serviceWorker.controller && !window.location.hash
+    && query.every((key) => ['shop', 'category', 'sub'].includes(key));
+  ['pointerdown', 'keydown', 'wheel', 'touchstart'].forEach((type) =>
+    window.addEventListener(type, () => { idle = false; }, { capture: true, passive: true, once: true }));
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (idle) { idle = false; window.location.reload(); }
+  });
 }
 
 /* ── TAP FIABLE, GÉNÉRALISÉ ────────────────────────────────────────────────
@@ -1775,13 +1786,13 @@ function ProductDetail({ open, product, recommendations, mode, activeVoucher, on
               <p>{t('personalization.exclusive')}</p>
             </div>}
             {(product?.personalization_error || product?.personalization?.unavailable) && <p role="alert">{t('personalization.unavailable')}</p>}
-            {pregnancyEnabled && <label className="pdm-pregnancy">
-              <input type="checkbox" checked={pregnancy} onChange={e => setPregnancy(e.target.checked)}/>
-              <span><strong>{t('pregnancy.check')}</strong><small>{t('pregnancy.hint')}</small></span>
-            </label>}
 
             {/* Optional choices: closed by default, after the product's own options. */}
             <div className="pdm-folds">
+              {pregnancyEnabled && <label className="pdm-pregnancy">
+                <input type="checkbox" checked={pregnancy} onChange={e => setPregnancy(e.target.checked)}/>
+                <span><strong>{t('pregnancy.check')}</strong><small>{t('pregnancy.hint')}</small></span>
+              </label>}
               <DietaryOptions t={t} allergiesOnly={pregnancyEnabled}/>
               {product.order_note_enabled && <details className="pdm-fold" data-private="" data-clarity-mask="true">
                 <summary>{t('note.product')}</summary>

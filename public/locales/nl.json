@@ -1399,6 +1399,7 @@
   "activation.continueOrder": "Mijn bestelling voortzetten",
   "confirmation.emailTitle": "De bevestiging ontvangen",
   "confirmation.emailField": "E-mail (optioneel)",
+  "confirmation.emailPlaceholder": "naam@voorbeeld.be",
   "confirmation.emailSend": "Versturen",
   "cart.day.offer": "De aanbieding waar het bij hoorde is ook verwijderd.",
   "cart.day.short": "Er is die dag niet genoeg {names}: verlaag het aantal."

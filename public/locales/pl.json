@@ -1399,6 +1399,7 @@
   "activation.continueOrder": "Kontynuuj zamówienie",
   "confirmation.emailTitle": "Otrzymaj potwierdzenie",
   "confirmation.emailField": "E-mail (opcjonalnie)",
+  "confirmation.emailPlaceholder": "nazwa@przyklad.pl",
   "confirmation.emailSend": "Wyślij",
   "cart.day.offer": "Usunięto też ofertę, do której należał.",
   "cart.day.short": "Tego dnia nie ma wystarczającej ilości: {names}. Zmniejsz ilość."
