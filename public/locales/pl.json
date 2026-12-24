@@ -1407,5 +1407,12 @@
   "confirmation.emailPlaceholder": "nazwa@przyklad.pl",
   "confirmation.emailSend": "Wyślij",
   "cart.day.offer": "Usunięto też ofertę, do której należał.",
-  "cart.day.short": "Tego dnia nie ma wystarczającej ilości: {names}. Zmniejsz ilość."
+  "cart.day.short": "Tego dnia nie ma wystarczającej ilości: {names}. Zmniejsz ilość.",
+  "promotion.gauge.freeOne": "{need} + {gift} gratis",
+  "promotion.gauge.freeMany": "{need} + {gift} gratis",
+  "promotion.gauge.quartersOne": "{need} × 1/4 + {gift} gratis",
+  "promotion.gauge.quartersMany": "{need} × 1/4 + {gift} gratis",
+  "promotion.gauge.complete": "Uzupełnij ofertę",
+  "promotion.gauge.remove": "Usuń jedną sztukę: {name}",
+  "sum.promotion": "Promocja"
 }

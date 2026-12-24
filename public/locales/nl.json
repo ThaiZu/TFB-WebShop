@@ -1407,5 +1407,12 @@
   "confirmation.emailPlaceholder": "naam@voorbeeld.be",
   "confirmation.emailSend": "Versturen",
   "cart.day.offer": "De aanbieding waar het bij hoorde is ook verwijderd.",
-  "cart.day.short": "Er is die dag niet genoeg {names}: verlaag het aantal."
+  "cart.day.short": "Er is die dag niet genoeg {names}: verlaag het aantal.",
+  "promotion.gauge.freeOne": "{need} + {gift} gratis",
+  "promotion.gauge.freeMany": "{need} + {gift} gratis",
+  "promotion.gauge.quartersOne": "{need} kwarten + {gift} gratis",
+  "promotion.gauge.quartersMany": "{need} kwarten + {gift} gratis",
+  "promotion.gauge.complete": "Aanbieding aanvullen",
+  "promotion.gauge.remove": "Eén {name} minder",
+  "sum.promotion": "Promotie"
 }

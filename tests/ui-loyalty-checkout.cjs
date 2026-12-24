@@ -83,7 +83,7 @@ const pageData=(items,nextCursor=null)=>({status:'available',asOf:new Date().toI
    const next=page.locator('.ws-checkout__foot-actions .ws-cta');
    await page.getByText('15:00 – 15:30',{exact:true}).click().catch(async error=>{await page.screenshot({path:'/tmp/checkout-stuck.png'});console.log({width,mode,errors,checkout:await page.locator('.ws-checkout').innerText().catch(()=>null),button:await next.evaluate(el=>({disabled:el.disabled,conf:!!el.__wsTapConf,press:el.__wsTap})).catch(()=>null)});throw error;});await next.click();await next.click();
    if(!['unavailable','pickup'].includes(scenario))await page.locator('input[name=payment]:checked').waitFor({state:'attached'}).catch(async error=>{await page.screenshot({path:'/tmp/checkout-payment-stuck.png'});console.log({width,mode,errors,checkout:await page.locator('.ws-checkout').innerText().catch(()=>null),button:await next.evaluate(el=>({disabled:el.disabled,conf:!!el.__wsTapConf,press:el.__wsTap})).catch(()=>null)});throw error;});
-   if(scenario==='none')await page.locator('.ws-co-summary__name .ws-diet-alert').getByText(/Jaja/).waitFor();
+   if(scenario==='none')await page.locator('.ws-co-summary__name .ws-diet-alert svg:has(title)').filter({hasText:/Jaja/}).first().waitFor();
    return next;
   }
   const pay=await checkout(rewardMode);

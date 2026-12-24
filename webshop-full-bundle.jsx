@@ -2,6 +2,8 @@ import {beginQuickOrder, quickValid, quickError, quickPhone, phoneTooShort} from
 import {useSuggestions, Suggestions, trackSuggestion} from './webshop-cross-sell.jsx';
 import './webshop-checkout.css';
 import {DietaryProvider, DietaryOptions, DietaryWarning, BasketDietaryWarning, AllergenMark, AllergenFilterButton, filterByAllergens, useDietary} from './webshop-dietary.jsx';
+import {useGaugeOffers, PromotionGauge, PromotionProducts} from './webshop-promotion-gauge.jsx';
+import {optionKey, countForOffer, gaugeState, basketGauge, promotionSaving, offerLabel} from './webshop-promotion-gauge.js';
 import {planVoucherBasket} from './webshop-voucher-basket.js';
 import {PersonalLoyalty} from './webshop-personal-loyalty.jsx';
 import { searchProducts } from './webshop-product-search.js';
@@ -1016,7 +1018,7 @@ function ProductQuantityControl({ quantity, stockLimit, onChange, t, bulkQuantit
   </>;
 }
 
-function ProductDetail({ open, product, recommendations, mode, activeVoucher, onClose, onAdd, onPromotionPreview, promotionSuggestions = [], upcomingPromotionSuggestions = [], promotionLocked = false, promotionPreviewPending = false, optionsLoading = false, promotionProducts = [], stock, basketUnits = 0 }) {
+function ProductDetail({ open, product, recommendations, mode, activeVoucher, onClose, onAdd, onPromotionPreview, promotionSuggestions: allPromotionSuggestions = [], promotionOffers = [], gaugePreview = null, promotionBasket = [], upcomingPromotionSuggestions = [], promotionLocked = false, promotionPreviewPending = false, optionsLoading = false, promotionProducts = [], stock, basketUnits = 0 }) {
   const { t, lang } = wsUseT();
   const voucherPortions=voucherProductPortions(activeVoucher,product);
   const [note, setNote] = useState('');
@@ -1060,6 +1062,7 @@ function ProductDetail({ open, product, recommendations, mode, activeVoucher, on
   const [pulse, setPulse]             = React.useState(0);  // re-trigger price pop animation
   const [activeOpt, setActiveOpt]     = React.useState(null); // currently focused option id
   const [selectedPromotionId, setSelectedPromotionId] = React.useState(null);
+  const [promotionPicks, setPromotionPicks] = React.useState({}); // products of an offer added from the gauge
   const initialPromotionChosen = React.useRef(false);
   const [rewardChoiceKey, setRewardChoiceKey] = React.useState(null);
   const [adding, setAdding] = React.useState(false);
@@ -1100,6 +1103,7 @@ function ProductDetail({ open, product, recommendations, mode, activeVoucher, on
     setOfferOn(false);   // le produit seul par défaut ; le bundle se choisit
     setBundleSlots({});
     setSelectedPromotionId(null);
+    setPromotionPicks({});
     initialPromotionChosen.current = false;
     setRewardChoiceKey(null);
     setAddError('');
@@ -1179,6 +1183,12 @@ function ProductDetail({ open, product, recommendations, mode, activeVoucher, on
     }
   }
 
+  // Offers shown as a gauge replace their card; the others keep it.
+  const openedKey = product ? optionKey(product.id, portOpt?.id_product_portion) : null;
+  const productOffers = React.useMemo(() => promotionOffers.filter(offer => offer.id !== Number(selectedPromotionId) && offer.pool.some(option => option.key === openedKey)),
+    [promotionOffers, openedKey, selectedPromotionId]); // a card already chosen stays until it is released
+  const promotionSuggestions = React.useMemo(() => allPromotionSuggestions.filter(item => !productOffers.some(offer => offer.id === Number(item.id_promotion))),
+    [allPromotionSuggestions, productOffers]);
   const selectedPromotionBase = !activeBundle && promotionSuggestions.find((item) => item.is_available !== false && Number(item.id_promotion) === Number(selectedPromotionId)) || null;
   const rewardOptions = (selectedPromotionBase?.reward_options || []).flatMap(item => {
     const choiceProduct = promotionProducts.find(entry => Number(entry.id) === Number(item.id_product) && !entry.has_personalization);
@@ -1210,10 +1220,24 @@ function ProductDetail({ open, product, recommendations, mode, activeVoucher, on
   const pregnancyEnabled = pregnancyOptionApplies(product) && !activeBundle && !selectedPromotion && !offerPicked;
   const pregnancyChosen = pregnancyEnabled && pregnancy;
   const personalOptions = personalEnabled ? personalGroups.flatMap(g => g.options.filter(o => personalChoices.includes(o.id))) : [];
+  const gaugeOffers = activeBundle || selectedPromotion || offerPicked || product?.is_weighted || deliveryBlocked ? [] : productOffers;
+  const pickOptions = new Map(gaugeOffers.flatMap(offer => offer.options).filter(option => option.key !== openedKey).map(option => [option.key, option]));
+  const picks = [...pickOptions.values()].filter(option => promotionPicks[option.key] > 0).map(option => ({ option, qty: promotionPicks[option.key] }));
+  const picksKey = picks.map(pick => `${pick.option.key}x${pick.qty}`).join(',');
+  const picksCount = picks.reduce((sum, pick) => sum + pick.qty, 0);
+  const picksTotal = picks.reduce((sum, pick) => sum + pick.option.price * pick.qty, 0);
+  const composition = product ? [...promotionBasket, { line: `promotion-preview-${product.id}-${portOpt?.id_product_portion ?? 0}`, productId: product.id, id_product_portion: portOpt?.id_product_portion ?? null, portion: portOpt?.v, qty },
+    ...picks.map(pick => ({ line: `promotion-pick-${pick.option.key}`, pick: pick.option.key, productId: pick.option.productId, id_product_portion: pick.option.id_product_portion, portion: pick.option.portion, qty: pick.qty }))] : [];
+  // While a new quote is on its way, the previous saving stays unless products were taken out.
+  const gaugeQuote = gaugeOffers.length && gaugePreview?.quote && gaugePreview.portionId === (portOpt?.id_product_portion ?? null)
+    && qty + picksCount >= gaugePreview.count ? gaugePreview.quote : null;
+  // Units of one product across the sheet, so that the tiles never go past its stock.
+  const pickMax = option => availablePortions(option.product.availability, option.portion,
+    basketProductUnits(composition.filter(line => line.pick !== option.key), option.productId));
   // Include the selected composition. The base product already has a permanent missing-data message.
   const extraIds = offerPicked ? bundleOffer.items.map(item => item.productId)
     : selectedPromotion ? (selectedPromotion.items || []).map(item => item.id_product)
-    : (activeBundle?.slots || []).flatMap(slot => slotPicked(slot).map(id => slot.choices.find(c => c.id === id)?.product_id));
+    : [...picks.map(pick => pick.option.productId), ...(activeBundle?.slots || []).flatMap(slot => slotPicked(slot).map(id => slot.choices.find(c => c.id === id)?.product_id))];
   const shownAllergens = [...new Set((product?.allergens || []).map(window.resolveAllergen).filter(Boolean))];
   const dietaryWarning = <DietaryWarning t={t} shownIds={shownAllergens} products={Array.isArray(product?.allergens) ? [product] : []}
     extraIds={extraIds.filter(id => String(id) !== String(product?.id))}
@@ -1222,7 +1246,7 @@ function ProductDetail({ open, product, recommendations, mode, activeVoucher, on
   const unitTotal = offerPicked ? bundleOffer.price : (unit + bundleDelta + upsellDelta + personalDelta);
   const grossTotal = unitTotal * qty;
   const total = grossTotal;
-  const displayedTotal = selectedPromotion ? wsPromotionDisplayTotal(selectedPromotion, total) : total;
+  const displayedTotal = selectedPromotion ? wsPromotionDisplayTotal(selectedPromotion, total) : Math.max(0, total + picksTotal - (gaugeQuote ? Math.max(0, promotionSaving(gaugeQuote) - gaugePreview.basketSaving) : 0));
 
   // Validity
   let missingSlot = null;
@@ -1246,8 +1270,9 @@ function ProductDetail({ open, product, recommendations, mode, activeVoucher, on
       productId: product.id,
       quantity: qty,
       id_product_portion: portOpt?.id_product_portion ?? null,
+      picks: picks.map(pick => ({ line: `promotion-pick-${pick.option.key}`, productId: pick.option.productId, id_product_portion: pick.option.id_product_portion, qty: pick.qty })),
     });
-  }, [open, product?.id, qty, portOpt?.id_product_portion, valid, offerPicked, activeBundle?.id, onPromotionPreview]);
+  }, [open, product?.id, qty, picksKey, portOpt?.id_product_portion, valid, offerPicked, activeBundle?.id, onPromotionPreview]);
 
   React.useEffect(() => {
     setSelectedPromotionId((current) => !promotionLocked && promotionSuggestions.some((item) => item.is_available !== false && Number(item.id_promotion) === Number(current)) ? current : null);
@@ -1398,6 +1423,7 @@ function ProductDetail({ open, product, recommendations, mode, activeVoucher, on
     setAddError('');
     try {
       const accepted = await onAdd({
+        ...(gaugeOffers.length ? { promotion_gauge: true } : {}), // kept after a reload, like the other offers
         productId: product.id, note: product.order_note_enabled ? note.trim() : null,
         ...(product.cross_sell_rule_id ? {cross_sell_rule_id:product.cross_sell_rule_id, crossSellDate:product.crossSellDate} : {}),
         ...(personalEnabled && personalChoices.length>0 ? {personalization_selection:{version:product.personalization.version,option_ids:personalChoices}} : {}),
@@ -1430,10 +1456,10 @@ function ProductDetail({ open, product, recommendations, mode, activeVoucher, on
         cat: product.cat,
         crossPortion: !!product.crossPortion,
         basePrice: product.price,
-      }, selectedPromotion, extras);
+      }, selectedPromotion, extras, picks);
       if (accepted && configureNext) recommendations.onPick(configureNext);
-      else if (accepted !== false || (!selectedPromotion && !extras.length && !configureNext)) onClose();
-      else if (extras.length || configureNext) setAddError(t('stock.unavailable'));
+      else if (accepted !== false || (!selectedPromotion && !extras.length && !configureNext && !picks.length)) onClose();
+      else if (extras.length || configureNext || picks.length) setAddError(t('stock.unavailable'));
       else if (selectedPromotion) setAddError(t('error.promotionConditions'));
     } catch (error) {
       setAddError(selectedPromotion ? t('error.promotionAddFailed') : wsMessage(error.message || 'error.quote'));
@@ -1724,6 +1750,19 @@ function ProductDetail({ open, product, recommendations, mode, activeVoucher, on
             )}
             {activeBundle?.menu_id && <p className="pdm-opt__hint">{t('menu.noDiscount')}</p>}
             {product?.menu_load_error && <p role="alert">{t('menu.loadError')}</p>}
+            {gaugeOffers.map(offer => {
+              const state = gaugeState(offer, countForOffer(offer, composition, gaugeQuote, wsQuoteLineKey), gaugeQuote);
+              const options = offer.options.filter(option => option.key !== openedKey);
+              const limit = deliveryStockLeft ?? 99;
+              const complete = offer.pool.length === 1 && qty + state.missing <= limit ? () => changeQuantity(q => Math.min(q + state.missing, limit)) : null;
+              return <section className="pdm-gauge" key={offer.id} aria-label={offerLabel(offer, t)}>
+                <PromotionGauge offer={offer} filled={state.filled} saving={state.saving} money={wsCurrency} icon={<PromotionGiftIcon/>} onComplete={complete} t={t}/>
+                {options.length > 0 && <PromotionProducts t={t} counts={promotionPicks} disabled={adding}
+                  options={options.map(option => ({ ...option, max: pickMax(option), priceLabel: Math.abs(option.price - unit) >= 0.005 ? wsCurrency(option.price) : null }))}
+                  onAdd={option => setPromotionPicks(current => ({ ...current, [option.key]: (current[option.key] || 0) + 1 }))}
+                  onRemove={option => setPromotionPicks(current => ({ ...current, [option.key]: Math.max(0, (current[option.key] || 0) - 1) }))}/>}
+              </section>;
+            })}
             {!offerPicked && !activeBundle && promotionSuggestions.length > 0 && (
               <section className="pdm-promotion" aria-busy={promotionPreviewPending} aria-label={t('promotion.inline.title')}>
                 <div className="pdm-promotion__head">
@@ -1850,7 +1889,7 @@ function ProductDetail({ open, product, recommendations, mode, activeVoucher, on
 // =========================================================================
 // PRODUCT CARD
 // =========================================================================
-const ProductCard = React.memo(function ProductCard({ p, onAdd, onOpen, mode, basketQty, stock, platsBadge, imagePriority = false }) {
+const ProductCard = React.memo(function ProductCard({ p, onAdd, onOpen, mode, basketQty, stock, platsBadge, promotionLabel = '', imagePriority = false }) {
   const { t } = wsUseT();
   const price = p.price;
   const hasOptions = !!(p.options || p.bundle || p.upsells);
@@ -1930,6 +1969,7 @@ const ProductCard = React.memo(function ProductCard({ p, onAdd, onOpen, mode, ba
           </div>
         )}
         <div className="ws-card__name">{p.name}</div>
+        {promotionLabel && !addDisabled && <div className="ws-card__promo">{promotionLabel}</div>}
         {(!Array.isArray(p.allergens) || p.allergens.some(code => !window.resolveAllergen(code)))
           && <small className="ws-card__unknown">{t('note.missing')}</small>}
         {allergenNames && <span className="ws-card__allergens" role="img" aria-label={t('allergen.names', { names: allergenNames })}>
@@ -2212,7 +2252,7 @@ function PromotionReceiptProgress({ promotion, t }) {
 }
 
 function Basket({ drawer, hidePrices, contextLabel, officeName, shop, mode, basket, quoteState, onClose, onCheckout, onRemove, onQty, onNote, orderNote, setOrderNote, deliveryFeeResult,
-                  date, slotTime, onCrossAdd, onDate, onShop }) {
+                  date, slotTime, onCrossAdd, onDate, onShop, promotionOffers = [], onPromotionPick }) {
   // Display the authoritative API quote for this cart.
   const { t } = wsUseT();
   const deliveryFee = (mode === 'delivery' && deliveryFeeResult) ? (deliveryFeeResult.fee_amount || 0) : 0;
@@ -2220,6 +2260,9 @@ function Basket({ drawer, hidePrices, contextLabel, officeName, shop, mode, bask
   const T = wsQuoteTotals(pricesReady ? quoteState.quote : null, deliveryFee)
     || { sousTotal: 0, croise: 0, remise: 0, bon: 0, frais: 0, total: 0 };
   const displayRows = wsBasketDisplayRows(basket, pricesReady ? quoteState.quote : null);
+  const gauge = typeof onPromotionPick === 'function' && !hidePrices ? basketGauge(promotionOffers, basket, quoteState.quote, wsQuoteLineKey) : null;
+  const gaugeOptions = (gauge?.offer.options || []).map(option => ({ ...option,
+    max: availablePortions(option.product.availability, option.portion, basketProductUnits(basket, option.productId)) }));
   const preview = pricesReady ? quoteState.quote.loyalty_preview : null;
   const estimate = preview?.status === 'available' ? preview.points : null;
   const subtotal = T.sousTotal;
@@ -2295,7 +2338,9 @@ function Basket({ drawer, hidePrices, contextLabel, officeName, shop, mode, bask
                 </label></CommentLink></React.Fragment>
               ))}
             </div>
-            <div className="ws-line__price">{pricesReady ? `${wsCurrency(row.price)}` : '—'}</div>
+            {pricesReady && !groupedPromotion && row.price === 0 && row.promotionDiscount > 0
+              ? <div className="ws-line__price ws-line__price--free">{t('promotion.inline.freeReward')}</div>
+              : <div className="ws-line__price">{pricesReady ? `${wsCurrency(row.price)}` : '—'}</div>}
             {typeof onRemove === 'function' && (
               <button
                 type="button"
@@ -2309,6 +2354,12 @@ function Basket({ drawer, hidePrices, contextLabel, officeName, shop, mode, bask
             )}
           </div>;
         })}
+        {gauge && <section className="ws-basket__gauge" aria-label={offerLabel(gauge.offer, t)}>
+          <PromotionGauge offer={gauge.offer} filled={gauge.filled} saving={gauge.saving} money={wsCurrency} icon={<PromotionGiftIcon/>} t={t}
+            onComplete={gauge.offer.pool.length === 1 && gaugeOptions.length === 1 && (gaugeOptions[0].max ?? gauge.missing) >= gauge.missing ? () => onPromotionPick(gauge.offer.options[0], gauge.missing) : null}/>
+          {gauge.offer.pool.length > 1 && gauge.offer.options.length > 0
+            && <PromotionProducts options={gaugeOptions} onAdd={option => onPromotionPick(option, 1)} t={t}/>}
+        </section>}
         {typeof onCrossAdd === 'function' && (
           <CrossSell shopId={shop && shop.id} mode={mode} date={date} time={slotTime}
                      basket={basket} placement="cart" onAdd={onCrossAdd}/>
@@ -2342,7 +2393,7 @@ function Basket({ drawer, hidePrices, contextLabel, officeName, shop, mode, bask
         )}
         {T.remise > 0 && (
           <div className="ws-basket__row ws-basket__row--promo">
-            <span>{t('co.promo.title')}</span>
+            <span>{t('sum.promotion')}</span>
             <span>−{wsCurrency(T.remise)}</span>
           </div>
         )}
@@ -5441,7 +5492,7 @@ function CheckoutStep3({ quick, basket, subtotal, totaux, total, payment, setPay
         )}
         {totaux && totaux.remise > 0 && (
           <div className="ws-co-summary__row ws-co-summary__row--promo">
-            <span>{t('co.promo.title')}</span>
+            <span>{t('sum.promotion')}</span>
             <span>−{wsCurrency(totaux.remise)}</span></div>)}
         {totaux && totaux.weekday > 0 && (
           <div className="ws-co-summary__row ws-co-summary__row--promo">
@@ -5632,7 +5683,7 @@ function ShopFrame({ variant }) {
     try {
       const saved = JSON.parse(window.WSSessionStorage?.getItem('ws.promotionBasket') || 'null');
       if (String(saved?.shopId) !== String(shopId) || !Array.isArray(saved?.basket)
-          || !saved.basket.some(line => line?.promotion_group)
+          || !saved.basket.some(line => line?.promotion_group || line?.promotion_gauge)
           || saved.basket.some(line => !line || !Array.isArray(line.options) || !Number.isFinite(Number(line.qty))
             || Number(line.qty) <= 0 || normaliseShoppingContext(line.shopping_context).mode !== 'standard')) return [];
       return withoutLineNotes(saved.basket);
@@ -5641,7 +5692,7 @@ function ShopFrame({ variant }) {
   React.useEffect(() => {
     // Only composition is restored. Every price and eligibility decision requires a fresh API quote.
     try {
-      if (basket.some(line => line.promotion_group) && basketShoppingContext(basket).mode === 'standard') {
+      if (basket.some(line => line.promotion_group || line.promotion_gauge) && basketShoppingContext(basket).mode === 'standard') {
         window.WSSessionStorage?.setItem('ws.promotionBasket', JSON.stringify({shopId: basket[0]?.shop_id || shopId, basket:withoutLineNotes(basket)}));
       } else window.WSSessionStorage?.removeItem('ws.promotionBasket');
     } catch (_) {}
@@ -5712,12 +5763,12 @@ function ShopFrame({ variant }) {
       ? { ...current, [option]: true }
       : current);
   }, []);
-  const previewPromotionsForDetail = React.useCallback(({ productId, quantity, id_product_portion }) => {
+  const previewPromotionsForDetail = React.useCallback(({ productId, quantity, id_product_portion, picks = [] }) => {
     const requestId = ++detailPromotionRequest.current;
     const context = normaliseShoppingContext(browseContext);
     const contextKey = JSON.stringify([shopId, mode, basket, date, context, productId, id_product_portion, user?.id]);
-    const key = JSON.stringify([contextKey, quantity]);
-    const empty = { key, contextKey, productId: Number(productId), suggestions: [], upcomingSuggestions: [] };
+    const key = JSON.stringify([contextKey, quantity, picks]);
+    const empty = { key, contextKey, productId: Number(productId), suggestions: [], upcomingSuggestions: [], gauge: null };
     const standardCart = basket.length === 0 || (cartContext.mode === 'standard' && Number(cartShopId) === Number(shopId));
     if (!shopId || context.mode !== 'standard' || voucherApplied?.ok || !standardCart || !window.WSQuote || typeof window.WSQuote.quote !== 'function') {
       setDetailPromotionPreview({ ...empty, status: 'ready' });
@@ -5730,6 +5781,7 @@ function ShopFrame({ variant }) {
       ...empty, status: 'loading',
       suggestions: current.contextKey === contextKey ? current.suggestions : [],
       upcomingSuggestions: current.contextKey === contextKey ? current.upcomingSuggestions : [],
+      gauge: current.contextKey === contextKey ? current.gauge : null,
     }));
     const controller = new AbortController();
     const timer = setTimeout(() => {
@@ -5738,7 +5790,8 @@ function ShopFrame({ variant }) {
         productId: Number(productId), qty: Number(quantity),
         id_product_portion: id_product_portion ?? null, shopping_context: context,
       };
-      window.WSQuote.quote({ shopId, mode, publicOnly:!user, basket: [...basket, previewLine], promotionPreviewLineKey: previewLine.line,
+      const pickLines = picks.map(pick => ({ ...pick, shopping_context: context }));
+      window.WSQuote.quote({ shopId, mode, publicOnly:!user, basket: [...basket, previewLine, ...pickLines], promotionPreviewLineKey: previewLine.line,
         shoppingContext: context, deliveryDate: date, signal: controller.signal })
         .then(quote => {
           if (requestId !== detailPromotionRequest.current) return;
@@ -5751,6 +5804,7 @@ function ShopFrame({ variant }) {
             ...empty, status: 'ready',
             suggestions: forProduct(quote?.promotion_suggestions || quote?.bundle_suggestions),
             upcomingSuggestions: forProduct(quote?.upcoming_promotion_suggestions),
+            gauge: { quote, portionId: id_product_portion ?? null, count: Number(quantity) + picks.reduce((sum, pick) => sum + pick.qty, 0) },
           });
           markDetailOptionReady(productId, 'promotionsReady');
         })
@@ -6281,6 +6335,32 @@ function ShopFrame({ variant }) {
     return { ...line, order_note_enabled: allowed, note: allowed ? line.note : null };
   }), [basket, noteProducts]);
   const [catalogueLoading, setCatalogueLoading] = React.useState(false);
+  const gaugeEnabled = !!shopId && browseContext.mode === 'standard' && !voucherApplied?.ok && !!window.WSQuote?.quote
+    && (basket.length === 0 || (cartContext.mode === 'standard' && Number(cartShopId) === Number(shopId)));
+  const gaugeOffers = useGaugeOffers({
+    enabled: gaugeEnabled && !catalogueLoading, contextKey: [shopId, mode, date instanceof Date ? date.toDateString() : date, user?.id || null],
+    products: allProducts, context: normaliseShoppingContext(browseContext),
+    quote: (lines, promotionPreviewLineKey, signal) => window.WSQuote.quote({ shopId, mode, publicOnly:!user, basket: lines, promotionPreviewLineKey,
+      shoppingContext: normaliseShoppingContext(browseContext), deliveryDate: date, signal }),
+  });
+  // Each offer with the products this shop sells that day and that one tap can add.
+  const promotionOffers = useMemo(() => gaugeOffers.map(offer => {
+    const mixed = new Set(offer.pool.map(option => option.type)).size > 1;
+    return { ...offer, options: offer.pool.flatMap(option => {
+      const product = allProducts.find(item => Number(item.id) === option.id_product);
+      const portion = product && portionOptionList(product).find(item => (item.id_product_portion ?? null) === option.id_product_portion);
+      if (!portion || pregnancyOptionApplies(product) || product.options?.some(item => item.required) || availablePortions(product.availability, portion.v) === 0
+        || (mode === 'delivery' && (product.no_delivery || product.office_delivery === false))) return [];
+      return [{ key: option.key, productId: product.id, id_product_portion: option.id_product_portion, product, portion: product.portions ? portion.v : null,
+        portionName: portion.name, price: portion.price, name: product.name + (mixed && portion.v !== 'entier' ? ', ' + portion.name : ''),
+        img: product.img || getPlaceholder(product), fallback: getPlaceholder(product) }];
+    }) };
+  }), [gaugeOffers, allProducts, mode]);
+  const promotionLabels = useMemo(() => {
+    const labels = new Map();
+    promotionOffers.forEach(offer => offer.pool.forEach(option => { if (!labels.has(option.id_product)) labels.set(option.id_product, offerLabel(offer, t, true)); }));
+    return labels;
+  }, [promotionOffers, lang]);
   const [catalogueError, setCatalogueError] = React.useState(false);
   const [catalogueRefresh, setCatalogueRefresh] = React.useState(0);
   const loadedCatalogueKey = React.useRef(null);
@@ -6747,9 +6827,16 @@ function ShopFrame({ variant }) {
     });
   }
 
-  async function handleAddConfigured(line, selectedPromotion = null, extras = []) {
+  async function handleAddConfigured(line, selectedPromotion = null, extras = [], picks = []) {
     if (extras.some(item => !canAddProduct(item.productId, 1, null))) return false;
-    const additions = extras.map(crossSellLine);
+    const pickLines = picks.map(pick => promotionPickLine(pick.option, pick.qty));
+    const additions = [...extras.map(crossSellLine), ...pickLines];
+    // The same product can come from the sheet, a tile and the basket: check them together.
+    if (pickLines.some(pick => {
+      const others = [...latestBasket.current, line, ...additions.filter(item => item !== pick)];
+      const available = availablePortions(allProducts.find(item => Number(item.id) === Number(pick.productId))?.availability, pick.portion, basketProductUnits(others, pick.productId));
+      return available !== null && pick.qty > available;
+    })) return false;
     function reportAdditions() {
       for (const added of [line, ...additions]) {
         if (added.cross_sell_rule_id) trackSuggestion('add', {productId:added.productId, ruleId:added.cross_sell_rule_id, date:added.crossSellDate}, shopId);
@@ -6822,6 +6909,24 @@ function ShopFrame({ variant }) {
       lead_time:product.lead_time, no_delivery:product.no_delivery, available_slots:product.available_slots,
       shop_id:shopId, shopping_context:normaliseShoppingContext(browseContext),
     };
+  }
+  function promotionPickLine(option, qty) {
+    const product = option.product;
+    return {
+      line:crypto.randomUUID(), promotion_gauge:true, productId:product.id, name:product.name + (option.portion && option.portion !== 'entier' ? ', ' + option.portionName : ''),
+      qty, price:option.price, options:[], portion:option.portion, id_product_portion:option.id_product_portion, cat:product.cat,
+      crossPortion:!!product.crossPortion, basePrice:product.price, lead_time:product.lead_time || 0, no_delivery:!!product.no_delivery,
+      available_slots:Array.isArray(product.available_slots) ? product.available_slots : null,
+      shop_id:shopId, shopping_context:normaliseShoppingContext(browseContext),
+    };
+  }
+  // From the basket gauge: one more of the same line, or a new line.
+  function handlePromotionPick(option, qty) {
+    if (!canAddProduct(option.productId, qty, option.portion)) return;
+    const same = latestBasket.current.find(line => optionKey(line.productId, line.id_product_portion) === option.key && !line.promotion_group && !line.menu_selection
+      && !line.bundleId && !line.bundleOfferId && !line.personalization_selection && !(line.options || []).length);
+    if (same) setBasket(current => current.map(line => line.line === same.line ? { ...line, promotion_gauge: true, qty: Number(line.qty) + qty } : line));
+    else appendContextLine(promotionPickLine(option, qty));
   }
   function handleCrossAdd(item) {
     if (item.complex) {
@@ -7221,7 +7326,7 @@ function ShopFrame({ variant }) {
             )) : (filteringAllergens ? allergenResults.matches : searchingProducts ? searchResults : products).map((p, index) => {
               const bqty = Number(cartShopId) === Number(shopId) && sameShoppingContext(cartContext, browseContext) ? basketProductUnits(basket, p.id) : 0;
               const stock = p.availability;
-              return <ProductCard key={p.id} p={p} imagePriority={index < 4} onAdd={handleAdd} onOpen={openProductDetail} mode={mode} basketQty={bqty} stock={stock} platsBadge={mode === 'delivery' && selectedSlot === 'soir' && p.cat === 'plats'}/>;
+              return <ProductCard key={p.id} p={p} imagePriority={index < 4} onAdd={handleAdd} onOpen={openProductDetail} mode={mode} basketQty={bqty} stock={stock} promotionLabel={promotionLabels.get(Number(p.id))} platsBadge={mode === 'delivery' && selectedSlot === 'soir' && p.cat === 'plats'}/>;
             })}
           </div>
           {filteringAllergens && !catalogueLoading && <div className="ws-allergen-note" role="status" data-private="" data-clarity-mask="true">
@@ -7257,7 +7362,7 @@ function ShopFrame({ variant }) {
           <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M6 9l6 6 6-6"/></svg>
         </button>
 
-        <Basket hidePrices={hidePrices} contextLabel={basket.length ? contextLabel : null} officeName={userOffice?.name || ''} shop={cartShop} mode={mode} basket={orderBasket} quoteState={quoteState} onCheckout={handleCheckout} onRemove={handleRemove} onQty={handleQty} onNote={handleNote} orderNote={orderNote} setOrderNote={setOrderNote} deliveryFeeResult={deliveryFeeResult} date={date} slotTime={crossSlotTime} onCrossAdd={offerExtras && inlineBasket && !cartDrawerOpen ? handleCrossAdd : undefined} onDate={handleDate} onShop={() => { setCartDrawerOpen(false); openShopSwitcher(); }}/>
+        <Basket hidePrices={hidePrices} contextLabel={basket.length ? contextLabel : null} officeName={userOffice?.name || ''} shop={cartShop} mode={mode} basket={orderBasket} quoteState={quoteState} onCheckout={handleCheckout} onRemove={handleRemove} onQty={handleQty} onNote={handleNote} orderNote={orderNote} setOrderNote={setOrderNote} deliveryFeeResult={deliveryFeeResult} date={date} slotTime={crossSlotTime} onCrossAdd={offerExtras && inlineBasket && !cartDrawerOpen ? handleCrossAdd : undefined} onDate={handleDate} promotionOffers={promotionOffers} onPromotionPick={gaugeEnabled ? handlePromotionPick : undefined} onShop={() => { setCartDrawerOpen(false); openShopSwitcher(); }}/>
       </div>
 
       {/* Mobile navigation with direct access to the customer loyalty QR. */}
@@ -7295,7 +7400,7 @@ function ShopFrame({ variant }) {
             <button className="ws-drawer__close" onClick={() => setCartDrawerOpen(false)} aria-label={t('common.close2')}>×</button>
             <div className="ws-drawer__handle" aria-hidden="true"/>
             <h2 className="ws-basket__title ws-drawer__heading">{t('cart.title')}</h2>
-            <Basket drawer hidePrices={hidePrices} contextLabel={basket.length ? contextLabel : null} officeName={userOffice?.name || ''} shop={cartShop} mode={mode} basket={orderBasket} quoteState={quoteState} onCheckout={handleCheckout} onRemove={handleRemove} onQty={handleQty} onNote={handleNote} orderNote={orderNote} setOrderNote={setOrderNote} date={date} slotTime={crossSlotTime} onCrossAdd={offerExtras ? handleCrossAdd : undefined} onDate={handleDate} onShop={() => { setCartDrawerOpen(false); openShopSwitcher(); }}/>
+            <Basket drawer hidePrices={hidePrices} contextLabel={basket.length ? contextLabel : null} officeName={userOffice?.name || ''} shop={cartShop} mode={mode} basket={orderBasket} quoteState={quoteState} onCheckout={handleCheckout} onRemove={handleRemove} onQty={handleQty} onNote={handleNote} orderNote={orderNote} setOrderNote={setOrderNote} date={date} slotTime={crossSlotTime} onCrossAdd={offerExtras ? handleCrossAdd : undefined} onDate={handleDate} promotionOffers={promotionOffers} onPromotionPick={gaugeEnabled ? handlePromotionPick : undefined} onShop={() => { setCartDrawerOpen(false); openShopSwitcher(); }}/>
           </div>
         </div>
       )}
@@ -7351,7 +7456,9 @@ function ShopFrame({ variant }) {
         onPromotionPreview={previewPromotionsForDetail} promotionSuggestions={Number(detailPromotionPreview.productId) === Number(detailProduct?.id) ? detailPromotionPreview.suggestions : []}
         upcomingPromotionSuggestions={Number(detailPromotionPreview.productId) === Number(detailProduct?.id) ? detailPromotionPreview.upcomingSuggestions : []}
         recommendations={offerExtras && !detailProduct?.is_weighted ? {shopId, date, time:crossSlotTime, basket, onPick:handleCrossAdd} : undefined}
-        promotionProducts={allProducts}
+        promotionProducts={allProducts} promotionOffers={promotionOffers} promotionBasket={basket}
+        gaugePreview={Number(detailPromotionPreview.productId) === Number(detailProduct?.id) && detailPromotionPreview.gauge
+          ? { ...detailPromotionPreview.gauge, basketSaving: basket.length ? promotionSaving(quoteState.quote) : 0 } : null}
         promotionPreviewPending={Number(detailPromotionPreview.productId) === Number(detailProduct?.id) && detailPromotionPreview.status === 'loading'}
         optionsLoading={Number(detailOptionsState.productId) === Number(detailProduct?.id) && ((canLoadDetailMenus && !currentDetailMenus) || !detailOptionsState.promotionsReady || detailOptionsState.personalizationReady===false)}
         stock={detailProduct ? allProducts.find(p => p.id === detailProduct.id)?.availability : null} basketUnits={detailProduct && Number(cartShopId) === Number(shopId) && sameShoppingContext(cartContext, browseContext) ? basketProductUnits(basket, detailProduct.id) : 0}/>

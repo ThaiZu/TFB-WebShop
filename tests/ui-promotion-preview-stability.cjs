@@ -28,6 +28,8 @@ const assert = require('node:assert/strict');
             webshop_availability: { status: 'not_enforced', inventory_enforced: false, quantity_available: null } }];
         } else if (url.pathname.endsWith('/cart/quote')) {
           const payload = request.postDataJSON();
+          // The offers of the shop are read once for the gauges, whatever the product.
+          if (payload.products.every(line => line.line_key.startsWith('web-gauge-'))) return route.fulfill({ json: { promotion_suggestions: [] } });
           quotes.push(payload);
           const target = payload.products.find(line => line.line_key === payload.promotion_preview_line_key);
           const quantity = Number(target?.quantity);

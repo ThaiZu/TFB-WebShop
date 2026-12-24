@@ -132,7 +132,7 @@ test('product sheet previews every automatic promotion type before the item is a
   assert.match(source, /promotion_suggestions \|\| quote\?\.bundle_suggestions/);
   assert.match(source, /promotion\.promotion_type/);
   assert.match(source, /disabled=\{blocked\}/);
-  assert.match(source, /onAdd\(\{[\s\S]*?\}, selectedPromotion, extras\)/);
+  assert.match(source, /onAdd\(\{[\s\S]*?\}, selectedPromotion, extras, picks\)/);
   assert.match(source, /promotionAdditionLines\(selectedPromotion, lineId, promotionGroup, promotionDisplay\)/);
 });
 test('product sheet waits for promotions and menu options before exposing configurable controls', () => {

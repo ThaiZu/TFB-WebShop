@@ -1407,5 +1407,12 @@
   "confirmation.emailPlaceholder": "nom@exemple.be",
   "confirmation.emailSend": "Envoyer",
   "cart.day.offer": "L’offre dont il faisait partie a été retirée aussi.",
-  "cart.day.short": "Il ne reste pas assez de {names} ce jour-là : réduisez la quantité."
+  "cart.day.short": "Il ne reste pas assez de {names} ce jour-là : réduisez la quantité.",
+  "promotion.gauge.freeOne": "{need} + {gift} offert",
+  "promotion.gauge.freeMany": "{need} + {gift} offerts",
+  "promotion.gauge.quartersOne": "{need} quarts + {gift} offert",
+  "promotion.gauge.quartersMany": "{need} quarts + {gift} offerts",
+  "promotion.gauge.complete": "Compléter l’offre",
+  "promotion.gauge.remove": "Retirer un {name}",
+  "sum.promotion": "Promotion"
 }
