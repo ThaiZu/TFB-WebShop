@@ -7,7 +7,6 @@
 .ws-shopselect__choose, .ws-shopselect__choose > *, .ws-cookie-heading button, .ws-cookie-actions button { border-radius: 10px; }
 .ws-pay__radio, .ws-co-site-opt__radio, .ws-acc__inv-radio, .pdm-gifts__radio { border-radius: 5px; }
 .ws-pay__opt.is-active .ws-pay__radio::after { border-radius: 3px; }
-.ws-scrollcue { border-radius: 8px; }
 @media (min-width: 761px) { .ws-shopselect__cardcopy { height: 144px; flex: none; align-content: start; } }
 
 /* Catalogue */

@@ -24,7 +24,7 @@ import { CookieConsent } from './webshop-cookie-consent.jsx';
 import { PickupDates } from './webshop-pickup-dates.jsx';
 import { OfficeIdentity } from './webshop-office-identity.jsx';
 import { OrderConfirmation } from './webshop-order-confirmation.jsx';
-import { orderStatusName, paymentStatusName } from './webshop-order-status.js';
+import { orderStatusName, paymentStatusName, orderWhen } from './webshop-order-status.js';
 import { ProfileOffices } from './webshop-profile-offices.jsx';
 import { defaultShoppingContext, normaliseShoppingContext, sameShoppingContext, basketShoppingContext, needsCartReplacement, shoppingContextLabel, hasUnsupportedOfficeConfiguration } from './webshop-office-context.js';
 import { StripeReturnDialog, StripeRetryButton } from './webshop-stripe-return.jsx';
@@ -40,6 +40,7 @@ import { availablePortions, basketProductUnits, stockMessageKey } from './websho
 import linkedOfficeIcon from './assets/icons/linked_office.svg';
 import noLinkedOfficeIcon from './assets/icons/no_linked_office.svg';
 import { isMenuUnavailable, menuAvailabilityKey } from './webshop-menu-availability.js';
+import { menuStepRequired, menuLinePrice, menuStepExtras, menuStepPending } from './webshop-menu-price.js';
 import { PwaInstallPrompt } from './webshop-pwa-install.jsx';
 
 const wsNumber = (value) => new Intl.NumberFormat(window.WSI18n.getLang(), { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(Number(value));
@@ -1058,7 +1059,6 @@ function ProductDetail({ open, product, recommendations, mode, activeVoucher, on
   const [portion, setPortion]         = React.useState('entier');
   const [offerOn, setOfferOn]         = React.useState(false); // bundle ERP choisi (fiche)
   const [openOpts, setOpenOpts]       = React.useState({}); // accordion state per option id
-  const [carIdx, setCarIdx]           = React.useState(0);
   const [pulse, setPulse]             = React.useState(0);  // re-trigger price pop animation
   const [activeOpt, setActiveOpt]     = React.useState(null); // currently focused option id
   const [selectedPromotionId, setSelectedPromotionId] = React.useState(null);
@@ -1074,11 +1074,11 @@ function ProductDetail({ open, product, recommendations, mode, activeVoucher, on
   const bundleList = React.useMemo(() => {
     if (!product?.has_menu_options || !product.available_bundles) return [];
     return [
-      { id: null, name: t('pd.alaCarte'), description: t('pd.alaCarteDesc'), price_modifier: 0, slots: [], advantages: [], included: [] },
+      { id: null, name: t('pd.alaCarte'), price_modifier: 0, slots: [] },
       ...product.available_bundles.filter(b => !b.menu_id || Number(b.base_portion_id || 0) === Number(portionOptionList(product).find(o => o.v === portion)?.id_product_portion || 0)),
     ];
-    // `lang` en dépendance : « À la carte » et sa description viennent de la
-    // table de traduction. Sans elle, changer de langue modale ouverte laissait
+    // `lang` en dépendance : « À la carte » vient de la table de traduction.
+    // Sans elle, changer de langue modale ouverte laissait
     // la première formule dans la langue précédente.
   }, [product, lang, portion]);
 
@@ -1107,7 +1107,6 @@ function ProductDetail({ open, product, recommendations, mode, activeVoucher, on
     initialPromotionChosen.current = false;
     setRewardChoiceKey(null);
     setAddError('');
-    setCarIdx(0);
     if (product?.options) {
       const initOpen = {};
       for (const o of product.options) initOpen[o.id] = !!o.required;
@@ -1126,10 +1125,6 @@ function ProductDetail({ open, product, recommendations, mode, activeVoucher, on
     const rec = voucherPortions.length || product?.initial_promotion_id ? null : (product?.available_bundles?.find((b) => b.recommended && !b.menu_id)
       || (product?.available_bundles?.length === 1 && !product.available_bundles[0].menu_id ? product.available_bundles[0] : null));
     setBundleId(rec ? rec.id : null);
-    if (rec) {
-      const recIdx = 1 + product.available_bundles.findIndex((b) => b.id === rec.id);
-      if (recIdx >= 0) setCarIdx(recIdx);
-    }
   }, [product, initSelections]);
 
   // Lock body scroll while open.
@@ -1176,6 +1171,7 @@ function ProductDetail({ open, product, recommendations, mode, activeVoucher, on
   if (activeBundle) {
     bundleDelta += activeBundle.menu_id ? activeBundle.base_total - unit : (activeBundle.price_modifier || 0);
     for (const slot of (activeBundle.slots || [])) {
+      bundleDelta += menuStepPending(slot, activeBundle, slotPicked(slot).length);
       for (const cid of slotPicked(slot)) {
         const c = slot.choices.find((x) => x.id === cid);
         if (c?.delta) bundleDelta += c.delta;
@@ -1260,7 +1256,7 @@ function ProductDetail({ open, product, recommendations, mode, activeVoucher, on
   }
   if (activeBundle) {
     for (const slot of (activeBundle.slots || [])) {
-      if (slotRequired(slot) && slotPicked(slot).length < Math.max(1, slot.min_select || 1)) { valid = false; missingSlot = slot; break; }
+      if (menuStepRequired(slot, activeBundle) && slotPicked(slot).length < Math.max(1, slot.min_select || 1)) { valid = false; missingSlot = slot; break; }
     }
   }
 
@@ -1293,15 +1289,6 @@ function ProductDetail({ open, product, recommendations, mode, activeVoucher, on
   // Re-pulse price on any change
   React.useEffect(() => { setPulse((p) => p + 1); }, [unit, bundleDelta, upsellDelta, qty, bundleId, offerPicked, selectedPromotionId, displayedTotal]);
 
-  // Sync carIdx to scroll position (snap-based feel)
-  function onCarScroll(e) {
-    const el = e.currentTarget;
-    if (!el || !el.firstElementChild) return;
-    const cardW = el.firstElementChild.getBoundingClientRect().width + 12; // card + gap
-    const idx = Math.round(el.scrollLeft / cardW);
-    if (idx !== carIdx && idx >= 0 && idx < bundleList.length) setCarIdx(idx);
-  }
-
   function setOpt(oid, cid)        {
     setSel((s) => ({ ...s, [oid]: cid }));
     // Glide the just-selected option group to the top of the modal scroll area
@@ -1325,14 +1312,7 @@ function ProductDetail({ open, product, recommendations, mode, activeVoucher, on
       return { ...s, [slotId]: [...cur, choiceId] };
     });
   }
-  // A menu whose steps are all optional would sell the plain product at the menu price:
-  // its first step with something to choose (the drink) must then be chosen.
-  function slotRequired(slot, bundle = activeBundle) {
-    if (slot.required) return true;
-    if (!bundle?.menu_id || bundle.included?.length || bundle.slots.some(item => item.required)) return false;
-    return bundle.slots.find(item => item.choices?.length) === slot;
-  }
-  function slotIsMulti(slot) { return (slot.max_select || 1) > 1 || slot.kind === 'multi'; }
+  function slotIsMulti(slot) { return (slot.max_select || 1) > 1; }
   function slotPicked(slot) {
     const v = bundleSlots[slot.id];
     return Array.isArray(v) ? v : (v ? [v] : []);
@@ -1354,18 +1334,11 @@ function ProductDetail({ open, product, recommendations, mode, activeVoucher, on
     setBundleId(bid);
     setSelectedPromotionId(null);
     setBundleSlots({});
-    // Glide the picked bundle card so its expanded body sits centered in the
-    // modal scroll area, after the slot pickers animate open.
-    const idx = bundleList.findIndex((b) => b.id === bid);
-    setCarIdx(idx >= 0 ? idx : 0);
+    // The choices open under the picked line: bring the lines back to the top when they do not fit.
     setTimeout(() => {
-      const el = carRef.current; if (!el) return;
-      if (idx < 0) return;
-      const card = el.children[idx]; if (!card) return;
-      const sc = scrollRef.current; if (!sc) return;
-      glideIfHidden(card, sc, (cardRect, scRect) =>
-        sc.scrollTop + (cardRect.top - scRect.top) + (card.offsetHeight / 2) - (sc.clientHeight / 2));
-    }, IS_TOUCH ? 30 : 340);
+      const sc = scrollRef.current;
+      glideIfHidden(carRef.current, sc, (elRect, scRect) => sc.scrollTop + (elRect.top - scRect.top) - 8);
+    }, 30);
   }
   function toggleUpsell(id)        { setUpsellIds((s) => ({ ...s, [id]: !s[id] })); }
   function changeQuantity(updater) {
@@ -1664,88 +1637,47 @@ function ProductDetail({ open, product, recommendations, mode, activeVoucher, on
               </div>
             )}
 
-            {/* BUNDLE CAROUSEL */}
-            {bundleList.length > 0 && (
-              <div className="pdm-bundles">
-                <div className="pdm-section-head">
-                  <span className="pdm-section-title">{t('pd.bundle')}</span>
-                  {bundleList.length > 1 && (
-                    <button type="button" className="pdm-section-arrow" aria-label={t('co.next')}
-                      {...wsTap(() => {
-                        const cur = bundleList.findIndex((b) => b.id === bundleId);
-                        const next = cur + 1 >= bundleList.length ? 0 : cur + 1;
-                        const nextBundle = bundleList[next];
-                        if (nextBundle) pickBundle(nextBundle.id);
-                      }, { open: true })}>
-                      <Pict d={ICONS.chev} s={10}/>
-                    </button>
-                  )}
-                </div>
-                <div className="pdm-car" ref={carRef} onScroll={onCarScroll}>
-                  {bundleList.map((b, i) => {
-                    const picked = (b.id === bundleId);
-                    return (
-                      <div key={b.id || 'alc'}
-                           className={'pdm-bcard' + (picked ? ' is-picked' : '')}
-                           role="button"
-                           {...wsTap(() => pickBundle(b.id), { open: true })}>
-                        {b.recommended && <span className="pdm-bcard__badge">{t('pd.bestOption')}</span>}
-                        <div className="pdm-bcard__top">
-                          <span className="pdm-bcard__name">{b.name}</span>
-                          <span className={'pdm-bcard__price' + (b.price_modifier > 0 ? '' : ' pdm-bcard__price--free')}>
-                            {b.menu_id ? wsCurrency(b.base_total) : b.price_modifier > 0 ? '+' + wsCurrency(b.price_modifier) : t('pd.included')}
-                          </span>
-                        </div>
-                        <p className="pdm-bcard__desc">{b.description}</p>
-                        {b.included?.length > 0 && (
-                          <ul className="pdm-bcard__inc">
-                            {b.included.map((it, k) => (
-                              <li key={k}><Pict d={ICONS.check} s={10}/> <span>{it.label}</span></li>
-                            ))}
-                          </ul>
-                        )}
-                        {/* progressive disclosure: bundle slots open softly when picked */}
-                        <div className={'pdm-bcard__expand' + (picked && b.id !== null && b.slots?.length > 0 ? ' is-open' : '')}>
-                          <div className="pdm-bcard__expand-inner" onClick={(e) => e.stopPropagation()} onPointerUp={(e) => e.stopPropagation()} onPointerDown={(e) => e.stopPropagation()} onTouchStart={(e) => e.stopPropagation()} onTouchEnd={(e) => e.stopPropagation()}>
-                            {b.slots?.map((slot) => (
-                              <div key={slot.id} className="pdm-opt is-open" style={{ background: 'transparent', boxShadow: 'none' }}>
-                                <div style={{ padding: '4px 0 0' }}>
-                                  <div className="pdm-opt__head-l" style={{ marginBottom: 6 }}>
-                                    <span className="pdm-opt__label">{slot.label}
-                                      {slotIsMulti(slot)
-                                        ? <span className={'pdm-opt__req' + (slotRequired(slot, b) ? '' : ' pdm-opt__req--soft')}>
-                                            {slotPicked(slot).length}/{Math.max(1, slot.max_select || 1)}
-                                            {slotRequired(slot, b) ? ', ' + t('menu.choose', {count: Math.max(1, slot.min_select || 1)}) : ''}
-                                          </span>
-                                        : slotRequired(slot, b) && <span className="pdm-opt__req">{t('pd.required')}</span>}
-                                    </span>
-                                  </div>
-                                  <div className="pdm-chips">
-                                    {slot.choices.map((c) => {
-                                      const multi = slotIsMulti(slot);
-                                      const cOn = multi ? slotPicked(slot).includes(c.id) : bundleSlots[slot.id] === c.id;
-                                      const klass = c.img ? 'pdm-imgchip' : 'pdm-chip';
-                                      return (
-                                        <button key={c.id}
-                                          className={klass + (cOn ? ' is-on' : '')}
-                                          {...wsTap(() => multi ? toggleSlotMulti(slot.id, c.id, slot.max_select) : setSlot(slot.id, !slotRequired(slot, b) && cOn ? null : c.id))}>
-                                          {c.img && <span className="pdm-imgchip__tile"><img src={c.img} alt=""/></span>}
-                                          <span>{c.label}</span>
-                                          {c.delta > 0 && <span className={c.img ? 'pdm-imgchip__delta' : 'pdm-chip__delta'}>+{wsNumber(c.delta)}</span>}
-                                        </button>
-                                      );
-                                    })}
-                                  </div>
-                                </div>
-                              </div>
-                            ))}
+            {/* MENUS: one line each with the price paid, the choices right under the picked line */}
+            {bundleList.length > 1 && (
+              <div className="pdm-bundles pdm-menus" role="group" aria-label={t('pd.bundle')} ref={carRef}>
+                {bundleList.map((b) => {
+                  const picked = b.id === bundleId;
+                  return (
+                    <div key={b.id || 'alc'} className={'pdm-bcard' + (picked ? ' is-picked' : '')}>
+                      <button type="button" className="pdm-bcard__top" aria-pressed={picked} {...wsTap(() => pickBundle(b.id), { open: true })}>
+                        <span className="pdm-bcard__name">{b.name}</span>
+                        <span className="pdm-bcard__price">{wsCurrency(b.id ? menuLinePrice(b, unit) : unit)}</span>
+                      </button>
+                      {b.description && <p className="pdm-bcard__desc">{b.description}</p>}
+                      {picked && b.slots.map((slot) => {
+                        const multi = slotIsMulti(slot);
+                        const required = menuStepRequired(slot, b);
+                        const extras = menuStepExtras(slot, b);
+                        const note = [multi && `${slotPicked(slot).length}/${slot.max_select}`, multi && required && t('menu.choose', { count: Math.max(1, slot.min_select || 1) }), !required && t('menu.optional')].filter(Boolean).join(', ');
+                        return (
+                          <div key={slot.id} className="pdm-step" role="group" aria-label={slot.label}>
+                            <div className="pdm-step__head">
+                              <span className="pdm-step__label">{slot.label}</span>
+                              <span className="pdm-step__note">{note}{extras.all > 0 && <span className="pdm-step__extra">{note && ', '}+{wsCurrency(extras.all)}</span>}</span>
+                            </div>
+                            <div className="pdm-step__choices">
+                              {slot.choices.map((c, i) => {
+                                const on = slotPicked(slot).includes(c.id);
+                                return (
+                                  <button key={c.id} type="button" aria-pressed={on} className={(c.img ? 'pdm-step__choice' : 'pdm-step__choice pdm-step__choice--text') + (on ? ' is-on' : '')}
+                                    {...wsTap(() => multi ? toggleSlotMulti(slot.id, c.id, slot.max_select) : setSlot(slot.id, !required && on ? null : c.id))}>
+                                    {c.img && <img src={c.img} alt="" loading="lazy" decoding="async"/>}
+                                    <span>{c.label}{extras.each[i] > 0 && <span className="pdm-step__extra">+{wsCurrency(extras.each[i])}</span>}</span>
+                                  </button>
+                                );
+                              })}
+                            </div>
                           </div>
-                        </div>
-                        <span className="pdm-bcard__radio" aria-hidden="true"/>
-                      </div>
-                    );
-                  })}
-                </div>
+                        );
+                      })}
+                    </div>
+                  );
+                })}
               </div>
             )}
             {activeBundle?.menu_id && <p className="pdm-opt__hint">{t('menu.noDiscount')}</p>}
@@ -1908,7 +1840,8 @@ const ProductCard = React.memo(function ProductCard({ p, onAdd, onOpen, mode, ba
 
   function handleCardClick() { if (!deliveryBlocked) onOpen(p); }
   return (
-    <article className={`ws-card${addDisabled ? ' ws-card--unavail' : ''}`} {...wsTap(handleCardClick, { open: true })} role="button" tabIndex={0}>
+    <article className={`ws-card${addDisabled ? ' ws-card--unavail' : ''}`} {...wsTap(handleCardClick, { open: true })} role="button" tabIndex={0}
+      onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); handleCardClick(); } }}>
       <div className="ws-card__photo">
         {deliveryBlocked
           ? <span className="ws-card__badge ws-card__badge--nodeliv">{t('pd.pickupOnly')}</span>
@@ -1938,7 +1871,6 @@ const ProductCard = React.memo(function ProductCard({ p, onAdd, onOpen, mode, ba
       {/* Meta strip BELOW the (1:1) photo, allergens, info, add */}
       <div className="ws-card__metaStrip">
         <div className="ws-card__icons">
-          <button className="ws-iconcircle" aria-label={t('pd.info')} {...wsTap(() => onOpen(p), { stop: true, open: true })}><Pict d={ICONS.info} s={11}/></button>
           <button className="ws-add" {...wsTap(() => { if (!addDisabled) onOpen(p); }, { stop: true, open: true })} aria-label={t('pd.addToCart')}
             disabled={addDisabled} title={deliveryBlocked ? wsText("ui.noDelivery") : stockExhausted ? wsText("ui.deliverySoldOut") : undefined}>
             {stockExhausted ? '✕' : '+'}
@@ -1963,12 +1895,8 @@ const ProductCard = React.memo(function ProductCard({ p, onAdd, onOpen, mode, ba
             <span>{t('card.offerWith', { name: p.bundleOffer.items.filter((it) => it.productId !== p.id).map((it) => it.name).join(' + ') || p.bundleOffer.name })}</span>
           </div>
         )}
-        {p.lead_time > 0 && (
-          <div className="ws-card__leadtime" title={`Commander ${p.lead_time} jour${p.lead_time > 1 ? 's' : ''} avant`}>
-            {`J+${p.lead_time}`}
-          </div>
-        )}
         <div className="ws-card__name">{p.name}</div>
+        {p.lead_time > 0 && <small className="ws-card__leadtime">{t(p.lead_time === 1 ? 'card.leadDay' : 'card.leadDays', { count: p.lead_time })}</small>}
         {promotionLabel && !addDisabled && <div className="ws-card__promo">{promotionLabel}</div>}
         {(!Array.isArray(p.allergens) || p.allergens.some(code => !window.resolveAllergen(code)))
           && <small className="ws-card__unknown">{t('note.missing')}</small>}
@@ -2267,6 +2195,7 @@ function Basket({ drawer, hidePrices, contextLabel, officeName, shop, mode, bask
   const estimate = preview?.status === 'available' ? preview.points : null;
   const subtotal = T.sousTotal;
   const total = T.total;
+  const empty = basket.length === 0;
   return (
     <aside className="ws-basket">
       {!drawer && <div className="ws-basket__head">
@@ -2276,19 +2205,17 @@ function Basket({ drawer, hidePrices, contextLabel, officeName, shop, mode, bask
 
       {/* Mode, day and shop on one line under the title (the address used to sit
           at the very bottom, under the order button). */}
-      <DayRow mode={mode} shopId={shop?.id} date={date} basket={basket} onPick={basket.length ? onDate : null}
+      {!empty && <DayRow mode={mode} shopId={shop?.id} date={date} basket={basket} onPick={onDate}
         title={date instanceof Date
           ? (mode === 'collect' ? t('cart.pickupOn', { date: wsLongDay(date) }) : `${t('cart.mode.delivery')}, ${wsLongDay(date)}`)
           : t(mode === 'collect' ? 'cart.mode.collect' : 'cart.mode.delivery')}
         sub={mode === 'collect' && shop?.address ? `${shop.name}, ${shop.address}` : null}
-        extra={mode === 'collect' && typeof onShop === 'function' && <button type="button" className="ws-btn-ghost" onClick={onShop}>{t('nav.changeShop')}</button>}/>
+        extra={mode === 'collect' && typeof onShop === 'function' && <button type="button" className="ws-btn-ghost" onClick={onShop}>{t('nav.changeShop')}</button>}/>}
 
-      {mode === 'delivery' && officeName && <div className="ws-basket__office">{officeName}</div>}
+      {!empty && mode === 'delivery' && officeName && <div className="ws-basket__office">{officeName}</div>}
 
       <div className="ws-basket__items">
-        {basket.length === 0 && (
-          <div className="ws-basket__empty">{t('cart.empty')}</div>
-        )}
+        {empty && <p className="ws-basket__empty">{t('cart.empty')}</p>}
         {displayRows.map((row) => {
           const l = row.line;
           const groupedPromotion = row.isPromotion;
@@ -2370,7 +2297,7 @@ function Basket({ drawer, hidePrices, contextLabel, officeName, shop, mode, bask
       </div>
 
       {/* Total and button stay in view while the items scroll. */}
-      <div className="ws-basket__dock">
+      {!empty && <div className="ws-basket__dock">
       {hidePrices ? (
         <div className="ws-basket__office">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 21h18M5 21V5a1 1 0 0 1 1-1h8a1 1 0 0 1 1 1v16M15 9h3a1 1 0 0 1 1 1v11"/></svg>
@@ -2378,11 +2305,9 @@ function Basket({ drawer, hidePrices, contextLabel, officeName, shop, mode, bask
         </div>
       ) : (<>
       <div className="ws-basket__sums">
-        {basket.length > 0 && (
-          <div className="ws-basket__row">
-            <span>{t('cart.subtotal')}</span>
-            <span>{pricesReady ? `${wsCurrency(subtotal)}` : '—'}</span>
-          </div>
+        {/* Only when something is taken off or added: otherwise it repeats the total. */}
+        {Math.abs(subtotal - total) >= 0.005 && (
+          <div className="ws-basket__row"><span>{t('cart.subtotal')}</span><span>{wsCurrency(subtotal)}</span></div>
         )}
 
         {T.personal > 0 && (
@@ -2447,11 +2372,11 @@ function Basket({ drawer, hidePrices, contextLabel, officeName, shop, mode, bask
       </>)}
       {quoteState.status === 'loading' && <p className="ws-basket__empty">{wsText("ui.updatingPrices")}</p>}
       {['error','voucherError'].includes(quoteState.status) && <p className="ws-basket__empty" role="alert">{wsMessage(quoteState.error)}</p>}
-      <button className="ws-cta" style={{ background: 'var(--color-primary)' }} {...wsTap(onCheckout, { shield: true })} disabled={!basket.length || quoteState.status !== 'ready' || !quoteState.quote?.totals} aria-busy={quoteState.status === 'loading'}>
+      <button className="ws-cta" style={{ background: 'var(--color-primary)' }} {...wsTap(onCheckout, { shield: true })} disabled={quoteState.status !== 'ready' || !quoteState.quote?.totals} aria-busy={quoteState.status === 'loading'}>
         {t(mode === 'collect' ? 'cart.chooseTime' : 'cart.checkout')}
         <Pict d={<path d="M5 12h14M13 5l7 7-7 7"/>} s={13}/>
       </button>
-      </div>
+      </div>}
 
     </aside>
   );
@@ -3714,9 +3639,6 @@ const ACCOUNT_TAB_LS = 'ws.accountTab';
 // l'ERP du franchisé a poussé (numéro, PDF). Le contrôle de demande n'apparaît
 // que si la colonne to_invoice existe en base (capacité serveur).
 // =========================================================================
-// Status badge colour, from the palette: in progress = beige, ready to collect =
-// bordeaux text (the customer has something to do), finished = muted.
-const ORDER_STATUS_TONE = { new: 'progress', paid: 'progress', inProduction: 'progress', ready: 'ready', completed: 'done', cancelled: 'off', notCollected: 'off' };
 const ORDER_FILTERS = [
   { key: 'all', status: null },
   { key: 'new', status: 'new' },
@@ -3725,7 +3647,9 @@ const ORDER_FILTERS = [
   { key: 'cancelled', status: 'cancelled' },
 ];
 
-function AccountPurchases({ refreshRevision = 0, onDetailsChange }) {
+const ORDER_FILTERS_FROM = 10; // a shorter list fits on one screen
+
+function AccountPurchases() {
   const { t } = wsUseT();
   const [filter, setFilter] = useState('all');
   const [revision, setRevision] = useState(0);
@@ -3746,23 +3670,26 @@ function AccountPurchases({ refreshRevision = 0, onDetailsChange }) {
       .catch(() => { if (alive) setError(t('acc.orders.error')); })
       .finally(() => { if (alive) setLoading(false); });
     return () => { alive = false; };
-  }, [t, revision, refreshRevision]);
+  }, [t, revision]);
+  // Back on the page: the shop may have moved an order on.
+  useEffect(() => {
+    const reload = () => { if (document.visibilityState === 'visible') setRevision(value => value + 1); };
+    document.addEventListener('visibilitychange', reload);
+    return () => document.removeEventListener('visibilitychange', reload);
+  }, []);
 
   const statusKey = orderStatusName;
   const statusText = (status) => t('acc.orders.status.' + statusKey(status));
   const paymentText = payment => t('acc.orders.payment.' + paymentStatusName(payment?.status));
-  const formatDate = (value) => {
-    const date = new Date(String(value || '').replace(' ', 'T'));
-    return Number.isNaN(date.getTime()) ? String(value || '') : date.toLocaleString(wsLocale(), { dateStyle: 'medium', timeStyle: 'short' });
-  };
   const formatTotal = (value) => Number(value || 0).toLocaleString(wsLocale(), { style: 'currency', currency: 'EUR' });
-  const activeFilter = ORDER_FILTERS.find((item) => item.key === filter) || ORDER_FILTERS[0];
+  const filterable = orders.length >= ORDER_FILTERS_FROM;
+  const activeFilter = (filterable && ORDER_FILTERS.find((item) => item.key === filter)) || ORDER_FILTERS[0];
   const visibleOrders = activeFilter.status ? orders.filter((order) => statusKey(order.status) === activeFilter.status || (activeFilter.status === 'new' && statusKey(order.status) === 'inProduction')) : orders;
-  if (selectedOrder) return <PurchaseDetails order={selectedOrder} onBack={() => { setSelectedOrder(null); onDetailsChange?.(false); setRevision(value => value + 1); }} />;
+  if (selectedOrder) return <PurchaseDetails order={selectedOrder} onBack={() => { setSelectedOrder(null); setRevision(value => value + 1); }} />;
   return (
-    <div className="ws-acc__section">
+    <div className="ws-acc__section ws-purchases">
       <div className="ws-acc__section-h">{t('acc.orders.title')}</div>
-      <div className="ws-toggle ws-purchase-filters" role="tablist" aria-label={t('acc.filterPurchases')}>
+      {filterable && <div className="ws-toggle ws-purchase-filters" role="tablist" aria-label={t('acc.filterPurchases')}>
         {ORDER_FILTERS.map((item) => (
           <button key={item.key} type="button" role="tab" aria-selected={filter === item.key}
             className={'ws-toggle__opt' + (filter === item.key ? ' is-active' : '')}
@@ -3770,9 +3697,10 @@ function AccountPurchases({ refreshRevision = 0, onDetailsChange }) {
             {item.status ? t('acc.orders.status.' + item.status) : t('acc.orders.all')}
           </button>
         ))}
-      </div>
-      {loading && <p className="ws-acc__hint">{t('common.loading2')}</p>}
-      {error && <p className="ws-acc__vat-msg ws-acc__vat-msg--err" role="alert">{wsMessage(error)}</p>}
+      </div>}
+      {loading && !orders.length && <p className="ws-acc__hint">{t('common.loading2')}</p>}
+      {error && <div role="alert"><p className="ws-acc__vat-msg ws-acc__vat-msg--err">{wsMessage(error)}</p>
+        <button type="button" className="ws-linkbtn" onClick={() => setRevision(value => value + 1)}>{t('stock.refresh')}</button></div>}
       {!loading && !error && visibleOrders.length === 0 && (
         <div className="ws-acc__card ws-acc__card--empty"><p className="ws-acc__note">{t('acc.orders.empty')}</p></div>
       )}
@@ -3782,18 +3710,15 @@ function AccountPurchases({ refreshRevision = 0, onDetailsChange }) {
         return (
         <details key={order.orderRef} open={needsPayment || undefined} className={'ws-acc__card ws-purchase-fold' + (statusKey(order.status) === 'cancelled' ? ' ws-purchase--cancelled' : paymentStatusName(order.payment?.status) === 'paid' ? ' ws-purchase--paid' : '')}>
           <summary className="ws-acc__card-head">
-            <span className="ws-acc__k">{order.orderRef} · {t('acc.orders.source.' + (order.source === 'store' ? 'store' : 'webshop'))}</span>
-            <span className={`ws-acc__badge ws-acc__badge--${ORDER_STATUS_TONE[statusKey(order.status)] || 'off'}`}>{statusText(order.status)}</span>
+            <span className="ws-purchase-fold__when">{orderWhen(order, wsLocale())}</span>
+            <span className="ws-purchase-fold__total">{formatTotal(order.total)}</span>
+            <span className={'ws-purchase-fold__status' + (statusKey(order.status) === 'ready' ? ' is-ready' : '')}>{statusText(order.status)}</span>
             <svg className="ws-purchase-fold__chev" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false"><path d="M6 9l6 6 6-6"/></svg>
           </summary>
           <div className="ws-purchase-fold__body">
           <div className="ws-acc__card-row">
-            <span className="ws-acc__k">{order.mode === 'delivery' ? t('acc.orders.delivery') : t('acc.orders.pickup')}</span>
-            <span className="ws-acc__v">{formatDate(order.slot?.dateTime)}</span>
-          </div>
-          <div className="ws-acc__card-row">
-            <span className="ws-acc__k">{(order.itemsCount || 0) === 1 ? t('acc.orders.itemsOne') : t('acc.orders.items', { count: order.itemsCount || 0 })}</span>
-            <span className="ws-acc__v">{formatTotal(order.total)}</span>
+            <span className="ws-acc__k">{t('order.number')}</span>
+            <span className="ws-acc__v">{order.orderRef}{order.source === 'store' && ' · ' + t('acc.orders.source.store')}</span>
           </div>
           <div className="ws-acc__card-row">
             <span className="ws-acc__k">{t('acc.orders.payment')}</span>
@@ -3806,7 +3731,7 @@ function AccountPurchases({ refreshRevision = 0, onDetailsChange }) {
             </div>
           )}
           <div className="ws-purchase-actions">
-          <button type="button" className="ws-linkbtn" onClick={() => { setSelectedOrder(order); onDetailsChange?.(true); }}>{t('acc.orders.details')}</button>
+          <button type="button" className="ws-linkbtn" onClick={() => setSelectedOrder(order)}>{t('acc.orders.details')}</button>
           {order.canResendConfirmation === true && <ResendConfirmation order={order} t={t}/>}
           </div>
           </div>
@@ -3980,8 +3905,6 @@ function AccountModal({ open, requestedTab, requestedReceipt, onReceiptHandled, 
   const [sitePicked, setSitePicked] = useState('');
   const [siteBusy, setSiteBusy] = useState(false);
   const [siteErr, setSiteErr] = useState('');
-  const [purchaseRevision, setPurchaseRevision] = useState(0);
-  const [purchaseDetailsOpen, setPurchaseDetailsOpen] = useState(false);
   const [tab, setTab] = useState(() => {
     try { return window.WSSessionStorage.getItem(ACCOUNT_TAB_LS) || 'profil'; } catch (_) { return 'profil'; }
   });
@@ -4005,7 +3928,7 @@ function AccountModal({ open, requestedTab, requestedReceipt, onReceiptHandled, 
   const visibleTabs = user?.isBusiness ? ACCOUNT_TABS.filter(item => item.key !== 'fidelite') : ACCOUNT_TABS;
   const activeTab = visibleTabs.some((t) => t.key === tab) ? tab : 'profil';
   function selectTab(k) {
-    setTab(k); setPurchaseDetailsOpen(false);
+    setTab(k);
     try { window.WSSessionStorage.setItem(ACCOUNT_TAB_LS, k); } catch (_) {}
   }
 
@@ -4384,7 +4307,7 @@ function AccountModal({ open, requestedTab, requestedReceipt, onReceiptHandled, 
       </section>}
 
 
-      {activeTab === 'achats' && <AccountPurchases refreshRevision={purchaseRevision} onDetailsChange={setPurchaseDetailsOpen} />}
+      {activeTab === 'achats' && <AccountPurchases/>}
       {activeTab === 'transactions' && <AccountTransactions key={user.id} t={t} locale={wsLocale()}
         receiptToken={requestedReceipt} onReceiptHandled={onReceiptHandled} />}
       {activeTab === 'vouchers' && <AccountVouchers key={`${user.id}:${currentShopId}`} shopId={currentShopId} catalogue={catalogue} onUse={onUseVoucher} activeCode={activeVoucherCode} onClear={onClearVoucher} onViewed={onVouchersViewed} onBrowse={onBrowseVoucher} voucherBasketAction={voucherBasketAction}/>}
@@ -4521,9 +4444,6 @@ function AccountModal({ open, requestedTab, requestedReceipt, onReceiptHandled, 
       )}
       </>}
 
-      {activeTab === 'achats' && !purchaseDetailsOpen && <div className="ws-acc__foot">
-        <button type="button" className="ws-iconbtn ws-purchases-refresh" title={t('stock.refresh')} onClick={() => setPurchaseRevision(value => value + 1)}><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v5h-5"/></svg><span className="ws-vh">{t('stock.refresh')}</span></button>
-      </div>}
       </section>
       </div>
     </ModalShell>
@@ -4946,6 +4866,7 @@ function CheckoutWizard({ open, onClose, shop, mode, basket, quoteState, user, o
     }
   }
 
+  const askSlot = current === 'slot' && !slotValid(); // the button itself says what is missing
   return (
     <aside className="ws-checkout" role="dialog" aria-label={t('co.title')}>
       <header className="ws-checkout__head">
@@ -5026,18 +4947,17 @@ function CheckoutWizard({ open, onClose, shop, mode, basket, quoteState, user, o
           <span className="ws-checkout__foot-v">{unavailableMenu ? '—' : wsCurrency(total)}</span>
         </div>
         {step === 3 && orderNote.length > noteLimit && <p role="alert">{t('note.shorten',{limit:noteLimit})}</p>}
-        {current === 'slot' && !slotValid() && <p className="ws-checkout__hint" role="status">{t('co.slot.pickToContinue')}</p>}
         {/* Signed out, the account step already shows its two buttons. */}
         {(user || quick || current !== 'contact') && <div className="ws-checkout__foot-actions">
           {step > 1 && <button className="ws-btn-ghost" {...wsTap(() => setStep((s) => s - 1), { shield: true })} disabled={paying}>{t('co.prev')}</button>}
           <button
             type="button"
-            className="ws-cta ws-cta--block"
+            className={'ws-cta ws-cta--block' + (askSlot ? ' ws-cta--ask' : '')}
             disabled={paying || quoteState.status !== 'ready' || (current === 'contact' && !contactValid()) || (current === 'slot' && !slotValid()) || (current === 'payment' && !step3Valid())}
             onClick={next}
           >
-            {paying ? t('co.processing') : current === 'payment' ? (companyBilling || payment === 'voucher' ? t('officeAccess.confirmOrder') : t('co.payAmount', { amount: wsCurrency(total) })) : t('co.continue')}
-            {!paying && step < 3 && <Pict d={<path d="M5 12h14M13 5l7 7-7 7"/>} s={13}/>}
+            {paying ? t('co.processing') : current === 'payment' ? (companyBilling || payment === 'voucher' ? t('officeAccess.confirmOrder') : t('co.payAmount', { amount: wsCurrency(total) })) : askSlot ? t('co.slot.pickToContinue') : t('co.continue')}
+            {!paying && !askSlot && step < 3 && <Pict d={<path d="M5 12h14M13 5l7 7-7 7"/>} s={13}/>}
           </button>
         </div>}
       </footer>
@@ -5352,25 +5272,22 @@ function CheckoutStep2({ mode, shop, office, tour, slot, setSlot, date, onDate, 
   const todayIso = window.WSAvailability.isoOf(new Date());
   const hideExpiredSlots = selectedDateIso < todayIso || (selectedDateIso === todayIso && noAvailableSlots);
   const selectedId = typeof slot === 'object' && slot ? slot.id : slot;
+  const openSlots = slots.filter(s => !(s.available === false && s.reason === 'cutoff_passed')); // hours gone by are not drawn
 
   return (
     <div className="ws-co-step">
       <h3 className="ws-co-step__title">{t(mode === 'delivery' ? 'co.slot.titleDelivery' : 'co.slot.ask')}</h3>
-      <p className="ws-co-step__lede">
-        {mode === 'delivery'
-          ? <>{wsText('ui.deliveryTo')} <strong>{office?.name}</strong></>
-          : <>{t('co.pickup.at')} <strong>{shop.name}</strong>, {shop.address}.</>
-        }
-      </p>
+      {mode === 'delivery' && <p className="ws-co-step__lede">{wsText('ui.deliveryTo')} <strong>{office?.name}</strong></p>}
       <DayRow mode={mode} shopId={shop?.id} date={date} minLeadDays={minLeadDays} basket={basket} title={dateLabel}
+        sub={mode === 'collect' ? [shop.name, shop.address].filter(Boolean).join(', ') : null}
         onPick={d => { setSlot(null); onDate?.(d); }}
         extra={<label className="ws-field"><span>{t(mode === 'delivery' ? 'co.slot.changeDateDelivery' : 'co.slot.changeDate')}</span><input type="date" value={window.WSAvailability.isoOf(date)} onChange={event=>{if(event.target.value){setSlot(null);onDate?.(new Date(event.target.value+'T12:00:00'));}}}/></label>}/>
       {loading && <p role="status">{t('common.loading2')}</p>}
       {!loading && (failed || noAvailableSlots) && <p role={failed?'alert':'status'}>{t(failed?'co.slot.loadError':'co.slot.noneAvailable')}</p>}
       {noAvailableSlots && mode === 'collect' && <p className="ws-co-step__lede" role="status">{t('co.slot.cartRestriction')}</p>}
       {noAvailableSlots && <PickupDates mode={mode} officeId={office?.id} siteId={selectedSiteId} shopId={shop?.id} minLeadDays={minLeadDays} basket={basket} date={date} onSelect={value=>{setSlot(null);onDate?.(value);}}/>}
-      {!hideExpiredSlots && <div className="ws-slots">
-        {slots.map((s) => {
+      {!hideExpiredSlots && openSlots.length > 0 && <div className="ws-slots">
+        {openSlots.map((s) => {
           const id    = typeof s === 'object' ? s.id    : s;
           const label = typeof s === 'object' ? s.label : s;
           const full  = typeof s === 'object' && (s.available === false || s.current_orders >= s.capacity);
@@ -5379,12 +5296,12 @@ function CheckoutStep2({ mode, shop, office, tour, slot, setSlot, date, onDate, 
               bloquant « Complet » s'affiche. */}
           return (
             <button key={id}
-              className={`ws-slot${selectedId === id ? ' is-active' : ''}${full ? ' is-full' : ''}${full && s.reason === 'cutoff_passed' ? ' is-past' : ''}`}
+              className={`ws-slot${selectedId === id ? ' is-active' : ''}${full ? ' is-full' : ''}`}
               disabled={full}
               title={full ? wsText("ui.slotFull") : undefined}
               onClick={() => !full && setSlot({ id, label })}>
               <span className="ws-slot__lbl">{label}</span>
-              {full && <span className="ws-slot__cap ws-slot__cap--full">{t(s.reason==='cutoff_passed'?'co.slot.tooLate':'slot.full')}</span>}
+              {full && <span className="ws-slot__cap ws-slot__cap--full">{t('slot.full')}</span>}
             </button>
           );
         })}
@@ -6245,20 +6162,6 @@ function ShopFrame({ variant }) {
   const [prefNudge, setPrefNudge] = useState(null); // { shopId, shopName } | null
 
   const mainScrollRef = React.useRef(null);
-  function updateScrollState() {
-    const el = mainScrollRef.current;
-    if (!el) return;
-    const canScroll = el.scrollHeight - el.clientHeight - el.scrollTop > 24;
-    const canScrollUp = el.scrollTop > 24;
-    el.dataset.canScroll = canScroll ? '1' : '0';
-    el.dataset.canScrollUp = canScrollUp ? '1' : '0';
-  }
-  React.useEffect(() => {
-    updateScrollState();
-    const id = setTimeout(updateScrollState, 200);
-    window.addEventListener('resize', updateScrollState);
-    return () => { clearTimeout(id); window.removeEventListener('resize', updateScrollState); };
-  });
 
   function handleCheckout() {
     if (!basket.length || quoteState.status !== 'ready' || !quoteState.quote?.totals) return;
@@ -7255,7 +7158,7 @@ function ShopFrame({ variant }) {
 
 
       <div className="ws-body">
-        <main className="ws-main" ref={mainScrollRef} onScroll={updateScrollState}>
+        <main className="ws-main" ref={mainScrollRef}>
           {variant === 'C' && (
             <div className="ws-hero" style={{ '--shop-accent': shop.accent }}>
               <div className="ws-hero__copy">
@@ -7335,32 +7238,6 @@ function ShopFrame({ variant }) {
           </div>}
           <CookieConsent />
         </main>
-
-        <button
-          type="button"
-          className="ws-scrollcue ws-scrollcue--up"
-          aria-label={t('scroll.upAria')}
-          onClick={() => {
-            const main = document.querySelector('.ws-main');
-            if (!main) return;
-            main.scrollBy({ top: -main.clientHeight * 0.85, behavior: 'smooth' });
-          }}
-        >
-          <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M6 15l6-6 6 6"/></svg>
-        </button>
-        <button
-          type="button"
-          className="ws-scrollcue ws-scrollcue--down"
-          aria-label={t('scroll.downAria')}
-          onClick={() => {
-            const main = document.querySelector('.ws-main');
-            if (!main) return;
-            const atBottom = main.scrollTop + main.clientHeight >= main.scrollHeight - 24;
-            main.scrollBy({ top: atBottom ? -main.scrollHeight : main.clientHeight * 0.85, behavior: 'smooth' });
-          }}
-        >
-          <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M6 9l6 6 6-6"/></svg>
-        </button>
 
         <Basket hidePrices={hidePrices} contextLabel={basket.length ? contextLabel : null} officeName={userOffice?.name || ''} shop={cartShop} mode={mode} basket={orderBasket} quoteState={quoteState} onCheckout={handleCheckout} onRemove={handleRemove} onQty={handleQty} onNote={handleNote} orderNote={orderNote} setOrderNote={setOrderNote} deliveryFeeResult={deliveryFeeResult} date={date} slotTime={crossSlotTime} onCrossAdd={offerExtras && inlineBasket && !cartDrawerOpen ? handleCrossAdd : undefined} onDate={handleDate} promotionOffers={promotionOffers} onPromotionPick={gaugeEnabled ? handlePromotionPick : undefined} onShop={() => { setCartDrawerOpen(false); openShopSwitcher(); }}/>
       </div>

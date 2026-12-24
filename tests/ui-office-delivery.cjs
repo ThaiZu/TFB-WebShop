@@ -123,7 +123,7 @@ const raw=()=>({id:11,name:'Office test cake',id_category:3,is_active:1,webshop_
   assert.equal(await modal.getByRole('switch').isChecked(),true);
   await modal.getByRole('button',{name:'Wybierz punkt dostawy',exact:true}).click();
   await page.locator('.ws[data-mode="delivery"]').waitFor();
-  assert.match(await page.locator('.ws-basket__office').first().innerText(),/Office B/);
+  assert.equal(await page.locator('.ws-basket__office').count(),0,'an empty basket holds only its title and one sentence');
   assert.equal(await page.locator('.ws-office-billing').count(),0);
   assert.deepEqual(preference,{officeId:15,siteId:19});
   assert.equal(await page.locator('.ws-office-catalog-button').innerText(),'Office B');

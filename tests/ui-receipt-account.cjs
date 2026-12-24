@@ -138,8 +138,11 @@ async function flow(browser, opts) {
     }
 
     await page.getByRole('tab', {name:'Moje zamówienia'}).click();
-    await page.getByText('POS-12 · W sklepie stacjonarnym').waitFor();
-    await page.getByText('WEB-2-20261123-ABCDEF · W sklepie internetowym').waitFor();
+    // The order number is inside the line; a purchase in the shop says so next to it.
+    const line = ref => page.locator('.ws-purchase-fold').filter({hasText:ref});
+    await line('POS-12').locator('summary').click();
+    await line('POS-12').getByText('POS-12 · W sklepie stacjonarnym').waitFor();
+    assert.equal(await line('WEB-2-20261123-ABCDEF').locator('.ws-purchase-fold__body').getByText('WEB-2-20261123-ABCDEF', {exact:true}).count(), 1);
     assert.equal(await page.getByRole('button', {name:'Anuluj zamówienie'}).count(), 0);
     const store = page.locator('.ws-acc__card').filter({hasText:'POS-12'});
     await store.getByRole('button', {name:'Szczegóły zamówienia'}).click();

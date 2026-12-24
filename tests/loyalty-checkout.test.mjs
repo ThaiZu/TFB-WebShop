@@ -78,11 +78,13 @@ test('order transport distinguishes confirmed rejection from unknown HTTP/body o
 
 test('checkout action handles click directly and reports stale pricing instead of silently returning',()=>{
  const h=setup({rejectFirst:false});
- const button=h.find(node=>node.props.className==='ws-cta ws-cta--block');
+ // No pickup time yet: the button is there and carries the class that names what is missing.
+ const action=node=>node.props.className==='ws-cta ws-cta--block ws-cta--ask';
+ const button=h.find(action);
  assert.equal(button.props.type,'button');assert.equal(typeof button.props.onClick,'function');
  assert.equal(button.props.ref,undefined,'Finalization must not depend on the touch-event suppression helper');
  h.props.quoteState={status:'loading',quote:h.props.quoteState.quote};
- h.find(node=>node.props.className==='ws-cta ws-cta--block').props.onClick();
+ h.find(action).props.onClick();
  assert.ok(h.find(node=>node.props.role==='alert'&&node.children.includes('error.quote')));
  assert.equal(h.calls.length,0);
 });

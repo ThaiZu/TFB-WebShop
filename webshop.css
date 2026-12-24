@@ -276,48 +276,7 @@
 .ws-checkout__body::-webkit-scrollbar,
 .ws-modal__panel::-webkit-scrollbar { display: none; }
 
-/* Bakery scroll cue : pinned to the right gutter of the main scroll column,
-   exactly where the native scrollbar used to be. Inverts color vs current mode. */
 .ws-body { position: relative; }
-.ws-scrollcue {
-  position: absolute;
-  right: calc(360px + 14px);   /* basket column width + gutter */
-  width: 30px; height: 30px;
-  border-radius: 999px;
-  background: rgba(255,255,255,0.85);
-  backdrop-filter: blur(6px);
-  border: 1px solid rgba(40,18,4,0.10);
-  display: grid; place-items: center;
-  color: #c17a2a;             /* apricot when in collect mode (red shop) */
-  box-shadow: 0 6px 16px rgba(40,18,4,0.07);
-  cursor: pointer;
-  padding: 0;
-  opacity: 0; transform: translateY(4px);
-  transition: opacity .35s ease, transform .35s ease, color .25s ease, background .2s ease;
-  z-index: 5;
-  pointer-events: none;        /* hidden state isn't clickable */
-}
-.ws-scrollcue--down { bottom: 18px; animation: ws-cue-bob 2.6s ease-in-out infinite; }
-.ws-scrollcue--up   { bottom: 56px; animation: ws-cue-bob-up 2.6s ease-in-out infinite; }
-.ws-main[data-can-scroll="1"]    ~ .ws-scrollcue--down { pointer-events: auto; opacity: 1; transform: translateY(0); }
-.ws-main[data-can-scroll-up="1"] ~ .ws-scrollcue--up   { pointer-events: auto; opacity: 1; transform: translateY(0); }@media (hover: hover) {
-.ws-scrollcue:hover { background: #fff; }
-}
-.ws-scrollcue:active { transform: translateY(1px) scale(.96); }
-.ws[data-mode="delivery"] .ws-scrollcue { color: var(--color-primary); }
-
-@media (max-width: 1024px) {
-  .ws-scrollcue--down { right: 10px; bottom: 84px; }
-  .ws-scrollcue--up   { right: 10px; bottom: 122px; }
-}
-@keyframes ws-cue-bob {
-  0%,100% { translate: 0 0; }
-  50%     { translate: 0 3px; }
-}
-@keyframes ws-cue-bob-up {
-  0%,100% { translate: 0 0; }
-  50%     { translate: 0 -3px; }
-}
 
 /* =====================================================================
    DELIVERY SLOTS : evening ("Soirée") / lunch / next-day
@@ -1560,13 +1519,6 @@
 .ws-card__badge--nodeliv { background: #888; letter-spacing: 0; }
 .ws-card--unavail { opacity: 0.75; }
 .ws-card--unavail .ws-add { background: #bbb; cursor: not-allowed; }
-.ws-card__leadtime {
-  display: inline-flex; align-items: center;
-  font-size: 10px; font-weight: 600; letter-spacing: .03em;
-  background: #1a3a5c; color: #fff;
-  border-radius: 4px; padding: 1px 5px;
-  margin-bottom: 3px;
-}
 .ws-card__stock {
   font-size: 10px; font-weight: 600;
   color: var(--color-secondary);
@@ -1602,14 +1554,6 @@
 .ws-allergen {
   width: 10px; height: 10px; border-radius: 50%;
   background: var(--color-primary); opacity: 0.18;
-}
-.ws-iconcircle {
-  width: 20px; height: 20px;
-  border-radius: 50%;
-  border: 1px solid var(--color-border-secondary);
-  background: transparent;
-  color: var(--color-text-muted);
-  display: grid; place-items: center; padding: 0;
 }
 .ws-add {
   width: 26px; height: 26px;
@@ -1684,6 +1628,7 @@
   text-align: center;
   font-style: italic;
 }
+.ws-basket__items > .ws-basket__empty { margin: 0; padding: 5px 0 30px; font-size: 14px; font-style: normal; text-align: left; }
 .ws-line {
   display: grid;
   grid-template-columns: 28px 1fr auto auto;
@@ -2352,7 +2297,6 @@
   .ws-card__body { padding: 8px 10px 10px; gap: 5px; }
   .ws-card__metaStrip { padding: 5px 8px 0; }
   .ws-add { width: 24px; height: 24px; font-size: 15px; }
-  .ws-iconcircle { width: 18px; height: 18px; }
 }
 
 /* =====================================================================
@@ -2853,7 +2797,6 @@
    liste d'achats. 10px = même rythme que les autres listes du compte. */
 .ws-acc__card + .ws-acc__card { margin-top: 10px; }
 .ws-acc__card--ok      { background: color-mix(in oklab, var(--color-secondary) 25%, var(--color-surface)); border-color: var(--color-collection-border); }
-.ws-acc__card--ok .ws-acc__badge--ok,
 .ws-acc__card--ok .ws-acc__unplug {
   width: 100%;
   display: inline-flex; align-items: center; justify-content: center;
@@ -3002,17 +2945,6 @@
 .ws-acc__card-row + .ws-acc__card-row { border-top: 1px dashed var(--color-border-tertiary); }
 .ws-acc__k { color: var(--color-text-muted); }
 .ws-acc__v { color: var(--color-text); font-weight: 500; text-align: right; }
-.ws-acc__badge {
-  display: inline-block;
-  margin-top: 10px;
-  padding: 5px 10px;
-  border-radius: var(--radius-pill);
-  font-size: 10.5px;
-  font-weight: 600;
-  letter-spacing: 0.04em;
-}
-.ws-acc__badge--ok      { background: var(--color-collection-border); color: #fff; }
-.ws-acc__badge--pending { background: #f1d68a; color: #6b4d10; }
 
 /* ── Demande de facture depuis « Mes achats » ─────────────────────────────
    Le ticket se déplie au clic ; le panneau reprend le vocabulaire des cartes
@@ -3057,11 +2989,6 @@
   color: var(--color-text-muted);
   margin: 10px 0 12px;
   line-height: 1.5;
-}
-.ws-acc__foot {
-  margin-top: 22px;
-  display: flex;
-  justify-content: flex-end;
 }
 .ws-acc__logout {
   background: transparent;
@@ -3679,7 +3606,6 @@
   .ws-card__price { font-size: 13px; }
   .ws-card__metaStrip { padding: 6px 10px 4px; }
   .ws-add { width: 36px; height: 36px; font-size: 18px; }
-  .ws-iconcircle { width: 24px; height: 24px; }
 
   /* ---- Hide top-nav cart icon (replaced by bottom tab bar) ---- */
   .ws-nav__cart { display: none !important; }
@@ -3910,17 +3836,15 @@
   .pdm-desc { font-size: 11px; line-height: 1.4; }
   .pdm-bundles { margin-top: 8px; }
   .pdm-bcard { flex-basis: calc(100% - 40px); padding: 7px 9px 18px; }
-  .pdm-car { padding-left: 20px; padding-right: 20px; margin: 0 -20px; gap: 6px; }
   .pdm-bcard__name { font-size: 12px; }
   .pdm-bcard__price { font-size: 10.5px; }
   .pdm-bcard__desc { font-size: 9.5px; }
-  .pdm-bcard__inc li { font-size: 9.5px; }
   .pdm-opts { margin-top: 8px; gap: 4px; }
   .pdm-opt__head { padding: 7px 10px; }
   .pdm-opt__label { font-size: 11.5px; }
   .pdm-opt__sub { font-size: 10px; }
   .pdm-opt__body { padding: 0 10px 8px; }
-  .pdm-chip, .pdm-imgchip { padding: 4px 9px; font-size: 11px; }
+  .pdm-imgchip { font-size: 11px; }
   .pdm-imgchip { padding: 3px 9px 3px 3px; }
   .pdm-imgchip__tile { width: 20px; height: 20px; }
   .pdm-foot { padding: 8px 12px 10px; gap: 8px; }
@@ -4005,7 +3929,6 @@
   .ws-grid { gap: 8px; }
   .ws-card__name { font-size: 12px; }
   .pdm-bcard { flex-basis: calc(100% - 40px); }
-  .pdm-car { padding-left: 20px; padding-right: 20px; margin: 0 -20px; }
   .ws-tabbar__btn { font-size: 12px; gap: 6px; padding: 8px 10px; }
 }
 
@@ -4189,17 +4112,6 @@
   transform: scale(.965);
 }
 
-
-/* ─── TACTILE (suite audit) ────────────────────────────────────────────── */
-/* Le « i » produit faisait 24 px : zone de tap portée à ~44 px. */
-.ws-iconcircle { position: relative; }
-.ws-iconcircle::before { content: ''; position: absolute; inset: -10px; border-radius: 50%; }
-/* Les pastilles de défilement flottaient AU-DESSUS de la colonne droite de
-   la grille et détournaient des taps destinés aux produits. Au doigt, on
-   défile naturellement : elles n'ont de sens qu'à la souris. */
-@media (hover: none) {
-  .ws-scrollcue { display: none; }
-}
 
 /* ── Code SMS : prouver qu'on est titulaire du numéro ──────────────────────
    Encadré sous le champ mot de passe, pendant la seule étape où l'on attend
@@ -4393,7 +4305,6 @@
 
 .ws-purchase-actions { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .ws-purchase-actions .ws-acc__inv-cancel { margin-left: auto; }
-.ws-acc__foot .ws-purchases-refresh { margin-left: auto; min-height: 44px; }
 
 .ws-cta.ws-payment-refresh { min-height: 44px; background: transparent; color: var(--color-primary); border: 1px solid currentColor; }
 .ws-acc__card.ws-purchase--cancelled { border: 2px solid #8d1d2c; }

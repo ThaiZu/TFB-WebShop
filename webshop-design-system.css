@@ -547,7 +547,6 @@ body { background: var(--color-bg); }
   color: var(--color-text-muted);
 }
 .ws-acc2 .ws-acc__form { gap: 18px 16px; }
-.ws-acc2 .ws-acc__foot { margin-top: 12px; }
 
 @media (max-width: 760px) {
   .ws-modal__panel--split { height: auto; max-height: 92%; overflow-y: auto; }
@@ -1196,7 +1195,6 @@ body { background: var(--color-bg); }
   .ws-acc2__sidefoot { order: 4; padding: 18px 20px 8px; border-top: 0.5px solid var(--color-border-tertiary); }
 
   /* 9 · Tap targets ≥ 44 px (visual size unchanged where possible). */
-  .ws .ws-iconcircle::after { content: ''; position: absolute; inset: -10px; }
   .ws-datepop__nav { width: 40px; height: 40px; }
   .ws-datepop__today { min-height: 40px; padding: 0 10px; }
   .ws-acc2__sidefoot .ws-linkbtn, .ws-acc2__sidefoot .ws-acc__logout { min-height: 40px; }
@@ -1239,7 +1237,6 @@ body { background: var(--color-bg); }
 
 /* Filters / segmented controls never sit on the next box */
 .ws-purchase-filters, .ws-tabs, .ws-toggle { margin-bottom: 16px; }
-.ws-acc2 .ws-acc__foot { display: flex; justify-content: flex-start; margin-top: 20px; }
 
 /* Horizontal scrollers: room at the end + a soft fade so the last item never looks cut */
 .ws-acc2__nav, .ws-purchase-filters, .ws .ws-cats {
@@ -1259,7 +1256,6 @@ body { background: var(--color-bg); }
 .al-card:empty { background: transparent; }
 .al-modal__head h2, .al-modal__title { font-family: var(--font-title); font-weight: 400; }
 .al-modal__grid { background: transparent; }
-.ws-acc2 .ws-acc__foot .ws-cta, .ws-acc2 .ws-acc__foot .ws-purchases-refresh { margin-left: 0; margin-right: auto; }
 @media (min-width: 761px) {
   .ws-purchase-filters { -webkit-mask-image: none; mask-image: none; }
   .ws-purchase-filters::after { display: none; }
@@ -1284,7 +1280,6 @@ body { background: var(--color-bg); }
 
 /* 5 · Contrast of small controls (≥ 3:1 for icons and borders) */
 .ws .ws-basket .ws-line__remove { opacity: 1; color: #6b6b6b; }
-.ws .ws-iconcircle { border-color: rgba(34, 34, 34, 0.42); color: #555; }
 .ws .ws-card .al-row { color: #5a5a5a; }
 .ws-cookie-details input[type="checkbox"] {
   appearance: none; -webkit-appearance: none;
@@ -1351,17 +1346,13 @@ body { background: var(--color-bg); }
 .ws-nav__date-m { display: none; }
 @media (min-width: 768px) { .ws-nav--A .ws-nav__date-m { display: inline; } }
 
-/* 6 · Checkout step 2: open slots first, expired ones quiet at the end; same day tiles as the header */
+/* 6 · Checkout step 2: same day tiles as the header */
 .ws-slots { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .ws-slot { border-radius: 10px; }
-.ws-slot.is-past { order: 2; min-height: 0; padding-block: 6px; opacity: .55; background: transparent; border-style: dashed; }
-.ws-slot.is-past .ws-slot__cap { display: none; }
-.ws-slot.is-past .ws-slot__lbl { text-decoration: line-through; font-weight: 400; color: var(--color-text-muted); }
 .ws-co-daystrip { display: grid; gap: 8px; margin: 14px 0 6px; }
 .ws-co-daystrip__label { font-size: 11px; font-weight: 500; letter-spacing: 0.08em; text-transform: uppercase; color: var(--color-text-muted); }
 .ws-co-daystrip .ws-datepop__strip { gap: 6px; }
 .ws-co-daystrip .ws-daytile__n { font-size: 17px; }
-.ws-checkout__hint { margin: 0 0 10px; font-size: 13px; color: var(--color-text-muted); }
 
 /* =========================================================================
    FIDÉLITÉ — points, Bingo, vouchers, client card (icons: set A)
@@ -1589,10 +1580,6 @@ body { background: var(--color-bg); }
 .ws-acc2__main .ws-vouchers__heading { position: absolute; top: 76px; right: 40px; margin: 0; }
 @media (max-width: 760px) { .ws-acc2__main .ws-vouchers__heading { top: 14px; right: 20px; } }
 .ws-acc2__main .ws-vouchers__filter { margin-top: 0; }
-/* Same refresh icon for Mes commandes, on the pane title line */
-.ws-acc2 .ws-acc__foot:has(.ws-purchases-refresh) { position: absolute; top: 76px; right: 40px; margin: 0; }
-.ws-acc2 .ws-acc__foot .ws-purchases-refresh { margin: 0; min-height: 0; }
-@media (max-width: 760px) { .ws-acc2 .ws-acc__foot:has(.ws-purchases-refresh) { top: 14px; right: 20px; } }
 
 /* Fidélité, compact: balance and totals in one block; numbers in Gotham (Vank's 0 is a stylised glyph) */
 .ws-points-hero {
@@ -1621,16 +1608,13 @@ body { background: var(--color-bg); }
 }
 
 /* Mes commandes, compact cards */
-.ws-acc2 .ws-purchase-filters ~ .ws-acc__card:not(.ws-acc__card--empty) {
+.ws-acc2 .ws-purchase-fold {
   padding: 12px 14px; margin: 0 0 8px; border-radius: 12px; gap: 0;
 }
-.ws-acc2 .ws-purchase-filters ~ .ws-acc__card .ws-acc__card-head { padding: 0 0 6px; font-size: 12px; }
-.ws-acc2 .ws-purchase-filters ~ .ws-acc__card .ws-acc__card-head .ws-acc__k { font-weight: 500; color: var(--color-text); }
-.ws-acc2 .ws-purchase-filters ~ .ws-acc__card .ws-acc__badge { padding: 3px 8px; border-radius: 6px; font-size: 11px; font-weight: 500; }
-.ws-acc2 .ws-purchase-filters ~ .ws-acc__card .ws-acc__card-row { padding: 4px 0; font-size: 13px; }
-.ws-acc2 .ws-purchase-filters ~ .ws-acc__card .ws-acc__card-row + .ws-acc__card-row { border-top: 0.5px solid var(--color-border-tertiary); }
-.ws-acc2 .ws-purchase-filters ~ .ws-acc__card .ws-acc__k { font-size: 12px; font-weight: 400; color: var(--color-text-muted); }
-.ws-acc2 .ws-purchase-filters ~ .ws-acc__card .ws-acc__v { font-size: 13px; font-weight: 500; }
+.ws-acc2 .ws-purchase-fold .ws-acc__card-row { padding: 4px 0; font-size: 13px; }
+.ws-acc2 .ws-purchase-fold .ws-acc__card-row + .ws-acc__card-row { border-top: 0.5px solid var(--color-border-tertiary); }
+.ws-acc2 .ws-purchase-fold .ws-acc__k { font-size: 12px; font-weight: 400; color: var(--color-text-muted); }
+.ws-acc2 .ws-purchase-fold .ws-acc__v { font-size: 13px; font-weight: 500; }
 .ws-acc2 .ws-purchase-payment { padding: 2px 8px; border-radius: 6px; font-size: 11px; font-weight: 500; }
 .ws-acc2 .ws-purchase-payment-notice {
   display: flex; align-items: center; justify-content: space-between; gap: 12px;
@@ -1766,18 +1750,22 @@ body { background: var(--color-bg); }
 .ws-checkout .ws-b2b textarea.ws-acc__input { height: auto; min-height: 72px; padding: 12px 14px; resize: vertical; }
 
 /* Mes commandes: each card folds under its order line (summary); details drop down. */
-.ws-purchase-fold > summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 10px; }
+@media (min-width: 761px) { .ws-acc2 .ws-purchases { margin-top: 16px; } } /* clear of the close button */
+.ws-purchases > [role="alert"] { margin-bottom: 10px; }
+.ws-acc2 .ws-purchase-fold > summary {
+  list-style: none; cursor: pointer; display: grid; grid-template-columns: minmax(96px, 1fr) auto minmax(0, auto) 16px; align-items: center; gap: 12px;
+  min-height: 44px; padding: 0; font: 400 14px/1.35 var(--font-ui);
+}
 .ws-purchase-fold > summary::-webkit-details-marker { display: none; }
-.ws-purchase-fold > summary > .ws-acc__k { flex: 1 1 auto; min-width: 0; }
-.ws-purchase-fold > summary > .ws-acc__badge { flex: none; white-space: nowrap; }
+.ws-purchase-fold__when { font-weight: 500; overflow-wrap: anywhere; }
+.ws-purchase-fold__total { white-space: nowrap; }
+.ws-purchase-fold__status { color: var(--color-text-muted); }
+.ws-purchase-fold__status.is-ready { color: var(--color-primary); }
 .ws-purchase-fold__chev { flex: none; color: var(--color-text-muted); transition: transform .2s; }
 .ws-purchase-fold[open] > summary .ws-purchase-fold__chev { transform: rotate(180deg); }
 .ws-purchase-fold > summary:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 4px; border-radius: 6px; }
-.ws-acc2 .ws-purchase-filters ~ .ws-purchase-fold:not([open]) > summary.ws-acc__card-head { padding-bottom: 0; }
-.ws-acc2 .ws-purchase-filters ~ .ws-purchase-fold[open] > summary.ws-acc__card-head { padding-bottom: 6px; }
 .ws-purchase-fold__body { display: flex; flex-direction: column; }
 @media (prefers-reduced-motion: reduce) { .ws-purchase-fold__chev { transition: none; } }
-.ws-purchase-fold > summary > * { margin-top: 0 !important; margin-bottom: 0 !important; align-self: center; }
 
 /* Fidélité on phones: balance stays on top, the whole tab fits in the sheet (tighter blocks, Bingo challenges two by two). */
 @media (max-width: 600px) {
@@ -1913,12 +1901,6 @@ body { background: var(--color-bg); }
 }
 .pdm-handle::before { display: none; }
 
-/* A6 · Order status badges from the palette (no more single mustard yellow). */
-.ws-acc__badge--progress { background: var(--color-bg-secondary); color: var(--color-text); }
-.ws-acc__badge--ready { background: rgba(141, 29, 44, 0.08); color: var(--color-primary); }
-.ws-acc__badge--done { background: transparent; color: var(--color-text-muted); box-shadow: inset 0 0 0 1px var(--color-border-tertiary); }
-.ws-acc__badge--off { background: var(--color-bg-secondary); color: var(--color-text-muted); }
-
 /* 8 · Bordeaux only for actions and selection: amounts and points in ink,
    decorative icons in ink/muted, navigation and secondary actions neutral. */
 .ws-card__price, .ws-basket__total-amount, .ws-checkout__foot-v, .ws-tx-summary__total strong,
@@ -1994,9 +1976,9 @@ body { background: var(--color-bg); }
 
 /* 16 · Touch targets of at least 44 px (the drawing keeps its size; an invisible
    margin around it catches the tap) and no text under 11 px. */
-.ws-card .ws-iconcircle, .ws-card .ws-add, .ws-line__remove, .ws-checkout__back,
+.ws-card .ws-add, .ws-line__remove, .ws-checkout__back,
 .ws-form .ws-linkbtn, .ws-vouchers .ws-linkbtn, .ws-tx-row__open, .ws-tx-row__doc { position: relative; }
-.ws-card .ws-iconcircle::after, .ws-card .ws-add::after, .ws-line__remove::after,
+.ws-card .ws-add::after, .ws-line__remove::after,
 .ws-checkout__back::after, .ws-form .ws-linkbtn::after, .ws-vouchers .ws-linkbtn::after {
   content: ''; position: absolute; left: 50%; top: 50%;
   width: max(100%, 44px); height: max(100%, 44px); transform: translate(-50%, -50%);
@@ -2023,16 +2005,14 @@ body { background: var(--color-bg); }
 .ws-cat__tile img, .ws-subcat__tile img, .ws-category-card__image { filter: grayscale(1) sepia(.45) contrast(.5) brightness(1.2); }
 .ws .ws-cat.is-active .ws-cat__tile img, .ws .ws-subcat.is-active .ws-subcat__tile img { filter: grayscale(1) sepia(.45) contrast(.7) brightness(1.05); }
 .ws-card__photo-img:not(.ws-card__photo-img--lineart) { mix-blend-mode: multiply; }
-/* With the repeated title gone, the refresh buttons sit at the end of the first row
-   (order filters, voucher summary); that row keeps room for them. */
-.ws-acc2 .ws-acc__foot:has(.ws-purchases-refresh), .ws-acc2__main .ws-vouchers__heading { top: 84px; }
-@media (max-width: 760px) { .ws-acc2 .ws-acc__foot:has(.ws-purchases-refresh), .ws-acc2__main .ws-vouchers__heading { top: 20px; } }
-.ws-acc2__main .ws-purchase-filters { margin-right: 52px; }
+/* With the repeated title gone, the refresh button sits at the end of the voucher
+   summary; that row keeps room for it. */
+.ws-acc2__main .ws-vouchers__heading { top: 84px; }
+@media (max-width: 760px) { .ws-acc2__main .ws-vouchers__heading { top: 20px; } }
 .ws-acc2__main .ws-vouchers__filter { padding-right: 52px; min-height: 40px; align-items: center; }
 
 /* 19 · Product card in one block under the photo: name and price on the left,
-   « + » on the right; a square (1:1) photo, the format of the product pictures.
-   On phones the « i » goes: tapping the card opens the same sheet. */
+   « + » on the right; a square (1:1) photo, the format of the product pictures. */
 .ws-grid .ws-card:not(.ws-category-card) {
   display: grid; grid-template-columns: minmax(0, 1fr) auto;
   grid-template-areas: "photo photo" "body icons" "allerg allerg";
@@ -2044,7 +2024,6 @@ body { background: var(--color-bg); }
 .ws-grid .ws-card:not(.ws-category-card) > .ws-card__body { grid-area: body; padding: 10px 4px 12px 12px; gap: 2px; }
 .ws-grid .ws-card:not(.ws-category-card) .ws-card__name { font-size: 14px; line-height: 1.25; }
 .ws-grid .ws-card:not(.ws-category-card) .ws-card__price { font-size: 14px; }
-@media (max-width: 760px) { .ws-grid .ws-card:not(.ws-category-card) .ws-iconcircle { display: none; } }
 
 /* 20 · Shop cards, compact: every shop fits on the first screen.
    Phone: a row (photo 96 px · name and address · arrow). Desktop: 4 columns. */
@@ -2314,7 +2293,6 @@ body { background: var(--color-bg); }
    line with « Changer », steps as plain tiles. */
 .ws .ws-card .ws-add { width: 44px; height: 44px; border-radius: 8px; font-size: 20px; }
 .ws .ws-card .ws-add::before { border-radius: 8px; inset: 0; }
-.ws .ws-card .ws-iconcircle { border-radius: 6px; }
 .ws .ws-drawer__close, .ws .pdm-close { width: 44px; height: 44px; border-radius: 8px; }
 .ws-dayrow { padding: 12px 14px; border-radius: 8px; background: var(--color-bg-secondary); color: var(--color-text); }
 .ws-dayrow__line { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
@@ -2335,7 +2313,7 @@ body { background: var(--color-bg); }
   grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "body price" "qty remove"; gap: 8px 12px; padding: 14px 0;
 }
 .ws .ws-basket .ws-line__body { grid-area: body; }
-.ws .ws-basket .ws-line__price { grid-area: price; align-self: start; }
+.ws .ws-basket .ws-line__price { grid-area: price; align-self: start; justify-self: end; }
 .ws .ws-basket .ws-line__stepper, .ws .ws-basket .ws-line__qty { grid-area: qty; justify-self: start; }
 .ws .ws-basket .ws-line__stepper { height: 44px; border-radius: 0; background: none; gap: 2px; }
 .ws .ws-basket .ws-line__stepper button { width: 44px; height: 44px; border-radius: 8px; background: var(--color-bg-secondary); font-size: 20px; }
@@ -2343,8 +2321,9 @@ body { background: var(--color-bg); }
 .ws .ws-basket .ws-line__stepper span { min-width: 34px; font-size: 15px; }
 .ws .ws-basket .ws-line__remove {
   grid-area: remove; justify-self: end; width: auto; min-height: 44px; padding: 0; background: none;
-  color: var(--color-primary); font: 500 14px var(--font-ui); opacity: 1;
+  opacity: 1;
 }
+.ws .ws-basket :is(.ws-line__remove, .ws-dayrow__change) { color: var(--color-text-muted); font: 400 14px var(--font-ui); text-decoration: underline; text-underline-offset: 3px; }
 
 .ws-stepper { gap: 8px; }
 .ws-stepper__step {
@@ -2356,6 +2335,7 @@ body { background: var(--color-bg); }
 .ws-slot__lbl { font-size: 13px; }
 .ws-checkout .ws-slots { grid-template-columns: repeat(auto-fill, minmax(108px, 1fr)); }
 .ws-basket .ws-cta:disabled, .ws-checkout .ws-cta:disabled { color: #6b645c; }
+.ws-checkout .ws-checkout__foot-actions .ws-cta--ask:disabled { background: var(--color-bg-secondary) !important; color: #6b645c !important; opacity: 1; }
 
 /* A closed mode says so under its name instead of cutting the name. */
 .ws .ws-mode.is-disabled:not(.is-active) { opacity: 1; color: #6b645c; }
