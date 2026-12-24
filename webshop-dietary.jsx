@@ -34,8 +34,10 @@ export function DietaryProvider({shopId, clientId, products, children}) {
     };
   }, [clear]);
   const byId = React.useMemo(() => new Map(products.map(p => [String(p.id), p])), [products]);
-  const value = React.useMemo(() => ({...preferences, highlighted: [...new Set([...marked, ...preferences.selected])],
-    set, mark, unmark, clear, byId}), [preferences, marked, mark, unmark, clear, byId]);
+  // Its own memo: a catalogue reload must not reset the choices being made in the open window.
+  const highlighted = React.useMemo(() => [...new Set([...marked, ...preferences.selected])], [marked, preferences.selected]);
+  const value = React.useMemo(() => ({...preferences, highlighted, set, mark, unmark, clear, byId}),
+    [preferences, highlighted, mark, unmark, clear, byId]);
   return <DietaryContext.Provider value={value}>{children}</DietaryContext.Provider>;
 }
 

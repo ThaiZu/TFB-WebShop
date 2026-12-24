@@ -14,6 +14,7 @@ async function run(browser, width) {
   const context = await browser.newContext({viewport:{width,height:900},isMobile:width<600,hasTouch:width<600,serviceWorkers:'block'});
   const page = await context.newPage();
   const errors = [], sent = [];
+  let price = '10.00';
   page.setDefaultTimeout(7500);
   page.on('pageerror', e => errors.push(e.message));
   await context.route('**/*', async route => {
@@ -23,7 +24,7 @@ async function run(browser, width) {
     if (url.hostname !== 'api.example.invalid') return route.abort();
     let data = [];
     if (url.pathname.endsWith('/shops')) data = [{id:2,name:'Shop A',default_lang:'fr',languages:'fr,nl,pl',collect_enabled:1}];
-    else if (url.pathname.endsWith('/products/available')) data = products;
+    else if (url.pathname.endsWith('/products/available')) data = products.map(p => ({...p, webshop:{...p.webshop, price_gross:price}}));
     else if (url.pathname.endsWith('/config')) data = {fidelityTabEnabled:false};
     else if (url.pathname.endsWith('/privacy-config')) data = {schemaVersion:1,scope:'atelierby',policyVersion:'test',consentMode:'basic',choiceLifetimeMonths:6,status:'ready',policies:{},integrations:{}};
     return route.fulfill({json:data});
@@ -66,6 +67,14 @@ async function run(browser, width) {
     await show.click();
     assert.deepEqual((await names()).sort(), listed);
     assert.equal(await marks.count(), 2);
+    // A catalogue reloaded while the window is open keeps the choices not confirmed yet.
+    await button.click();
+    await tile('Poisson').click();
+    price = '11.00';
+    await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+    await page.waitForFunction(() => document.querySelector('.ws-card__price')?.textContent.includes('11,00'));
+    assert.equal(await tile('Poisson').getAttribute('aria-pressed'), 'true');
+    await page.locator('.al-modal__close').click();
     // Choices abandoned with the cross are forgotten.
     await button.click();
     assert.equal(await page.locator('.al-card[aria-pressed=true]').count(), 3);
