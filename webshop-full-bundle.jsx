@@ -1419,7 +1419,9 @@ function ProductDetail({ open, product, recommendations, mode, activeVoucher, on
            C'est le serveur qui resout ces identifiants en produits ; le navigateur
            ne decide pas de ce qui est vendu. */
         bundleId: offerPicked ? null : (activeBundle ? activeBundle.id : null),
-        bundleSlots: offerPicked ? {} : { ...bundleSlots },
+        // A « multi » step is always sent as a list, even when a single choice is allowed.
+        bundleSlots: offerPicked ? {} : { ...bundleSlots, ...Object.fromEntries((activeBundle?.slots || [])
+          .filter(slot => slot.kind === 'multi' && slotPicked(slot).length).map(slot => [slot.id, slotPicked(slot)])) },
         /* bundleOfferId = le bundle ERP choisi : le serveur le RE-RÉSOUT (prix,
            articles) pour la boutique ; le navigateur ne décide pas du prix. */
         bundleOfferId: offerPicked ? bundleOffer.id : null,
@@ -5566,7 +5568,6 @@ function ShopFrame({ variant }) {
   // directement au niveau sous-catégories.
   const [cat, setCat] = useState(_deep.cat || 'home');
   const [subCat, setSubCat] = useState(_deep.sub != null ? _deep.sub : null);
-  const [date, setDate] = useState(() => { const t = new Date(); t.setHours(0,0,0,0); return t; });
   const [basket, setBasket] = useState(() => {
     try {
       const saved = JSON.parse(window.WSSessionStorage?.getItem('ws.promotionBasket') || 'null');
@@ -5577,14 +5578,22 @@ function ShopFrame({ variant }) {
       return withoutLineNotes(saved.basket);
     } catch (_) { return []; }
   });
+  const [date, setDate] = useState(() => {
+    const today = new Date(); today.setHours(0,0,0,0);
+    if (!basket.length) return today;
+    // A restored basket keeps its day: it must not slip back to today.
+    const [y, m, d] = String(JSON.parse(window.WSSessionStorage.getItem('ws.promotionBasket')).date || '').split('-').map(Number);
+    const saved = new Date(y, m - 1, d);
+    return saved > today ? saved : today;
+  });
   React.useEffect(() => {
     // Only composition is restored. Every price and eligibility decision requires a fresh API quote.
     try {
       if (basket.some(line => line.promotion_group || line.promotion_gauge) && basketShoppingContext(basket).mode === 'standard') {
-        window.WSSessionStorage?.setItem('ws.promotionBasket', JSON.stringify({shopId: basket[0]?.shop_id || shopId, basket:withoutLineNotes(basket)}));
+        window.WSSessionStorage?.setItem('ws.promotionBasket', JSON.stringify({shopId: basket[0]?.shop_id || shopId, date: window.WSAvailability.isoOf(date), basket:withoutLineNotes(basket)}));
       } else window.WSSessionStorage?.removeItem('ws.promotionBasket');
     } catch (_) {}
-  }, [basket, shopId]);
+  }, [basket, shopId, date]);
   const [browseContext, setBrowseContext] = useState(() => normaliseShoppingContext(null));
   const [officeMemberships, setOfficeMemberships] = useState([]);
   const manualMenuChoice = React.useRef(false);

@@ -121,11 +121,21 @@ async function run(browser, width) {
     await has('.ws-basket .ws-gauge__head span', '4/5');
     await add('Apricot');
     await has('.ws-basket .ws-line__price--free', 'Offert');
-    // The offer survives a reload, like the other promotions.
+    // The offer survives a reload, like the other promotions, with its pickup day.
+    const later = await page.evaluate(() => {
+      const storage = window.WSSessionStorage, day = new Date();
+      const saved = JSON.parse(storage.getItem('ws.promotionBasket'));
+      if (saved.date !== window.WSAvailability.isoOf(day)) throw new Error('day not saved: ' + saved.date);
+      day.setDate(day.getDate() + 3);
+      storage.setItem('ws.promotionBasket', JSON.stringify({...saved, date: window.WSAvailability.isoOf(day)}));
+      return window.WSAvailability.isoOf(day);
+    });
+    const before = sent.length;
     await page.reload();
     await card('Apricot').waitFor();
     if (width < 1024) { await cart(); await has('.ws-basket .ws-line__price--free', 'Offert'); await page.goBack(); await page.waitForTimeout(400); }
     else await has('.ws-basket .ws-line__price--free', 'Offert');
+    assert.ok(sent.length > before && sent.slice(before).every(quote => quote.delivery_date === later), 'the day does not slip back to today');
     // 4. One product only: the gift fills the offer in one tap; units in the basket count.
     await card('Cougnou').locator('.ws-add').click();
     await has('.pdm .ws-gauge__head span', '1/5');
