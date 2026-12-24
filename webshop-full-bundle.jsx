@@ -6943,6 +6943,9 @@ function ShopFrame({ variant }) {
     setRecovery(null); setUser(null); setPendingContextLine(null); setOfficeAccessOpen(false);
     setAccountOpen(false); setRequestedReceipt(null); setCheckoutOpen(false);
     setQuoteState({status:'idle',quote:null,error:''});
+    // The basket stays, so price it again without the account: a signed-out visitor gets here
+    // at each page load, sometimes after the prices, and the total then stayed on « — ».
+    setQuoteRevision((value) => value + 1);
     setBrowseContext(normaliseShoppingContext(null)); setPendingMenu(null);
     // La livraison au bureau exige un compte : à la déconnexion, le mode revient
     // à Click & Collect et le panier tombe. Perdre un panier sans un mot oblige

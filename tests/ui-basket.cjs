@@ -173,11 +173,22 @@ async function delivery(browser, width) {
   await done();
 }
 
+// A visitor who is not signed in gets « session ended » at each page load, at times after the prices.
+async function sessionEnds(browser, width) {
+  const {page, basket, text, done} = await open(browser, width, 'gift', tarts());
+  const total = basket.locator('.ws-basket__total-amount'), before = await text(total);
+  await page.evaluate(() => window.dispatchEvent(new Event('ws:session-ended')));
+  await page.waitForTimeout(800);
+  assert.equal(await text(total), before, 'the basket is priced again');
+  assert.equal(await basket.locator('.ws-cta').isEnabled(), true, 'the customer can go on');
+  await done();
+}
+
 (async () => {
   const browser = await chromium.launch({headless:true,args:['--no-sandbox']});
   try {
     await Promise.all([1440, 390].map(async width => {
-      for (const run of [giftBasket, giftQuantities, reductions, otherLines, delivery]) await run(browser, width).catch(error => { error.message = `${run.name} ${width}px: ${error.message}`; throw error; });
+      for (const run of [giftBasket, giftQuantities, reductions, otherLines, delivery, sessionEnds]) await run(browser, width).catch(error => { error.message = `${run.name} ${width}px: ${error.message}`; throw error; });
     }));
     console.log('PASS basket: pickup button, photos, free units, bin, reductions, menus, total beside the button');
   } finally { await browser.close(); }
