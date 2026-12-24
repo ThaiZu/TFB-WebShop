@@ -46,13 +46,12 @@ export function DietaryOptions({t, allergiesOnly = false}) {
     <summary>{t(allergiesOnly ? 'diet.titleAllergies' : 'diet.title')}</summary>
     <p className="ws-diet__intro">{t('diet.privacy')}</p>
     <div className="ws-diet__options">
-      {!allergiesOnly && <label><input type="checkbox" autoComplete="off" checked={pregnant}
+      {!allergiesOnly && <label className="pdm-pregnancy"><input type="checkbox" autoComplete="off" checked={pregnant}
         onChange={() => set(current => ({...current, pregnant:!current.pregnant}))}/>
-        {t('diet.pregnancy')}</label>}
-      {!allergiesOnly && pregnant && <p className="ws-diet__hint" role="status">{t('diet.pregnancyHint')}</p>}
-      <label><input type="checkbox" autoComplete="off" checked={allergies}
+        <span><strong>{t('pregnancy.check')}</strong><small>{t('diet.pregnancyHint')}</small></span></label>}
+      <label className="pdm-pregnancy"><input type="checkbox" autoComplete="off" checked={allergies}
         onChange={() => set(current => ({...current, allergies:!current.allergies, selected:[]}))}/>
-        {t('diet.allergies')}</label>
+        <span><strong>{t('diet.allergies')}</strong></span></label>
       {allergies && <fieldset aria-label={t('diet.choose')}>
         <div className="ws-diet__choices">
           {window.ALLERGENS_LIST.map(({id}) => <label key={id}>

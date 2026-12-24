@@ -33,6 +33,10 @@
 .pdm-scrim .pdm .pdm-pregnancy input { width: 22px; height: 22px; margin: 0; accent-color: var(--color-primary); }
 .pdm-scrim .pdm .pdm-pregnancy strong { color: var(--color-text); font-size: 14px; font-weight: 600; }
 .pdm-scrim .pdm .pdm-pregnancy small { color: var(--color-text-muted); font-size: 13px; line-height: 1.4; }
+/* Same box for « Femme enceinte, allergies » on the other products. */
+.pdm-scrim .pdm .ws-diet .ws-diet__intro { margin-bottom: 12px; }
+.pdm-scrim .pdm .ws-diet .pdm-pregnancy { align-items: flex-start; min-height: 0; margin: 0 0 8px; }
+.pdm-scrim .pdm .pdm-pregnancy:not(:has(input:checked)) { border-color: var(--color-border-tertiary); }
 /* The text scrolls under the close button instead of behind it. */
 @media (min-width: 761px) { .pdm-scrim .pdm .pdm-scroll { margin-top: 58px; padding-top: 4px; } }
 

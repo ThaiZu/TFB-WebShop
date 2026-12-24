@@ -65,7 +65,7 @@ async function run(browser, width) {
     assert.equal(await options.locator(':checked').count(),0);
     const toggles=options.locator('.ws-diet__options > label input');
     await toggles.first().check();
-    await options.locator('[role=status]').waitFor();
+    await options.locator('.pdm-pregnancy small').waitFor();
     assert.equal(await page.locator('.ws-card').count(),4);
     await toggles.last().check();
     assert.equal(await options.locator('fieldset input').count(),14);
