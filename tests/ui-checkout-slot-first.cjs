@@ -30,10 +30,10 @@ const shot=n=>process.env.SHOTS?page.screenshot({path:`${process.env.SHOTS}/${n}
 if(viewport.width<600)await page.locator('.ws-tabbar__btn--cart').click();
 const basket=page.locator('.ws-basket:visible');await basket.waitFor();
 for(const button of await basket.locator('.ws-line__stepper button').all()){const b=await button.boundingBox();assert.ok(b.width>=40&&b.height>=40,'quantity buttons are at least 40 px');}
-assert.equal((await basket.locator('.ws-line__remove').innerText()).trim(),'Retirer');
-assert.match(await basket.locator('.ws-cta').innerText(),/Choisir l’heure de retrait/);
-await shot('b');await basket.locator('.ws-dayrow__change').click();await basket.locator('.ws-co-daystrip').waitFor();await shot('c');assert.equal(await basket.getByRole('button',{name:'Changer de boutique'}).count(),1);
-await basket.locator('.ws-dayrow__change').click();
+assert.equal(await basket.locator('.ws-line__remove').getAttribute('aria-label'),'Retirer Baguette du panier');
+assert.equal((await basket.locator('.ws-cta').innerText()).trim(),'Choisir l’heure');
+await shot('b');await basket.locator('.ws-dayrow__block').click();await basket.locator('.ws-co-daystrip').waitFor();await shot('c');assert.equal(await basket.getByRole('button',{name:'Changer de boutique'}).count(),1);
+await basket.locator('.ws-dayrow__block').click();
 await basket.locator('.ws-cta').click();
 const checkout=page.locator('.ws-checkout'),next=checkout.locator('.ws-checkout__foot-actions .ws-cta');
 await checkout.getByText('À quelle heure venez-vous ?').waitFor();

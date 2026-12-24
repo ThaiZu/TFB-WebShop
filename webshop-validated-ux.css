@@ -63,18 +63,6 @@
 /* The text scrolls under the close button instead of behind it. */
 @media (min-width: 761px) { .pdm-scrim .pdm .pdm-scroll { margin-top: 58px; padding-top: 4px; } }
 
-/* Basket: total and button stay in view, comments open on demand. */
-.ws .ws-basket { padding-bottom: 0; }
-.ws-basket__dock { position: sticky; bottom: 0; z-index: 2; margin-top: auto; padding-bottom: max(18px, env(safe-area-inset-bottom)); background: var(--color-surface); }
-.ws .ws-basket .ws-basket__dock .ws-basket__sums { margin-top: 0; }
-.ws .ws-basket .ws-basket__dock .ws-cta { width: 100%; margin-top: 12px; }
-.ws-comment-link {
-  display: inline-flex; align-items: center; min-height: 32px; padding: 0; border: 0; background: none; cursor: pointer;
-  color: var(--color-text-muted); font: 500 13px/1.3 var(--font-ui); text-decoration: underline; text-underline-offset: 3px;
-}
-.ws-basket > .ws-basket__items > .ws-comment-link, .ws-basket > .ws-comment-link { align-self: flex-start; min-height: 44px; }
-.ws-comment-link:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
-
 /* Checkout and confirmation */
 .ws-quick .ws-field [aria-invalid=true] { border-color: var(--color-primary); }
 .ws-quick .ws-field .ws-form__err { margin: 8px 0 0; }

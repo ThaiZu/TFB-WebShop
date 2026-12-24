@@ -779,37 +779,8 @@ body { background: var(--color-bg); }
 /* The banner takes focus so screen readers announce it; its buttons and links keep their own focus rings. */
 .ws-cookie-panel:focus { outline: none; }
 
-/* =========================================================================
-   BASKET LINES — "2 × Croissant … 2,80 €" rhythm of the mockup
-   ========================================================================= */
-.ws .ws-basket .ws-line {
-  grid-template-columns: auto minmax(0, 1fr) auto 28px;
-  align-items: center;
-  gap: 12px;
-  padding: 12px 0;
-  border-bottom: 0.5px solid var(--color-border-tertiary);
-}
-.ws .ws-basket .ws-line__qty {
-  min-width: 30px; height: 26px; padding: 0 6px;
-  align-items: center; justify-content: center;
-  border-radius: 8px;
-  background: var(--color-bg-secondary);
-  color: var(--color-text);
-  font-size: 12px; font-weight: 500;
-}
-.ws .ws-basket .ws-line__name { font-size: 14px; font-weight: 500; line-height: 1.3; }
-.ws .ws-basket .ws-line__opt { font-size: 12px; }
-.ws .ws-basket .ws-line__price { font-size: 14px; font-weight: 500; white-space: nowrap; }
-.ws .ws-basket .ws-line__remove {
-  width: 28px; height: 28px; padding: 0; margin: 0;
-  border-radius: 8px; opacity: .5;
-}
-.ws .ws-basket .ws-line__remove:hover { opacity: 1; background: var(--color-bg-secondary); color: var(--color-primary); }
 .ws .ws-basket .ws-basket__sums { gap: 8px; margin-top: 6px; padding-top: 14px; }
 .ws .ws-basket .ws-basket__row { font-size: 13px; }
-.ws .ws-basket .ws-basket__total { align-items: baseline; padding-top: 14px; font-size: 15px; font-weight: 500; }
-.ws .ws-basket .ws-basket__total-amount { font-family: var(--font-ui); font-size: 20px; font-weight: 500; }
-.ws .ws-basket > .ws-cta { margin-top: 6px; }
 
 /* =========================================================================
    PRODUCT DETAIL — quantity and add-to-cart
@@ -1279,7 +1250,6 @@ body { background: var(--color-bg); }
 .ws .ws-basket .ws-cta:disabled svg { opacity: .5; }
 
 /* 5 · Contrast of small controls (≥ 3:1 for icons and borders) */
-.ws .ws-basket .ws-line__remove { opacity: 1; color: #6b6b6b; }
 .ws .ws-card .al-row { color: #5a5a5a; }
 .ws-cookie-details input[type="checkbox"] {
   appearance: none; -webkit-appearance: none;
@@ -2048,20 +2018,7 @@ body { background: var(--color-bg); }
   .ws .ws-shopcard__addr { min-height: 2.6em; }
 }
 
-/* 22 · Basket: mode, day and shop in one line under the title; − / + on each simple
-   line; a single hairline before the subtotal. */
 .ws .ws-basket .ws-basket__sums { border-top: 0; }
-.ws .ws-basket .ws-line__stepper {
-  display: inline-flex; align-items: center; height: 30px; border-radius: 9px;
-  background: var(--color-bg-secondary);
-}
-.ws .ws-basket .ws-line__stepper button {
-  position: relative; width: 28px; height: 30px; padding: 0; border: 0; background: none;
-  color: var(--color-text); font: 400 17px/1 var(--font-ui); cursor: pointer;
-}
-.ws .ws-basket .ws-line__stepper button::after { content: ''; position: absolute; inset: -7px -2px; }
-.ws .ws-basket .ws-line__stepper span { min-width: 18px; text-align: center; font: 500 13px/1 var(--font-ui); font-variant-numeric: tabular-nums; }
-.ws .ws-basket .ws-line { gap: 10px; }
 
 /* 25 · Loyalty card: a smaller code with the Code-barres / QR choice as a small
    switch under it; on a computer two columns (card left, Points/Bingo/Vouchers
@@ -2308,22 +2265,6 @@ body { background: var(--color-bg); }
 .ws-dayrow__choice .ws-co-daystrip__label { font-size: 13px; letter-spacing: 0; text-transform: none; color: #6b645c; }
 .ws-dayrow__choice .ws-daytile { border-radius: 8px; }
 .ws-checkout__body > .ws-dayrow { margin-bottom: 20px; }
-
-.ws .ws-basket .ws-line {
-  grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "body body price" "qty diet remove"; gap: 8px 12px; padding: 14px 0;
-}
-.ws .ws-basket .ws-line__body { grid-area: body; }
-.ws .ws-basket .ws-line__price { grid-area: price; align-self: start; justify-self: end; }
-.ws .ws-basket .ws-line__stepper, .ws .ws-basket .ws-line__qty { grid-area: qty; justify-self: start; }
-.ws .ws-basket .ws-line__stepper { height: 44px; border-radius: 0; background: none; gap: 2px; }
-.ws .ws-basket .ws-line__stepper button { width: 44px; height: 44px; border-radius: 8px; background: var(--color-bg-secondary); font-size: 20px; }
-.ws .ws-basket .ws-line__stepper button::after { content: none; }
-.ws .ws-basket .ws-line__stepper span { min-width: 34px; font-size: 15px; }
-.ws .ws-basket .ws-line__remove {
-  grid-area: remove; justify-self: end; width: auto; min-height: 44px; padding: 0; background: none;
-  opacity: 1;
-}
-.ws .ws-basket :is(.ws-line__remove, .ws-dayrow__change) { color: var(--color-text-muted); font: 400 14px var(--font-ui); text-decoration: underline; text-underline-offset: 3px; }
 
 .ws-stepper { gap: 8px; }
 .ws-stepper__step {

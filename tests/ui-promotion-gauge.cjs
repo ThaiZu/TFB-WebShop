@@ -16,19 +16,19 @@ const money = n => n.toFixed(2);
 function quote(body, state) {
   const groups = body.products.filter(line => line.promotion_group);
   if (groups.some(line => !offers.find(o => o.id === line.promotion_id)?.ids.includes(line.id_product))) return null;
-  const lines = body.products.map(line => ({...line, off:0}));
+  const lines = body.products.map(line => ({...line, off:0, free:0}));
   const applied = [];
   for (const offer of offers) {
     const mine = lines.filter(line => !line.promotion_group && offer.ids.includes(line.id_product));
     const units = mine.flatMap(line => Array(line.quantity).fill(line)).sort((a, b) => prices[a.id_product] - prices[b.id_product]);
     const times = Math.floor(units.length / 5);
     let off = 0;
-    for (const line of units.slice(0, times)) { line.off += prices[line.id_product]; off += prices[line.id_product]; }
+    for (const line of units.slice(0, times)) { line.off += prices[line.id_product]; line.free += 1; off += prices[line.id_product]; }
     if (times) applied.push({id_promotion:offer.id,source:'AUTOMATIC',display_name:offer.name,promotion_type:'BUY_X_GET_Y',applications_count:times,discount_total:money(off),
       promotion_snapshot:{is_repeatable:true},items:mine.filter(l => l.off).map(l => ({line_key:l.line_key})),protected_line_quantities:Object.fromEntries(mine.map(l => [l.line_key,String(l.quantity)]))});
   }
   const gross = lines.reduce((sum, l) => sum + prices[l.id_product] * l.quantity, 0), off = lines.reduce((sum, l) => sum + l.off, 0);
-  return {items:lines.map(l => ({line_key:l.line_key,id_product:l.id_product,quantity:l.quantity,unit_gross_price:money(prices[l.id_product]),item_discount_value:money(l.off),
+  return {items:lines.map(l => ({line_key:l.line_key,id_product:l.id_product,quantity:l.quantity,unit_gross_price:money(prices[l.id_product]),item_discount_value:money(l.off),free_quantity:l.free.toFixed(8),
     total_gross_value_before_discount:money(prices[l.id_product]*l.quantity),total_gross_value_after_discount:money(prices[l.id_product]*l.quantity-l.off)})),
     totals:{gross_before_discount:money(gross),discount:money(off),gross_after_discount:money(gross-off),tax_after_discount:'0.00'},applied_promotions:applied,
     promotion_suggestions:state.offers && body.promotion_preview_line_key ? offers.map(o => ({id_promotion:o.id,name:o.name,promotion_type:'BUY_X_GET_Y',is_available:true,discount_total:'6.90',
@@ -111,8 +111,10 @@ async function run(browser, width) {
     assert.equal(await basket.locator('.ws-line').count(), 3);
     await add('Cherry');
     await basket.locator('.ws-gauge').waitFor({state:'detached'});
-    assert.equal(await basket.locator('.ws-line').count(), 3, 'the same line grows');
-    await has('.ws-basket .ws-basket__row--promo', 'Promotion −6,30 €');
+    // The free cherry gets its own line; the promotion is not repeated above the total.
+    await has('.ws-basket .ws-line--gift .ws-line__price--free', 'Offert');
+    assert.equal(await basket.locator('.ws-line:not(.ws-line--gift)').count(), 3, 'the same line grows');
+    assert.equal(await basket.locator('.ws-basket__row--promo').count(), 0);
     await has('.ws-basket .ws-basket__total-amount', '27,00 €');
     const last = sent.at(-1);
     assert.ok(last.products.every(line => !line.promotion_group), 'ordinary lines: the API applies the offer');

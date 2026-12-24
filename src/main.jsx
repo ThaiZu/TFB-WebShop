@@ -50,6 +50,7 @@ import '../webshop-full-bundle.jsx';
 import '../webshop-design-system.css';
 import '../webshop-product-card.css';
 import '../webshop-validated-ux.css';
+import '../webshop-basket.css';
 
 import { createGa4Adapter } from '../webshop-ga4.js';
 window.WSConsent?.register('ga4', createGa4Adapter());

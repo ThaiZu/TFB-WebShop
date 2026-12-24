@@ -10,6 +10,7 @@ import { searchProducts } from './webshop-product-search.js';
 import { productInformation } from './webshop-product-information.js';
 import { pregnancyOptionApplies, orderNoteRoom, orderNoteWithPregnancy } from './webshop-pregnancy-option.js';
 import { orderLines, saveOrderLines } from './webshop-order-lines.js';
+import { splitPortion, freeUnits, reductionsOnLines, shortAddress } from './webshop-basket-lines.js';
 import { linesUnavailableOn, basketDayMessage } from './webshop-basket-day.js';
 import './webshop-product-search.css';
 import {ShopPhoto} from './webshop-shop-photo.jsx';
@@ -330,6 +331,12 @@ const ICONS = {
   check:   <path d="M5 12l4 4 10-10"/>,
   close:   <path d="M6 6l12 12M18 6L6 18"/>,
   switch:  <><path d="M4 9h13l-3-3M20 15H7l3 3"/></>,
+  down:    <path d="M6 9l6 6 6-6"/>,
+  minus:   <path d="M5 12h14"/>,
+  bin:     <path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l.8 12.2a1.3 1.3 0 0 0 1.3 1.3h6.8a1.3 1.3 0 0 0 1.3-1.3L17.5 7M10.3 11v5.5M13.7 11v5.5"/>,
+  clock:   <><rect x="3.5" y="3.5" width="17" height="17" rx="5"/><path d="M12 7.8V12l2.8 1.8"/></>,
+  comment: <path d="M4.5 5.5h15V16h-8l-4 3.5V16h-3z"/>,
+  place:   <><path d="M12 21s7-6.2 7-11.2A7 7 0 0 0 5 9.8C5 14.8 12 21 12 21z"/><rect x="9.8" y="7.6" width="4.4" height="4.4" rx="1.2"/></>,
 };
 
 // =========================================================================
@@ -2095,8 +2102,17 @@ function CommentLink({label, value, children}) {
   const [open, setOpen] = React.useState(false);
   const box = React.useRef(null);
   React.useEffect(() => { if (open) box.current?.querySelector('input,textarea')?.focus(); }, [open]);
-  if (!open && !value) return <button type="button" className="ws-comment-link" onClick={() => setOpen(true)}>{label}</button>;
+  if (!open && !value) return <button type="button" className="ws-comment-link" onClick={() => setOpen(true)}><Pict d={ICONS.comment} s={18}/>{label}</button>;
   return <div ref={box} className="ws-comment" onFocus={() => setOpen(true)}>{children}</div>;
+}
+
+function BasketPhoto({ product }) {
+  return <span className="ws-line__photo">
+    <img src={product?.img || getPlaceholder(product)} className={product?.img ? undefined : 'is-drawing'} alt="" decoding="async" onError={event => {
+      if (event.currentTarget.dataset.imgFallback) return;
+      event.currentTarget.dataset.imgFallback = '1'; event.currentTarget.className = 'is-drawing'; event.currentTarget.src = getPlaceholder(product);
+    }}/>
+  </span>;
 }
 
 function PromotionGiftIcon() {
@@ -2154,7 +2170,7 @@ function PromotionReceiptProgress({ promotion, t }) {
 }
 
 function Basket({ drawer, hidePrices, contextLabel, officeName, shop, mode, basket, quoteState, onClose, onCheckout, onRemove, onQty, onNote, orderNote, setOrderNote, deliveryFeeResult,
-                  date, slotTime, onCrossAdd, onDate, onShop, promotionOffers = [], onPromotionPick }) {
+                  date, slotTime, onCrossAdd, onDate, onShop, promotionOffers = [], onPromotionPick, products = [] }) {
   // Display the authoritative API quote for this cart.
   const { t } = wsUseT();
   const deliveryFee = (mode === 'delivery' && deliveryFeeResult) ? (deliveryFeeResult.fee_amount || 0) : 0;
@@ -2167,7 +2183,9 @@ function Basket({ drawer, hidePrices, contextLabel, officeName, shop, mode, bask
     max: availablePortions(option.product.availability, option.portion, basketProductUnits(basket, option.productId)) }));
   const preview = pricesReady ? quoteState.quote.loyalty_preview : null;
   const estimate = preview?.status === 'available' ? preview.points : null;
-  const subtotal = T.sousTotal;
+  // A promotion already shown on the product lines is not repeated above the total.
+  const promotionOnLines = reductionsOnLines(T, displayRows);
+  const subtotal = T.sousTotal - (promotionOnLines ? T.remise : 0);
   const total = T.total;
   const empty = basket.length === 0;
   return (
@@ -2177,16 +2195,12 @@ function Basket({ drawer, hidePrices, contextLabel, officeName, shop, mode, bask
         <span className="ws-basket__title">{t('cart.title')}</span>
       </div>}
 
-      {/* Mode, day and shop on one line under the title (the address used to sit
-          at the very bottom, under the order button). */}
-      {!empty && <DayRow mode={mode} shopId={shop?.id} date={date} basket={basket} onPick={onDate}
-        title={date instanceof Date
-          ? (mode === 'collect' ? t('cart.pickupOn', { date: wsLongDay(date) }) : `${t('cart.mode.delivery')}, ${wsLongDay(date)}`)
-          : t(mode === 'collect' ? 'cart.mode.collect' : 'cart.mode.delivery')}
-        sub={mode === 'collect' && shop?.address ? `${shop.name}, ${shop.address}` : null}
-        extra={mode === 'collect' && typeof onShop === 'function' && <button type="button" className="ws-btn-ghost" onClick={onShop}>{t('nav.changeShop')}</button>}/>}
-
-      {!empty && mode === 'delivery' && officeName && <div className="ws-basket__office">{officeName}</div>}
+      {/* Day and place in one button under the title: one tap opens the days and the other shops. */}
+      {!empty && <DayRow block mode={mode} shopId={shop?.id} date={date} basket={basket} onPick={onDate}
+        title={date instanceof Date ? wsCap(wsLongDay(date)) : t(mode === 'collect' ? 'cart.mode.collect' : 'cart.mode.delivery')}
+        subIcon={mode === 'collect' ? ICONS.place : ICONS.truck}
+        sub={mode === 'collect' ? shortAddress(shop?.address) || shop?.name : officeName || t('cart.mode.delivery')}
+        extra={mode === 'collect' && typeof onShop === 'function' && <button type="button" className="ws-comment-link" onClick={onShop}><Pict d={ICONS.place} s={18}/>{t('nav.changeShop')}</button>}/>}
 
       <div className="ws-basket__items">
         {empty && <p className="ws-basket__empty">{t('cart.empty')}</p>}
@@ -2195,65 +2209,88 @@ function Basket({ drawer, hidePrices, contextLabel, officeName, shop, mode, bask
           const groupedPromotion = row.isPromotion;
           const displayName = groupedPromotion && row.promotion ? row.promotion.display_name : l.name;
           const promotionNote = pricesReady && row.promotion ? wsPromotionBasketNote(row.promotion, t) : null;
-          return <div key={row.key} className={`ws-line${groupedPromotion ? ' ws-line--promotion' : ''}`}>
-            {typeof onQty === 'function' && !groupedPromotion && !(l.options || []).length && !l.bundleId && !l.bundleOfferId && !Object.keys(l.bundleSlots || {}).length && !l.menu_selection && !l.personalization_selection
-              ? <div className="ws-line__stepper" role="group" aria-label={t('cart.quantityOf', { name: displayName })}>
-                  <button type="button" onClick={() => onQty(row.lines.map((line) => line.line), -1)} aria-label={t('cart.less')}>−</button>
-                  <span aria-live="polite">{row.quantity}</span>
-                  <button type="button" onClick={() => onQty(row.lines.map((line) => line.line), 1)} aria-label={t('cart.more')}>+</button>
-                </div>
-              : <div className="ws-line__qty">×{groupedPromotion ? 1 : row.quantity}</div>}
+          const { name, portion } = groupedPromotion ? { name: displayName, portion: '' } : splitPortion(l);
+          const lineIds = row.lines.map((line) => line.line);
+          // Units given by an offer get their own line. The last quote keeps them in place while the prices are updated.
+          const given = groupedPromotion ? 0 : freeUnits((quoteState.quote?.items || []).find((item) => item.line_key === wsQuoteLineKey(l, basket.indexOf(l))));
+          const gifts = given < row.quantity ? given : 0;
+          const allFree = pricesReady && !groupedPromotion && row.price === 0 && row.promotionDiscount > 0;
+          const reduction = row.promotionDiscount - gifts * (row.price + row.promotionDiscount + row.weekdayDiscount) / row.quantity;
+          const photo = <BasketPhoto product={products.find((product) => String(product.id) === String(l.productId))}/>;
+          const bin = typeof onRemove === 'function' && <button type="button" className="ws-line__remove" onClick={() => onRemove(lineIds)}
+            aria-label={t('cart.removeItem', { name: displayName })} title={t('cart.remove')}><Pict d={ICONS.bin}/></button>;
+          const notes = typeof onNote === 'function' && row.lines.map(item => !item.order_note_enabled
+            ? (groupedPromotion && <div key={item.line} className="ws-line__opt">{item.name}</div>)
+            : (
+            <React.Fragment key={item.line}>
+              {groupedPromotion && <small className="ws-line__opt">{item.name}</small>}
+              <CommentLink label={t('note.add')} value={item.note}><label>
+                <span className="ws-line__notewrap">
+                  <svg className="ws-line__note-ic" viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d="M12 20h9"/>
+                    <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/>
+                  </svg>
+                  <input
+                    className="ws-line__note" type="text" value={item.note || ''} maxLength={255}
+                    data-private="" data-clarity-mask="true" autoComplete="off" aria-label={t('note.edit', {name:item.name})}
+                    placeholder={t('note.short')}
+                    onChange={(e) => onNote(item.line, e.target.value)}
+                  />
+                </span>
+              </label></CommentLink></React.Fragment>
+          ));
+          return <React.Fragment key={row.key}><div className={`ws-line${groupedPromotion ? ' ws-line--promotion' : ''}`}>
+            {photo}
             <div className="ws-line__body">
-              <div className="ws-line__name">{displayName}</div>
+              <div className="ws-line__head">
+                <div className="ws-line__name">{name}</div>
+                {allFree
+                  ? <div className="ws-line__price ws-line__price--free">{t('promotion.inline.freeReward')}</div>
+                  : <div className="ws-line__price">{pricesReady ? `${wsCurrency(row.price)}` : '—'}</div>}
+              </div>
               {groupedPromotion
                 ? row.lines.map((line) => <div key={line.line} className="ws-line__opt" hidden>×{line.qty} {line.portion_label || (line.options || []).map(option => option.label).join(', ')} {line.name}</div>)
                 : l.options.map((o, i) => (<div key={i} className="ws-line__opt">{o.label}</div>))}
               {isMenuUnavailable(quoteState.error) && quoteState.unavailableMenuLineKey === wsQuoteLineKey(l, basket.indexOf(l)) &&
                 <div className="ws-line__offer">{t('menu.dateUnavailableLine')}</div>}
               {promotionNote && <div className="ws-line__offer">{promotionNote}</div>}
-              {groupedPromotion && pricesReady && row.promotionDiscount > 0 && <div className="ws-line__offer">{t('cart.promotionDiscount', { amount: wsCurrency(row.promotionDiscount) })}</div>}
+              {pricesReady && !hidePrices && !allFree && (groupedPromotion || promotionOnLines) && reduction >= 0.005 && <div className="ws-line__offer">{t('cart.promotionDiscount', { amount: wsCurrency(reduction) })}</div>}
               {row.weekdayDiscount > 0 && (
                 <div className="ws-line__offer">
                   {t('sum.weekdayDiscount')} {row.weekdayPercent > 0 && `(${wsNumber(row.weekdayPercent)}%)`} · −{wsCurrency(row.weekdayDiscount)}
                 </div>
               )}
-              {typeof onNote === 'function' && row.lines.map(item => !item.order_note_enabled
-                ? (groupedPromotion && <div key={item.line} className="ws-line__opt">{item.name}</div>)
-                : (
-                <React.Fragment key={item.line}>
-                  {groupedPromotion && <small className="ws-line__opt">{item.name}</small>}
-                <CommentLink label={t('note.add')} value={item.note}><label>
-                  <span className="ws-line__notewrap">
-                    <svg className="ws-line__note-ic" viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                      <path d="M12 20h9"/>
-                      <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/>
-                    </svg>
-                    <input
-                      className="ws-line__note" type="text" value={item.note || ''} maxLength={255}
-                      data-private="" data-clarity-mask="true" autoComplete="off" aria-label={t('note.edit', {name:item.name})}
-                      placeholder={t('note.short')}
-                      onChange={(e) => onNote(item.line, e.target.value)}
-                    />
-                  </span>
-                </label></CommentLink></React.Fragment>
-              ))}
+              {groupedPromotion && notes}
+              <div className="ws-line__foot">
+                {portion && <span className="ws-line__portion">{portion}</span>}
+                {allFree && <PromotionGiftIcon/>}
+                <BasketDietaryWarning t={t} lines={row.lines}/>
+                {typeof onQty === 'function' && !groupedPromotion && !(l.options || []).length && !l.bundleId && !l.bundleOfferId && !Object.keys(l.bundleSlots || {}).length && !l.menu_selection && !l.personalization_selection
+                  ? <div className="ws-line__stepper" role="group" aria-label={t('cart.quantityOf', { name: displayName })}>
+                      {row.quantity > 1 ? <button type="button" onClick={() => onQty(lineIds, -1)} aria-label={t('cart.less')}><Pict d={ICONS.minus}/></button> : bin}
+                      <span aria-live="polite">{row.quantity - gifts}</span>
+                      <button type="button" onClick={() => onQty(lineIds, 1)} aria-label={t('cart.more')}><Pict d={ICONS.plus}/></button>
+                    </div>
+                  : <div className="ws-line__stepper">{bin}<span className="ws-line__qty">×{groupedPromotion ? 1 : row.quantity - gifts}</span></div>}
+              </div>
+              {!groupedPromotion && notes}
             </div>
-            <BasketDietaryWarning t={t} lines={row.lines}/>
-            {pricesReady && !groupedPromotion && row.price === 0 && row.promotionDiscount > 0
-              ? <div className="ws-line__price ws-line__price--free">{t('promotion.inline.freeReward')}</div>
-              : <div className="ws-line__price">{pricesReady ? `${wsCurrency(row.price)}` : '—'}</div>}
-            {typeof onRemove === 'function' && (
-              <button
-                type="button"
-                className="ws-line__remove"
-                onClick={() => onRemove(row.lines.map((line) => line.line))}
-                aria-label={t('cart.removeItem', { name: displayName })}
-                title={t('cart.remove')}
-              >
-                {t('cart.removeShort')}
-              </button>
-            )}
-          </div>;
+          </div>
+          {gifts > 0 && <div className="ws-line ws-line--gift">
+            {photo}
+            <div className="ws-line__body">
+              <div className="ws-line__head">
+                <div className="ws-line__name">{name}</div>
+                <div className="ws-line__price ws-line__price--free">{pricesReady ? t('promotion.inline.freeReward') : '—'}</div>
+              </div>
+              <div className="ws-line__foot">
+                {portion && <span className="ws-line__portion">{portion}</span>}
+                <PromotionGiftIcon/>
+                {gifts > 1 && <span className="ws-line__qty">×{gifts}</span>}
+              </div>
+            </div>
+          </div>}
+          </React.Fragment>;
         })}
         {gauge && <section className="ws-basket__gauge" aria-label={offerLabel(gauge.offer, t)}>
           <PromotionGauge offer={gauge.offer} filled={gauge.filled} saving={gauge.saving} money={wsCurrency} icon={<PromotionGiftIcon/>} t={t}
@@ -2266,7 +2303,7 @@ function Basket({ drawer, hidePrices, contextLabel, officeName, shop, mode, bask
                      basket={basket} placement="cart" onAdd={onCrossAdd}/>
         )}
         {basket.length > 0 && <>
-          <CommentLink label={t('note.addOrder')} value={orderNote}><OrderNote value={orderNote} onChange={setOrderNote} t={t}/></CommentLink>
+          <CommentLink label={t(basket.some((line) => line.order_note_enabled) ? 'note.addOrder' : 'note.add')} value={orderNote}><OrderNote value={orderNote} onChange={setOrderNote} t={t}/></CommentLink>
         </>}
       </div>
 
@@ -2290,7 +2327,7 @@ function Basket({ drawer, hidePrices, contextLabel, officeName, shop, mode, bask
             <span>−{wsCurrency(T.personal)}</span>
           </div>
         )}
-        {T.remise > 0 && (
+        {T.remise > 0 && !promotionOnLines && (
           <div className="ws-basket__row ws-basket__row--promo">
             <span>{t('sum.promotion')}</span>
             <span>−{wsCurrency(T.remise)}</span>
@@ -2336,20 +2373,20 @@ function Basket({ drawer, hidePrices, contextLabel, officeName, shop, mode, bask
             <span>{t('cart.deliveryRemaining', { amount: wsCurrency(deliveryFeeResult.amount_remaining_for_free) })}</span>
           </div>
         )}
-
-        <div className="ws-basket__total">
-          <span>{t('cart.total')}</span>
-          <span className="ws-basket__total-amount">{pricesReady ? `${wsCurrency(total)}` : '—'}</span>
-        </div>
       </div>
-
       </>)}
       {quoteState.status === 'loading' && <p className="ws-basket__empty">{wsText("ui.updatingPrices")}</p>}
       {['error','voucherError'].includes(quoteState.status) && <p className="ws-basket__empty" role="alert">{wsMessage(quoteState.error)}</p>}
-      <button className="ws-cta" style={{ background: 'var(--color-primary)' }} {...wsTap(onCheckout, { shield: true })} disabled={quoteState.status !== 'ready' || !quoteState.quote?.totals} aria-busy={quoteState.status === 'loading'}>
-        {t(mode === 'collect' ? 'cart.chooseTime' : 'cart.checkout')}
-        <Pict d={<path d="M5 12h14M13 5l7 7-7 7"/>} s={13}/>
-      </button>
+      <div className="ws-basket__bar">
+        {!hidePrices && <div className="ws-basket__total">
+          <span className="ws-basket__total-amount">{pricesReady ? `${wsCurrency(total)}` : '—'}</span>
+          <span>{t('cart.total')}</span>
+        </div>}
+        <button className="ws-cta" style={{ background: 'var(--color-primary)' }} {...wsTap(onCheckout, { shield: true })} disabled={quoteState.status !== 'ready' || !quoteState.quote?.totals} aria-busy={quoteState.status === 'loading'}>
+          {mode === 'collect' && <Pict d={ICONS.clock} s={18}/>}
+          {t(mode === 'collect' ? 'cart.chooseTime' : 'cart.checkout')}
+        </button>
+      </div>
       </div>}
 
     </aside>
@@ -5158,18 +5195,25 @@ function wsLongDay(date) {
 }
 
 // The chosen day (and place) on one line, with « Changer » opening the day choice under it.
-function DayRow({ mode, shopId, date, minLeadDays, basket, title, sub, onPick, onChange, extra }) {
+// « block » (the basket): the whole row is the button.
+function DayRow({ mode, shopId, date, minLeadDays, basket, title, sub, subIcon, onPick, onChange, extra, block }) {
   const { t } = wsUseT();
   const [open, setOpen] = React.useState(false);
   const canChange = typeof onPick === 'function' || typeof onChange === 'function';
   const shown = open && typeof onPick === 'function';
   const leadDays = minLeadDays ?? Math.max(0, ...(basket || []).map(line => Number(line.lead_time) || 0));
-  return <div className="ws-dayrow">
-    <div className="ws-dayrow__line">
+  return <div className={`ws-dayrow${block ? ' ws-dayrow--block' : ''}`}>
+    {block ? <button type="button" className="ws-dayrow__block" aria-expanded={shown} onClick={() => setOpen(value => !value)}>
+      <span className="ws-dayrow__txt">
+        <span><Pict d={ICONS.cal} s={18}/><strong>{title}</strong></span>
+        {sub && <span><Pict d={subIcon} s={18}/>{sub}</span>}
+      </span>
+      <Pict d={ICONS.down} s={18}/>
+    </button> : <div className="ws-dayrow__line">
       <span className="ws-dayrow__txt"><strong>{title}</strong>{sub && <span>{sub}</span>}</span>
       {canChange && <button type="button" className="ws-dayrow__change" aria-expanded={onChange ? undefined : shown}
         onClick={onChange || (() => setOpen(value => !value))}>{t('common.change')}</button>}
-    </div>
+    </div>}
     {shown && <div className="ws-dayrow__choice">
       <CheckoutDayStrip mode={mode} shopId={shopId} date={date} minLeadDays={leadDays} basket={basket}
         onPick={d => { setOpen(false); onPick(d); }} label={t(mode === 'delivery' ? 'co.slot.changeDateDelivery' : 'co.slot.changeDate')}/>
@@ -7200,7 +7244,7 @@ function ShopFrame({ variant }) {
           <CookieConsent />
         </main>
 
-        <Basket hidePrices={hidePrices} contextLabel={basket.length ? contextLabel : null} officeName={userOffice?.name || ''} shop={cartShop} mode={mode} basket={orderBasket} quoteState={quoteState} onCheckout={handleCheckout} onRemove={handleRemove} onQty={handleQty} onNote={handleNote} orderNote={orderNote} setOrderNote={setOrderNote} deliveryFeeResult={deliveryFeeResult} date={date} slotTime={crossSlotTime} onCrossAdd={offerExtras && inlineBasket && !cartDrawerOpen ? handleCrossAdd : undefined} onDate={handleDate} promotionOffers={promotionOffers} onPromotionPick={gaugeEnabled ? handlePromotionPick : undefined} onShop={() => { setCartDrawerOpen(false); openShopSwitcher(); }}/>
+        <Basket hidePrices={hidePrices} contextLabel={basket.length ? contextLabel : null} officeName={userOffice?.name || ''} shop={cartShop} products={allProducts} mode={mode} basket={orderBasket} quoteState={quoteState} onCheckout={handleCheckout} onRemove={handleRemove} onQty={handleQty} onNote={handleNote} orderNote={orderNote} setOrderNote={setOrderNote} deliveryFeeResult={deliveryFeeResult} date={date} slotTime={crossSlotTime} onCrossAdd={offerExtras && inlineBasket && !cartDrawerOpen ? handleCrossAdd : undefined} onDate={handleDate} promotionOffers={promotionOffers} onPromotionPick={gaugeEnabled ? handlePromotionPick : undefined} onShop={() => { setCartDrawerOpen(false); openShopSwitcher(); }}/>
       </div>
 
       {/* Mobile navigation with direct access to the customer loyalty QR. */}
@@ -7238,7 +7282,7 @@ function ShopFrame({ variant }) {
             <button className="ws-drawer__close" onClick={() => setCartDrawerOpen(false)} aria-label={t('common.close2')}>×</button>
             <div className="ws-drawer__handle" aria-hidden="true"/>
             <h2 className="ws-basket__title ws-drawer__heading">{t('cart.title')}</h2>
-            <Basket drawer hidePrices={hidePrices} contextLabel={basket.length ? contextLabel : null} officeName={userOffice?.name || ''} shop={cartShop} mode={mode} basket={orderBasket} quoteState={quoteState} onCheckout={handleCheckout} onRemove={handleRemove} onQty={handleQty} onNote={handleNote} orderNote={orderNote} setOrderNote={setOrderNote} date={date} slotTime={crossSlotTime} onCrossAdd={offerExtras ? handleCrossAdd : undefined} onDate={handleDate} promotionOffers={promotionOffers} onPromotionPick={gaugeEnabled ? handlePromotionPick : undefined} onShop={() => { setCartDrawerOpen(false); openShopSwitcher(); }}/>
+            <Basket drawer hidePrices={hidePrices} contextLabel={basket.length ? contextLabel : null} officeName={userOffice?.name || ''} shop={cartShop} products={allProducts} mode={mode} basket={orderBasket} quoteState={quoteState} onCheckout={handleCheckout} onRemove={handleRemove} onQty={handleQty} onNote={handleNote} orderNote={orderNote} setOrderNote={setOrderNote} date={date} slotTime={crossSlotTime} onCrossAdd={offerExtras ? handleCrossAdd : undefined} onDate={handleDate} promotionOffers={promotionOffers} onPromotionPick={gaugeEnabled ? handlePromotionPick : undefined} onShop={() => { setCartDrawerOpen(false); openShopSwitcher(); }}/>
           </div>
         </div>
       )}

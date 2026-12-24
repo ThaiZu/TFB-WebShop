@@ -6,6 +6,7 @@ import vm from 'node:vm';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { transformSync } from 'esbuild';
+import { splitPortion, freeUnits, reductionsOnLines, shortAddress } from '../webshop-basket-lines.js';
 import { basketShoppingContext, normaliseShoppingContext } from '../webshop-office-context.js';
 
 const source = fs.readFileSync(new URL('../webshop-full-bundle.jsx', import.meta.url), 'utf8');
@@ -301,7 +302,7 @@ test('item-count promotions keep their existing description', () => {
   assert.equal(promotionSummaryContext.wsFractionalPromotionRule({ ...fractionalOffer, trigger: { quantity: 1, quantity_unit: 'ITEM' } }, fractionalProduct, promotionTranslate), null);
 });
 
-const basketContext = { ...context, OrderNote: () => null, DayRow: () => null, wsLongDay: String, isMenuUnavailable, ICONS: { back: null, pin: null }, wsTap: () => ({}) };
+const basketContext = { ...context, splitPortion, freeUnits, reductionsOnLines, shortAddress, BasketPhoto: () => null, OrderNote: () => null, DayRow: () => null, wsLongDay: String, isMenuUnavailable, ICONS: { back: null, pin: null }, wsTap: () => ({}) };
 vm.runInNewContext(transformSync(extract('Basket'), { loader: 'jsx' }).code, basketContext);
 function renderBasketPricing(status) {
   const old = { items: [{ line_key: 'web-1', total_gross_value_after_discount: '59.60' }], totals: { gross_before_discount: '59.60', gross_after_discount: '59.60', discount: '0.00' } };

@@ -1,0 +1,60 @@
+/* Basket approved by the owner on 24/12/2026. Loaded last. Sizes before the 20 % reduction (storefront-scale.js). */
+.ws .ws-basket { padding-bottom: 0; }
+
+/* Pickup: day and place, one button; the days and « Changer de boutique » open under it. */
+.ws-dayrow--block { flex: none; padding: 0; background: none; }
+.ws-dayrow__block {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; padding: 14px 16px; border: 0; border-radius: 12px;
+  background: var(--color-bg-secondary); color: var(--color-text); font-family: var(--font-ui); text-align: left; cursor: pointer;
+}
+.ws-dayrow__block svg { flex: none; color: var(--color-primary); }
+.ws-dayrow__block > svg { color: var(--color-text-muted); transition: transform .15s; }
+.ws-dayrow__block[aria-expanded=true] > svg { transform: rotate(180deg); }
+.ws-dayrow__block .ws-dayrow__txt { gap: 9px; }
+.ws-dayrow__block .ws-dayrow__txt > span { display: flex; align-items: center; gap: 11px; color: #5f5850; font-size: 15px; line-height: 1.3; }
+.ws-dayrow__block strong { color: var(--color-text); font-size: 16.25px; font-weight: 500; }
+.ws-dayrow--block .ws-dayrow__choice { gap: 8px; margin-top: 18px; }
+
+/* Products: photo, name and price; under them the portion and the quantity. */
+.ws .ws-basket .ws-line { display: grid; grid-template-columns: 70px minmax(0, 1fr); align-items: start; gap: 12px; padding: 15px 0; border-bottom: 1px solid var(--color-border-tertiary); }
+.ws-line__photo { display: block; width: 70px; height: 70px; overflow: hidden; border-radius: 12px; background: var(--color-bg-secondary); }
+.ws-line__photo img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.ws-line__photo img.is-drawing { padding: 8px; object-fit: contain; }
+.ws .ws-basket .ws-line__body { display: flex; flex-direction: column; gap: 5px; min-width: 0; min-height: 70px; }
+.ws-line__head { display: flex; justify-content: space-between; gap: 10px; }
+.ws .ws-basket .ws-line__name { min-width: 0; overflow-wrap: anywhere; font-size: 16.25px; font-weight: 500; line-height: 1.3; }
+.ws .ws-basket .ws-line__price { flex: none; font-size: 16.25px; font-weight: 500; line-height: 1.3; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.ws .ws-basket :is(.ws-line__opt, .ws-line__offer) { margin: 0; font-size: 15px; line-height: 1.35; }
+.ws-line__foot { display: flex; align-items: center; gap: 10px; min-height: 32px; margin-top: auto; color: var(--color-text-muted); font-size: 15px; line-height: 1.3; }
+.ws-line__foot > svg { flex: none; width: 18px; height: 18px; color: var(--color-primary); }
+
+/* 32 px high to the eye, 40 px to the finger. */
+.ws .ws-basket .ws-line__stepper { display: flex; flex: none; align-items: center; height: 32px; margin-left: auto; border-radius: 10px; background: var(--color-bg-secondary); }
+.ws .ws-basket .ws-line__stepper button {
+  display: grid; place-items: center; width: 40px; height: 40px; margin: -5px; padding: 0; border: 0; background: none; color: var(--color-text); opacity: 1; cursor: pointer;
+}
+.ws .ws-basket .ws-line__stepper button::after { content: none; }
+@media (hover: hover) { .ws .ws-basket .ws-line__stepper button:hover { background: none; color: var(--color-primary); } }
+.ws .ws-basket .ws-line__stepper span { min-width: 25px; color: var(--color-text); font: 500 16.25px/1 var(--font-ui); text-align: center; font-variant-numeric: tabular-nums; }
+.ws .ws-basket .ws-line__stepper .ws-line__qty { display: block; padding-right: 13px; }
+.ws .ws-basket .ws-line--gift .ws-line__qty { color: inherit; font: inherit; }
+
+/* Comments and « Changer de boutique »: an icon and a word. */
+.ws-comment-link {
+  display: inline-flex; align-items: center; align-self: flex-start; justify-self: start; gap: 10px; min-height: 40px; padding: 0; border: 0; background: none;
+  color: var(--color-text-muted); font: 400 15px/1.3 var(--font-ui); cursor: pointer;
+}
+.ws-comment-link svg { flex: none; }
+.ws-basket__items > .ws-comment-link { min-height: 55px; }
+.ws .ws-basket :is(.ws-dayrow__block, .ws-line__stepper button, .ws-comment-link):focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
+
+/* Total and button on one line, in view while the products scroll. */
+.ws-basket__dock { position: sticky; bottom: 0; z-index: 2; margin-top: auto; padding: 15px 0 max(18px, env(safe-area-inset-bottom)); background: var(--color-surface); }
+.ws .ws-basket .ws-basket__dock .ws-basket__sums { margin: 0; padding: 0 0 15px; }
+.ws .ws-basket .ws-basket__dock .ws-basket__sums:empty { display: none; }
+.ws-basket__dock .ws-basket__empty { margin: 0 0 12px; padding: 0; font-size: 15px; font-style: normal; text-align: left; }
+.ws-basket__bar { display: flex; align-items: center; gap: 20px; }
+.ws .ws-basket .ws-basket__total { display: grid; flex: none; gap: 1px; padding: 0; border: 0; color: var(--color-text-muted); font-size: 15px; font-weight: 400; line-height: 1.3; }
+.ws .ws-basket .ws-basket__total-amount { color: var(--color-text); font: 500 22.5px/1.3 var(--font-ui); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ws .ws-basket .ws-basket__bar .ws-cta { flex: 1; min-width: 0; min-height: 57.5px; margin: 0; padding: 0 14px; border-radius: 12px; font-size: 17.5px; font-weight: 500; line-height: 1.2; }
+.ws-basket__bar .ws-cta svg { flex: none; }

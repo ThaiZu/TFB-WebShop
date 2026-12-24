@@ -12,7 +12,7 @@
 }
 
 /* Basket: the icon alone, beside the quantity, no « Contient … » line. */
-.ws .ws-basket .ws-line > .ws-diet-alert { grid-area: diet; align-self: center; margin: 0; }
+.ws .ws-basket .ws-line__foot > .ws-diet-alert { margin: 0; }
 .ws-diet-alert__icons { display: flex; flex-wrap: wrap; gap: 8px; padding: 3px 2px; }
 
 /* Tiles: text on the full width, price and button aligned at the bottom. */
