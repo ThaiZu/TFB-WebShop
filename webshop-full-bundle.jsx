@@ -2263,7 +2263,6 @@ function Basket({ drawer, hidePrices, contextLabel, officeName, shop, mode, bask
               {groupedPromotion && notes}
               <div className="ws-line__foot">
                 {portion && <span className="ws-line__portion">{portion}</span>}
-                {allFree && <PromotionGiftIcon/>}
                 <BasketDietaryWarning t={t} lines={row.lines}/>
                 {typeof onQty === 'function' && !groupedPromotion && !(l.options || []).length && !l.bundleId && !l.bundleOfferId && !Object.keys(l.bundleSlots || {}).length && !l.menu_selection && !l.personalization_selection
                   ? <div className="ws-line__stepper" role="group" aria-label={t('cart.quantityOf', { name: displayName })}>
@@ -2285,7 +2284,6 @@ function Basket({ drawer, hidePrices, contextLabel, officeName, shop, mode, bask
               </div>
               <div className="ws-line__foot">
                 {portion && <span className="ws-line__portion">{portion}</span>}
-                <PromotionGiftIcon/>
                 {gifts > 1 && <span className="ws-line__qty">×{gifts}</span>}
               </div>
             </div>

@@ -26,7 +26,6 @@
 .ws .ws-basket .ws-line__price { flex: none; font-size: 16.25px; font-weight: 500; line-height: 1.3; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .ws .ws-basket :is(.ws-line__opt, .ws-line__offer) { margin: 0; font-size: 15px; line-height: 1.35; }
 .ws-line__foot { display: flex; align-items: center; gap: 10px; min-height: 32px; margin-top: auto; color: var(--color-text-muted); font-size: 15px; line-height: 1.3; }
-.ws-line__foot > svg { flex: none; width: 18px; height: 18px; color: var(--color-primary); }
 
 /* 32 px high to the eye, 40 px to the finger. */
 .ws .ws-basket .ws-line__stepper { display: flex; flex: none; align-items: center; height: 32px; margin-left: auto; border-radius: 10px; background: var(--color-bg-secondary); }

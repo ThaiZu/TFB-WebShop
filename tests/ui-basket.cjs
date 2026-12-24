@@ -88,6 +88,7 @@ async function giftBasket(browser, width) {
   // The free unit has its own line: « Offert » in place of the price, nothing to press.
   assert.match(await text(lines.nth(2)), /^Abricot & Rhubarbe Offert 1\/4$/);
   assert.equal(await lines.nth(2).locator('button').count(), 0);
+  assert.equal(await basket.locator('.ws-line__foot > svg').count(), 0, '« Offert » says it, no gift icon');
   assert.match(await text(lines.nth(1)), /^Abricot & Rhubarbe 6,90 € 1\/4 1$/);
   const heights = await lines.evaluateAll(all => all.map(n => n.getBoundingClientRect().height));
   assert.ok(Math.max(...heights) - Math.min(...heights) < 1, 'lines of the same height: ' + heights);
