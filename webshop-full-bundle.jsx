@@ -2562,18 +2562,6 @@ function CategoryRow({ active, sub, onSelect, onSelectSub, onBack, accent, tint,
               <span className="ws-cat__tile">{icons.all ? <img src={icons.all} alt=""/> : <svg className="ws-cat__all" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="4" y="4" width="6.5" height="6.5" rx="1.6"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.6"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.6"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.6"/></svg>}</span>
               <span className="ws-cat__lbl">{t('nav.category.all')}</span>
             </button>
-            {/* Periods first, in date order, then the categories. */}
-            {assorts.map((a) => {
-              const isOn = active === `season:${a.id}`;
-              return (
-                <button key={a.id} className={`ws-cat ws-cat--season${isOn ? ' is-active' : ''}`} {...wsTap(() => onSelect(`season:${a.id}`))} style={isOn ? activeStyle : {}}>
-                  <span className="ws-cat__tile">
-                    {a.img ? <img src={a.img} alt=""/> : null}
-                  </span>
-                  <span className="ws-cat__lbl">{a.label}</span>
-                </button>
-              );
-            })}
             {cats.map((c) => {
               const isOn = String(active) === String(c.id);
               return (
@@ -2583,6 +2571,19 @@ function CategoryRow({ active, sub, onSelect, onSelectSub, onBack, accent, tint,
                       décodage et log une erreur console par tuile et par rendu. */}
                   <span className="ws-cat__tile">{c.img ? <img src={c.img} alt=""/> : null}</span>
                   <span className="ws-cat__lbl">{tCategory(c.id, c.label)}</span>
+                </button>
+              );
+            })}
+            {/* Categories on the left, then the periods in date order. */}
+            {assorts.length > 0 && <div className="ws-cats__sep" aria-hidden="true"/>}
+            {assorts.map((a) => {
+              const isOn = active === `season:${a.id}`;
+              return (
+                <button key={a.id} className={`ws-cat ws-cat--season${isOn ? ' is-active' : ''}`} {...wsTap(() => onSelect(`season:${a.id}`))} style={isOn ? activeStyle : {}}>
+                  <span className="ws-cat__tile">
+                    {a.img ? <img src={a.img} alt=""/> : null}
+                  </span>
+                  <span className="ws-cat__lbl">{a.label}</span>
                 </button>
               );
             })}

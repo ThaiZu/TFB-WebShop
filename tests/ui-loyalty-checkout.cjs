@@ -107,8 +107,8 @@ const pageData=(items,nextCursor=null)=>({status:'available',asOf:new Date().toI
    await company.check();
    assert.equal(await note.inputValue(),'z'.repeat(251));
    assert.equal(await companies.inputValue(),'50');
-   assert.ok((await companies.boundingBox()).height>=52);
-   assert.equal(await companies.evaluate(node=>getComputedStyle(node).fontSize),'16px');
+   assert.ok((await companies.boundingBox()).height>=40);
+   assert.equal(await companies.evaluate(node=>getComputedStyle(node).fontSize),width<=760?'16px':'12.8px');
    await companies.selectOption('51');
   }
   const rewardPanel=page.getByRole('region',{name:'Odbiór nagrody',exact:true});

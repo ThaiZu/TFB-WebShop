@@ -2,6 +2,7 @@ import { readFileSync, readdirSync, existsSync } from 'node:fs';
 import { defineConfig, loadEnv } from 'vite';
 import { privacyPagesPlugin } from './scripts/privacy-pages.mjs';
 import { VitePWA } from 'vite-plugin-pwa';
+import { storefrontScale } from './storefront-scale.js';
 
 // PWA + build de production. Le JSX est pré-compilé (plus de Babel navigateur),
 // React/ReactDOM sont empaquetés (plus de CDN).
@@ -59,6 +60,7 @@ export default defineConfig(({ command, mode }) => {
 
   return {
   base,
+  css: { postcss: { plugins: [storefrontScale()] } },
   server: {
     host: '0.0.0.0',
     port: 5173,

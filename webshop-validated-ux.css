@@ -22,7 +22,7 @@
 }
 /* 4px of tile padding, then centred on the 64px picture. */
 .ws .ws-cats--subs .ws-categories-back { align-self: flex-start; margin-top: 15px; }
-@media (max-width: 760px) { .ws .ws-cats--subs .ws-subcat { width: 84px; } }
+@media (max-width: 760px) { .ws .ws-cats--subs .ws-subcat { width: 100px; } }
 
 /* Product window */
 .pdm-allergens__list { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 6px 0 0; padding: 0; list-style: none; }
@@ -83,3 +83,15 @@
 .ws .ws-nav.ws-nav--A .ws-nav__avatar, .ws .ws-nav__avatar { border-radius: 10px; }
 .ws .ws-tabbar .ws-tabbar__btn--loyalty { border-radius: 12px; }
 @media (max-width: 720px) { .ws-modal__panel--narrow > .ws-modal__close { right: 0; margin-right: 0; } }
+
+/* Storefront 20 % smaller (sizes: storefront-scale.js): one more tile per row, lower photos on phones. */
+@media (min-width: 1241px) { .ws-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
+@media (min-width: 1025px) and (max-width: 1240px) { .ws-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@media (max-width: 760px) { .ws .ws-grid .ws-card > .ws-card__photo { aspect-ratio: 5 / 4; } }
+/* iPhones zoom into the page when a focused field is under 16 px (« medium »). */
+@media (pointer: coarse), (max-width: 760px) { input:not([type=checkbox]):not([type=radio]), select, textarea { font-size: medium !important; } }
+/* Close buttons keep 40 px: the margin that cancels their height must be 40 px too (50 × 0.8). */
+@media (max-width: 720px) { .ws-modal__panel > .ws-modal__close { margin-bottom: -50px; } }
+/* Categories, then periods: everything fits on a 1440 px screen. */
+@media (min-width: 1025px) { .ws .ws-cats:not(.ws-cats--subs) { gap: 8px; } .ws .ws-cats__sep { margin: 0 2px; } }
+@media (min-width: 1700px) { .ws-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); } }

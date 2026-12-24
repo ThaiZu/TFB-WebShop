@@ -41,7 +41,7 @@ const config = { schemaVersion: 1, scope: 'atelierby', policyVersion: 'atelierby
   assert.ok(Math.abs(bannerBox.x + bannerBox.width / 2 - width / 2) < 2, 'Banner centered');
   assert.ok(bannerBox.width <= 560 && bannerBox.height < 280, 'Small initial banner');
   const bottomGap = 1000 - bannerBox.y - bannerBox.height;
-  assert.ok(bottomGap >= (width <= 1024 ? 76 : 16) && bottomGap < 100, 'Banner near bottom, above mobile navigation');
+  assert.ok(bottomGap >= (width <= 1024 ? 60 : 12) && bottomGap < 100, 'Banner near bottom, above mobile navigation');
   assert.equal(await panel.getByText(/Google Ads|Meta/).count(),0);
   assert.equal(await page.evaluate(() => window.WSConsent.get()), null);
   // A missing configuration must not solicit future analytics consent.
