@@ -1,7 +1,7 @@
 import {beginQuickOrder, quickValid, quickError, quickPhone, phoneTooShort} from './webshop-quick.js';
 import {useSuggestions, Suggestions, trackSuggestion} from './webshop-cross-sell.jsx';
 import './webshop-checkout.css';
-import {DietaryProvider, DietaryOptions, DietaryWarning, BasketDietaryWarning, AllergenMark, AllergenFilterButton, filterByAllergens, useDietary} from './webshop-dietary.jsx';
+import {DietaryProvider, DietaryOptions, DietaryWarning, BasketDietaryWarning, AllergenMark, CardAllergens, AllergenButton, AllergenWindow, useDietary} from './webshop-dietary.jsx';
 import {useGaugeOffers, PromotionGauge, PromotionProducts} from './webshop-promotion-gauge.jsx';
 import {optionKey, countForOffer, gaugeState, basketGauge, promotionSaving, offerLabel} from './webshop-promotion-gauge.js';
 import {planVoucherBasket} from './webshop-voucher-basket.js';
@@ -1835,7 +1835,6 @@ const ProductCard = React.memo(function ProductCard({ p, onAdd, onOpen, mode, ba
   const uninitialized = stock?.status === 'uninitialized';
   const stockExhausted = !uninitialized && limits.every(limit => limit === 0);
   const addDisabled = deliveryBlocked || stockExhausted || uninitialized || p.is_weighted;
-  const allergenNames = [...new Set((p.allergens || []).filter(window.resolveAllergen).map(window.labelAllergen))].join(', ');
   const allergenIds = [...new Set((p.allergens || []).map(window.resolveAllergen).filter(Boolean))];
 
   function handleCardClick() { if (!deliveryBlocked) onOpen(p); }
@@ -1900,8 +1899,7 @@ const ProductCard = React.memo(function ProductCard({ p, onAdd, onOpen, mode, ba
         {promotionLabel && !addDisabled && <div className="ws-card__promo">{promotionLabel}</div>}
         {(!Array.isArray(p.allergens) || p.allergens.some(code => !window.resolveAllergen(code)))
           && <small className="ws-card__unknown">{t('note.missing')}</small>}
-        {allergenNames && <span className="ws-card__allergens" role="img" aria-label={t('allergen.names', { names: allergenNames })}>
-          {allergenIds.map(id => <AllergenMark key={id} id={id}/>)}</span>}
+        <CardAllergens t={t} ids={allergenIds}/>
         {Array.isArray(p.allergens) && <DietaryWarning t={t} products={[p]} shownIds={allergenIds}/>}
         <div className="ws-card__meta">
           <span className="ws-card__price">{wsCurrency(price)}{p.is_weighted ? ' / kg' : ''}{hasOptions && <span className="ws-card__from"> · {t('card.fromPrice')}</span>}</span>
@@ -2686,7 +2684,7 @@ function NavbarA({ shop, mode, onMode, onSwitchShop, cartCount, date, onDate, us
       <div className="ws-nav__right">
         {window.LangChip && <window.LangChip className="ws-nav__lang" />}
         {searchToggle}
-        <AllergenFilterButton onClick={onAllergens}/>
+        <AllergenButton onClick={onAllergens}/>
         {loyaltyEnabled && <button type="button" className="ws-nav__icon ws-nav__loyalty" aria-label={t('loyaltyWallet.open')} title={activeVoucher ? `${t('loyaltyWallet.open')} · ${t('vouchers.active')}` : t('loyaltyWallet.open')} aria-haspopup="dialog" onClick={onLoyalty}>
           <LoyaltyCardIcon size={22} active={!!activeVoucher} updated={newVouchers}/>
         </button>}
@@ -2745,7 +2743,7 @@ function NavbarB({ shop, mode, onMode, onSwitchShop, cartCount, date, onDate, on
         <div className="ws-nav__right">
           {window.LangChip && <window.LangChip className="ws-nav__lang"/>}
           {searchToggle}
-          <AllergenFilterButton onClick={onAllergens}/>
+          <AllergenButton onClick={onAllergens}/>
           {loyaltyEnabled && <button type="button" className="ws-nav__icon ws-nav__loyalty" aria-label={t('loyaltyWallet.open')} title={activeVoucher ? `${t('loyaltyWallet.open')} · ${t('vouchers.active')}` : t('loyaltyWallet.open')} aria-haspopup="dialog" onClick={onLoyalty}>
             <LoyaltyCardIcon size={22} active={!!activeVoucher} updated={newVouchers}/>
           </button>}
@@ -2788,7 +2786,7 @@ function NavbarC({ shop, mode, onMode, onSwitchShop, cartCount, date, onDate, on
       <div className="ws-nav__right">
         {window.LangChip && <window.LangChip className="ws-nav__lang"/>}
           {searchToggle}
-        <AllergenFilterButton onClick={onAllergens}/>
+        <AllergenButton onClick={onAllergens}/>
         {loyaltyEnabled && <button type="button" className="ws-nav__icon ws-nav__loyalty" aria-label={t('loyaltyWallet.open')} title={activeVoucher ? `${t('loyaltyWallet.open')} · ${t('vouchers.active')}` : t('loyaltyWallet.open')} aria-haspopup="dialog" onClick={onLoyalty}>
           <LoyaltyCardIcon size={22} active={!!activeVoucher} updated={newVouchers}/>
         </button>}
@@ -6161,7 +6159,6 @@ function ShopFrame({ variant }) {
   // After a manual shop switch we may prompt the user to make it their preferred shop.
   const [prefNudge, setPrefNudge] = useState(null); // { shopId, shopName } | null
 
-  const mainScrollRef = React.useRef(null);
 
   function handleCheckout() {
     if (!basket.length || quoteState.status !== 'ready' || !quoteState.quote?.totals) return;
@@ -6349,29 +6346,7 @@ function ShopFrame({ variant }) {
     return src;
   }, [allProducts, mode, selectedSlot]);
 
-  // Allergens chosen in the « 14 allergènes » window. Kept on this page only: never stored nor sent.
-  const [allergenFilter, setAllergenFilter] = useState([]);
-  const clearAllergenFilter = React.useCallback(() => setAllergenFilter(ids => ids.length ? [] : ids), []);
-  const [productQuery, setQuery] = useState('');
-  const setProductQuery = React.useCallback(value => { clearAllergenFilter(); setQuery(value); }, [clearAllergenFilter]);
-  useEffect(clearAllergenFilter, [cat, subCat, shopId, clearAllergenFilter]);
-  useEffect(() => {
-    window.addEventListener('ws:session-ended', clearAllergenFilter);
-    window.addEventListener('pagehide', clearAllergenFilter);
-    return () => {
-      window.removeEventListener('ws:session-ended', clearAllergenFilter);
-      window.removeEventListener('pagehide', clearAllergenFilter);
-    };
-  }, [clearAllergenFilter]);
-  const filteringAllergens = allergenFilter.length > 0;
-  const allergenResults = useMemo(() => filterByAllergens(slotFiltered, allergenFilter), [slotFiltered, allergenFilter]);
-  const applyAllergenFilter = ids => {
-    setQuery(''); setMobileSearchOpen(false);
-    setAllergenFilter(ids);
-    setAllergensOpen(false);
-    mainScrollRef.current?.scrollTo({ top: 0 });
-    document.querySelector('.ws-nav__allergens-btn')?.focus({ preventScroll: true });
-  };
+  const [productQuery, setProductQuery] = useState('');
   const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
   const searchingProducts = /[\p{L}\p{N}]/u.test(productQuery);
   const searchResults = useMemo(() => {
@@ -6488,21 +6463,21 @@ function ShopFrame({ variant }) {
     return !!c && (c.subs || []).length >= 1;
   }, [navCats]);
   const selectCat = React.useCallback((cid) => {
-    clearAllergenFilter(); setCat(cid); setSubCat(null);
+    setCat(cid); setSubCat(null);
     // Entrer au niveau sous-catégories = étape d'historique ; une catégorie
     // sans aucune sous-catégorie peuplée filtre sans changer de niveau.
     syncCatUrl(cid, null, cid !== 'all' && catHasSubLevel(cid));
-  }, [syncCatUrl, catHasSubLevel, clearAllergenFilter]);
+  }, [syncCatUrl, catHasSubLevel]);
   const catRef = React.useRef({}); catRef.current = { cat, subCat };
   const cartStepRef = React.useRef(false); // the phone basket has its own history step
   const backToCats = React.useCallback(() => {
-    clearAllergenFilter(); setCat('home'); setSubCat(null);
+    setCat('home'); setSubCat(null);
     syncCatUrl('home', null, true);       // sortie de niveau = étape d'historique
-  }, [syncCatUrl, clearAllergenFilter]);
+  }, [syncCatUrl]);
   const selectSub = React.useCallback((sid) => {
-    clearAllergenFilter(); setSubCat(sid);
+    setSubCat(sid);
     syncCatUrl(cat, sid, false);         // même niveau : pas d'étape
-  }, [syncCatUrl, cat, clearAllergenFilter]);
+  }, [syncCatUrl, cat]);
   React.useEffect(() => {
     // Retour navigateur : mêmes étapes que la touche de retour, l'état suit
     // l'URL de l'étape sur laquelle on retombe.
@@ -7132,7 +7107,7 @@ function ShopFrame({ variant }) {
               </div>{allowOfficeLinking && <button type="button" className="ws-office-manage" onClick={() => setOfficeAccessOpen(true)}><img className={hasOfficeMembership ? 'is-linked' : undefined} src={hasOfficeMembership ? linkedOfficeIcon : noLinkedOfficeIcon} alt="" aria-hidden="true"/><span>{t('officeAccess.manage')}</span></button>}
             </div>) : null;
   return (
-    <DietaryProvider shopId={shopId} clientId={user?.id} products={allProducts} filter={allergenFilter}>
+    <DietaryProvider shopId={shopId} clientId={user?.id} products={allProducts}>
     <div className={`ws ws--${variant}${hidePrices ? ' ws-noprice' : ''}`} data-mode={mode}>
       {invitationDialog}
       <Nav productSearch={<ProductSearchField query={productQuery} onChange={setProductQuery} disabled={accountOpen}/>}
@@ -7158,7 +7133,7 @@ function ShopFrame({ variant }) {
 
 
       <div className="ws-body">
-        <main className="ws-main" ref={mainScrollRef}>
+        <main className="ws-main">
           {variant === 'C' && (
             <div className="ws-hero" style={{ '--shop-accent': shop.accent }}>
               <div className="ws-hero__copy">
@@ -7207,7 +7182,7 @@ function ShopFrame({ variant }) {
             {searchResults.length ? t('productSearch.results', { count: searchResults.length }) : t('productSearch.empty')}
           </p>}
           <div className="ws-grid" aria-busy={catalogueLoading}>
-            {cat === 'home' && !searchingProducts && !filteringAllergens && !hideOfficePeriods && navCats.length > 0 && seasonChips.map(period => (
+            {cat === 'home' && !searchingProducts && !hideOfficePeriods && navCats.length > 0 && seasonChips.map(period => (
               <button key={'season:' + period.id} type="button" className="ws-card ws-category-card ws-category-card--season"
                 onClick={() => selectCat('season:' + period.id)}>
                 <span className="ws-card__photo">
@@ -7217,7 +7192,7 @@ function ShopFrame({ variant }) {
                   {period.end && <small className="ws-category-card__until">{t('season.until', { date: new Date(period.end + 'T12:00:00').toLocaleDateString(wsLocale(), { day: 'numeric', month: 'long' }) })}</small>}</span>
               </button>
             ))}
-            {cat === 'home' && !searchingProducts && !filteringAllergens ? navCats.map((category, index) => (
+            {cat === 'home' && !searchingProducts ? navCats.map((category, index) => (
               <button key={category.id} type="button" className="ws-card ws-category-card"
                 onClick={() => selectCat(category.id)}>
                 <span className="ws-card__photo">
@@ -7226,16 +7201,12 @@ function ShopFrame({ variant }) {
                 </span>
                 <span className="ws-card__body"><span className="ws-card__name">{window.WSI18n.tCategory(category.id, category.label)}</span></span>
               </button>
-            )) : (filteringAllergens ? allergenResults.matches : searchingProducts ? searchResults : products).map((p, index) => {
+            )) : (searchingProducts ? searchResults : products).map((p, index) => {
               const bqty = Number(cartShopId) === Number(shopId) && sameShoppingContext(cartContext, browseContext) ? basketProductUnits(basket, p.id) : 0;
               const stock = p.availability;
               return <ProductCard key={p.id} p={p} imagePriority={index < 4} onAdd={handleAdd} onOpen={openProductDetail} mode={mode} basketQty={bqty} stock={stock} promotionLabel={promotionLabels.get(Number(p.id))} platsBadge={mode === 'delivery' && selectedSlot === 'soir' && p.cat === 'plats'}/>;
             })}
           </div>
-          {filteringAllergens && !catalogueLoading && <div className="ws-allergen-note" role="status" data-private="" data-clarity-mask="true">
-            {!allergenResults.matches.length && <p>{t('productSearch.empty')}</p>}
-            {allergenResults.unknown > 0 && <p>{t('allergen.filterUnknown', { count: allergenResults.unknown })}</p>}
-          </div>}
           <CookieConsent />
         </main>
 
@@ -7339,8 +7310,7 @@ function ShopFrame({ variant }) {
         promotionPreviewPending={Number(detailPromotionPreview.productId) === Number(detailProduct?.id) && detailPromotionPreview.status === 'loading'}
         optionsLoading={Number(detailOptionsState.productId) === Number(detailProduct?.id) && ((canLoadDetailMenus && !currentDetailMenus) || !detailOptionsState.promotionsReady || detailOptionsState.personalizationReady===false)}
         stock={detailProduct ? allProducts.find(p => p.id === detailProduct.id)?.availability : null} basketUnits={detailProduct && Number(cartShopId) === Number(shopId) && sameShoppingContext(cartContext, browseContext) ? basketProductUnits(basket, detailProduct.id) : 0}/>
-      {window.AllergensModal && <window.AllergensModal open={allergensOpen} onClose={closeAllergens} value={allergenFilter}
-        countFor={ids => filterByAllergens(slotFiltered, ids).matches.length} onApply={applyAllergenFilter}/>}
+      <AllergenWindow open={allergensOpen} onClose={closeAllergens}/>
       <CheckoutWizard quickEnabled={quickEnabled} orderNote={orderNote} setOrderNote={setOrderNote} open={checkoutOpen} onClose={() => setCheckoutOpen(false)} shop={cartShop} mode={mode} basket={orderBasket} quoteState={quoteState} user={user} onLogin={(tab, slot = null) => { setAuthInitialTab(tab === 'register' ? 'register' : 'login'); setAuthCheckout({slot}); setAuthOpen(true); }} onPlaced={handlePlaced} onQuoteChanged={() => setQuoteRevision(value => value + 1)}
         voucherInput={voucherInput} setVoucherInput={setVoucherInput}
         voucherApplied={voucherApplied} setVoucherApplied={setVoucherApplied}

@@ -323,13 +323,13 @@
   }
 
   // ---------------------------------------------------------------------
-  // <AllergensModal open onClose value countFor onApply />
-  // The 14 allergens; choosing some shows the products that contain them.
+  // <AllergensModal open onClose value onApply />
+  // The 14 allergens; the chosen ones stand out on the products.
   // ---------------------------------------------------------------------
-  function AllergensModal({ open, onClose, value, countFor, onApply }) {
+  function AllergensModal({ open, onClose, value, onApply }) {
     useLangTick();
     const [chosen, setChosen] = React.useState(value);
-    // Reopening starts again from the active filter, not from choices abandoned earlier.
+    // Reopening starts again from the highlighted allergens, not from choices abandoned earlier.
     React.useLayoutEffect(() => { if (open) setChosen(value); }, [open, value]);
     const dialogRef = useRef(null);
 
@@ -346,7 +346,6 @@
     }, [open, onClose]);
 
     if (!open) return null;
-    const count = chosen.length ? countFor(chosen) : 0;
 
     return (
       <div
@@ -365,7 +364,7 @@
                 {tRichAl('allergen.title', 'Les __14 allergènes__ majeurs')}
               </h2>
               <p className="al-modal__lede">
-                {t('allergen.lede', 'Voir les produits qui contiennent :')}
+                {t('allergen.lede', 'À repérer sur les produits :')}
               </p>
             </div>
             <button type="button" className="al-modal__close" aria-label={t('common.close', 'Fermer')} onClick={onClose}>
@@ -393,13 +392,9 @@
           </footer>
           <div className="al-actions">
             <button type="button" disabled={!chosen.length && !value.length}
-              onClick={() => value.length ? onApply([]) : setChosen([])}>{t('allergen.filterClear', 'Effacer')}</button>
-            <button type="button" className="al-actions__go" disabled={!count} onClick={() => onApply(chosen)} aria-live="polite">
-              {!chosen.length ? t('allergen.filterPick', 'Choisissez un allergène')
-                : !count ? t('productSearch.empty', 'Aucun produit trouvé.')
-                : (count === 1 ? t('allergen.filterShowOne', 'Voir le produit')
-                  : t('allergen.filterShow', 'Voir les {count} produits').replace('{count}', count))}
-            </button>
+              onClick={() => value.length ? onApply([]) : setChosen([])}>{t('allergen.clear', 'Effacer')}</button>
+            <button type="button" className="al-actions__go" disabled={!chosen.length && !value.length}
+              onClick={() => onApply(chosen)}>{t('ui.validate', 'Valider')}</button>
           </div>
         </div>
       </div>

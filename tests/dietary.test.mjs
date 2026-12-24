@@ -15,7 +15,7 @@ runInNewContext(transformSync(source, {loader:'jsx', format:'cjs'}).code, {
   window, module, React:{...React,useContext:()=>state}
 });
 const state = {
-  selected:['eggs','sulphites'],
+  selected:['eggs','sulphites'], highlighted:['eggs','sulphites'],
   byId:new Map([
     ['1',{allergens:[],bundleOffer:{id:5,items:[{productId:2},{productId:3}]}}],
     ['2',{allergens:['eggs','egg','milk']}],
@@ -61,6 +61,16 @@ test('no text for an allergen whose icon is shown, but other products still warn
   assert.match(html,/Sulfites/);
   const alone=renderToStaticMarkup(React.createElement(module.exports.DietaryWarning,{t,products:[{allergens:['eggs']}],shownIds:['eggs']}));
   assert.equal(alone,'');
+});
+test('an allergen chosen in the 14 allergens window shows its icon, without the incomplete data sentence',()=>{
+  const {selected}=state;
+  state.selected=[];
+  try {
+    const html=render([{productId:2},{productId:4}]);
+    assert.match(html,/aria-label="[^"]*Œufs/);
+    assert.doesNotMatch(html,/diet.check/);
+    assert.equal(render([{productId:4}]),'');
+  } finally { state.selected=selected; }
 });
 test('dietary reminders and privacy notice are translated in all storefront languages',()=>{
   for (const lang of ['fr','nl','pl']) {

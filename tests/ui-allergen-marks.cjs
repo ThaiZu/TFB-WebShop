@@ -1,4 +1,4 @@
-// Allergen filter: choose in the « 14 allergens » window, see the products that contain them.
+// « 14 allergens » window: the chosen icons stand out on the products, and every product stays listed.
 const {chromium} = require('playwright');
 const assert = require('node:assert/strict');
 const serveBuild = require('./helpers/static-build.cjs');
@@ -37,59 +37,95 @@ async function run(browser, width) {
     const cookie = page.getByRole('button',{name:'Compris',exact:true});
     await cookie.click();
     await page.locator('.ws-category-card').first().waitFor();
+    const all = ['Brioche','Unknown','Plain','Unmapped','Sesame bread'];
+    const marks = page.locator('.ws-card .ws-allergen-mark.is-selected');
+    await page.locator('.ws-cats button',{hasText:'Bread'}).first().click();
+    await page.waitForFunction(() => document.querySelectorAll('.ws-card:not(.ws-category-card)').length === 5);
+    const listed = (await names()).sort();
+    assert.deepEqual(listed, [...all].sort());
     await button.click();
     assert.equal(await page.locator('.al-card').count(), 14);
     assert.ok(await show.isDisabled() && await clear.isDisabled());
-    await tile('Lupin').click();
-    assert.ok(await show.isDisabled(), 'no product contains it');
-    await tile('Lupin').click();
     await tile('Sésame').click();
-    assert.equal((await show.innerText()).trim(), 'Voir le produit');
     await tile('Lait').click();
-    assert.equal((await show.innerText()).trim(), 'Voir les 2 produits');
+    assert.equal((await show.innerText()).trim(), 'Valider');
     assert.ok(await page.locator('.al-modal__panel').evaluate(n => n.scrollWidth <= n.clientWidth + 1));
     const before = sent.length;
     await show.click();
     await page.locator('.al-modal').waitFor({state:'detached'});
-    assert.deepEqual(await names(), ['Brioche','Sesame bread'], 'at least one chosen allergen');
-    assert.equal(await page.locator('.ws-allergen-mark.is-selected').count(), 2);
+    assert.deepEqual((await names()).sort(), listed, 'no product is hidden');
+    assert.equal(await marks.count(), 2);
+    assert.match(await page.locator('.ws-card', {hasText:'Brioche'}).locator('.ws-card__allergens').getAttribute('aria-label'), /^Contient Lait\. Allergènes/);
+    assert.equal(await page.locator('.ws-diet-alert').count(), 0, 'icons only, no text');
     assert.equal(await button.locator('svg').count(), 2);
     assert.match(await button.getAttribute('aria-label'), /Sésame, Lait/);
-    assert.match(await page.locator('.ws-allergen-note').innerText(), /: 2$/, 'missing and unmapped data are counted');
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'no page overflow');
-    // Choices abandoned with the cross do not change the filter.
+    // An allergen that no product contains changes nothing in the list either.
     await button.click();
-    assert.equal(await page.locator('.al-card[aria-pressed=true]').count(), 2);
+    await tile('Lupin').click();
+    await show.click();
+    assert.deepEqual((await names()).sort(), listed);
+    assert.equal(await marks.count(), 2);
+    // Choices abandoned with the cross are forgotten.
+    await button.click();
+    assert.equal(await page.locator('.al-card[aria-pressed=true]').count(), 3);
     await tile('Lait').click();
     await page.locator('.al-modal__close').click();
-    assert.equal((await names()).length, 2);
+    assert.equal(await marks.count(), 2);
+    // The choice stays from one category to the next and during a search.
+    await page.evaluate(() => { history.pushState({}, '', '?shop=2'); dispatchEvent(new PopStateEvent('popstate')); });
+    await page.locator('.ws-category-card').first().waitFor();
+    await page.locator('.ws-cats button',{hasText:'Bread'}).first().click();
+    await marks.nth(1).waitFor();
+    if (width < 1024) await page.locator('.ws-product-search-toggle').click();
+    const search = page.locator('input[type=search]:visible').first();
+    await search.fill('Sesame');
+    await page.waitForFunction(() => document.querySelectorAll('.ws-card').length === 1);
+    assert.equal(await marks.count(), 1);
     await button.click();
-    assert.equal(await page.locator('.al-card[aria-pressed=true]').count(), 2);
+    await tile('Gluten').click();
+    await show.click();
+    assert.deepEqual(await names(), ['Sesame bread'], 'the search stays as it was');
+    await search.fill('');
+    await marks.nth(1).waitFor();
+    // A choice in the product sheet is the same highlight: the basket shows it, « Effacer » switches it off.
+    const openBrioche = () => page.locator('.ws-card', {hasText:'Brioche'}).locator('.ws-add').click();
+    const sheet = page.locator('.pdm-scroll .ws-diet');
+    await openBrioche();
+    await sheet.locator('summary').click();
+    await sheet.locator('.ws-diet__options > label input').last().check();
+    await sheet.getByLabel('Œufs', {exact:true}).check();
+    await page.locator('.pdm-cta').click();
+    await page.locator('.pdm-cta').waitFor({state:'detached'});
+    if (width < 1024) await page.locator('.ws-tabbar__btn--cart').click();
+    const line = page.locator('.ws-basket:visible .ws-line');
+    assert.match(await line.locator('.ws-diet-alert__icons').getAttribute('aria-label'), /Contient Œufs, Lait/);
+    assert.doesNotMatch(await line.innerText(), /Lait|Œufs/, 'icon only, no text');
+    if (width < 1024) await page.locator('.ws-drawer__close:visible').first().click();
+    await button.click();
+    assert.equal(await tile('Œufs').getAttribute('aria-pressed'), 'true');
     await clear.click();
     await page.locator('.al-modal').waitFor({state:'detached'});
-    await page.locator('.ws-category-card').first().waitFor();
+    assert.equal(await marks.count(), 0);
     assert.equal(await page.locator('.ws-nav__allergens-btn.is-on').count(), 0);
-    // A category, a search, the end of the session: each one ends the filter.
-    const filter = async () => { await button.click(); await tile('Sésame').click(); await show.click(); await page.locator('.ws-nav__allergens-btn.is-on').waitFor(); };
-    await filter();
-    await page.locator('.ws-cats button',{hasText:'Bread'}).first().click();
-    await page.waitForFunction(() => document.querySelectorAll('.ws-card:not(.ws-category-card)').length === 5);
-    assert.equal(await page.locator('.ws-nav__allergens-btn.is-on').count(), 0);
-    await filter();
-    if (width < 1024) await page.locator('.ws-product-search-toggle').click();
-    await page.locator('input[type=search]:visible').first().fill('Plain');
-    await page.waitForFunction(() => document.querySelectorAll('.ws-card').length === 1);
-    assert.deepEqual(await names(), ['Plain']);
-    await filter();
-    assert.deepEqual(await names(), ['Sesame bread']);
+    // The end of the session forgets the choice.
+    await button.click(); await tile('Sésame').click(); await show.click();
+    await page.locator('.ws-nav__allergens-btn.is-on').waitFor();
     await page.evaluate(() => window.dispatchEvent(new Event('ws:session-ended')));
     await page.waitForFunction(() => !document.querySelector('.ws-nav__allergens-btn.is-on'));
+    // A choice not confirmed when the session ends is forgotten with the window.
+    await button.click(); await tile('Sésame').click();
+    await page.evaluate(() => window.dispatchEvent(new Event('ws:session-ended')));
+    await page.locator('.al-modal').waitFor({state:'detached'});
+    await button.click();
+    assert.equal(await page.locator('.al-card[aria-pressed=true]').count(), 0);
+    await page.locator('.al-modal__close').click();
     const stored = await page.evaluate(() => JSON.stringify([localStorage,sessionStorage,document.cookie,location.href,window.dataLayer]));
     assert.doesNotMatch(stored, /sesame|sésame|allerg/i, 'never stored');
     assert.doesNotMatch(JSON.stringify(sent.slice(before)), /sesame|sésame|allerg/i, 'never sent');
     assert.deepEqual(errors, []);
-    console.log('PASS allergen filter', width);
-  } catch (e) { console.error(errors); await page.screenshot({path:`/tmp/ws-allergen-filter-${width}.png`}); throw e; }
+    console.log('PASS allergen marks', width);
+  } catch (e) { console.error(errors); await page.screenshot({path:`/tmp/ws-allergen-marks-${width}.png`}); throw e; }
   finally { await context.close(); }
 }
 (async () => {

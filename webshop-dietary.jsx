@@ -4,23 +4,17 @@ import './webshop-dietary.css';
 const empty = {pregnant: false, allergies: false, selected: []};
 const DietaryContext = React.createContext(null);
 
-// Allergen filter of the catalogue: products that contain at least one of the chosen allergens.
-// Products without (complete) allergen data are counted apart, never presented as free of them.
-export function filterByAllergens(products, ids) {
-  const matches = [];
-  let unknown = 0;
-  for (const product of products) {
-    const codes = Array.isArray(product.allergens) ? product.allergens.map(window.resolveAllergen) : [null];
-    if (codes.some(id => id && ids.includes(id))) matches.push(product);
-    else if (codes.some(id => !id)) unknown += 1;
-  }
-  return {matches, unknown};
-}
-
-const noFilter = [];
-export function DietaryProvider({shopId, clientId, products, filter = noFilter, children}) {
+export function DietaryProvider({shopId, clientId, products, children}) {
   const [preferences, set] = React.useState(empty);
-  const clear = React.useCallback(() => set(empty), []);
+  // Allergens chosen in the « 14 allergens » window. They only highlight icons: every product stays listed.
+  const [marked, setMarked] = React.useState([]);
+  const clear = React.useCallback(() => { set(empty); setMarked([]); }, []);
+  // The window shows both choices, so what is unticked there is unticked in the product sheet too.
+  const mark = React.useCallback(ids => {
+    setMarked(ids);
+    set(current => ({...current, selected: current.selected.filter(id => ids.includes(id))}));
+  }, []);
+  const unmark = React.useCallback(ids => setMarked(current => current.filter(id => !ids.includes(id))), []);
   const previousClient = React.useRef(clientId);
   React.useLayoutEffect(() => {
     // Preserve a guest's choices while logging in to finish checkout.
@@ -40,7 +34,8 @@ export function DietaryProvider({shopId, clientId, products, filter = noFilter, 
     };
   }, [clear]);
   const byId = React.useMemo(() => new Map(products.map(p => [String(p.id), p])), [products]);
-  const value = React.useMemo(() => ({...preferences, filter, set, clear, byId}), [preferences, filter, clear, byId]);
+  const value = React.useMemo(() => ({...preferences, highlighted: [...new Set([...marked, ...preferences.selected])],
+    set, mark, unmark, clear, byId}), [preferences, marked, mark, unmark, clear, byId]);
   return <DietaryContext.Provider value={value}>{children}</DietaryContext.Provider>;
 }
 
@@ -50,9 +45,10 @@ export function useDietary() {
 
 // `allergiesOnly`: the product has its own pregnancy checkbox, sent to the shop with the order.
 export function DietaryOptions({t, allergiesOnly = false}) {
-  const {pregnant, allergies, selected, clear, set} = useDietary();
+  const {pregnant, allergies, selected, clear, set, unmark} = useDietary();
   const active = pregnant || allergies;
   function toggle(id) {
+    if (selected.includes(id)) unmark([id]);
     set(current => ({...current, selected: current.selected.includes(id)
       ? current.selected.filter(item => item !== id) : [...current.selected, id]}));
   }
@@ -64,7 +60,7 @@ export function DietaryOptions({t, allergiesOnly = false}) {
         onChange={() => set(current => ({...current, pregnant:!current.pregnant}))}/>
         <span><strong>{t('pregnancy.check')}</strong><small>{t('diet.pregnancyHint')}</small></span></label>}
       <label className="pdm-pregnancy"><input type="checkbox" autoComplete="off" checked={allergies}
-        onChange={() => set(current => ({...current, allergies:!current.allergies, selected:[]}))}/>
+        onChange={() => { unmark(selected); set(current => ({...current, allergies:!current.allergies, selected:[]})); }}/>
         <span><strong>{t('diet.allergies')}</strong></span></label>
       {allergies && <fieldset aria-label={t('diet.choose')}>
         <div className="ws-diet__choices">
@@ -80,23 +76,54 @@ export function DietaryOptions({t, allergiesOnly = false}) {
   </details>;
 }
 
-// Top-bar button: the wheat ear, or the icons of the allergens being filtered.
-export function AllergenFilterButton({onClick}) {
-  const {filter} = useDietary();
-  return window.AllergenNavButton ? <window.AllergenNavButton onClick={onClick} selected={filter}/> : null;
+// Top-bar button: the wheat ear, or the icons of the allergens being highlighted.
+export function AllergenButton({onClick}) {
+  const {highlighted} = useDietary();
+  return window.AllergenNavButton ? <window.AllergenNavButton onClick={onClick} selected={highlighted}/> : null;
+}
+
+// The « 14 allergens » window.
+export function AllergenWindow({open, onClose}) {
+  const {highlighted, mark} = useDietary();
+  React.useEffect(() => {
+    // A choice not confirmed yet is forgotten with the session.
+    window.addEventListener('ws:session-ended', onClose);
+    window.addEventListener('pagehide', onClose);
+    return () => {
+      window.removeEventListener('ws:session-ended', onClose);
+      window.removeEventListener('pagehide', onClose);
+    };
+  }, [onClose]);
+  function apply(ids) {
+    mark(ids);
+    onClose();
+    document.querySelector('.ws-nav__allergens-btn')?.focus({preventScroll: true});
+  }
+  return window.AllergensModal ? <window.AllergensModal open={open} onClose={onClose} value={highlighted} onApply={apply}/> : null;
 }
 
 // An allergen icon, highlighted when the customer has selected this allergen.
 export function AllergenMark({id}) {
-  const {selected, filter} = useDietary();
-  return <span className={'ws-allergen-mark' + (selected.includes(id) || filter.includes(id) ? ' is-selected' : '')}><window.AllergenIcon name={id} size={18}/></span>;
+  const {highlighted} = useDietary();
+  return <span className={'ws-allergen-mark' + (highlighted.includes(id) ? ' is-selected' : '')}><window.AllergenIcon name={id} size={18}/></span>;
+}
+
+// The allergen icons of a product card. Screen readers also hear which chosen allergens it contains.
+export function CardAllergens({t, ids}) {
+  const {highlighted} = useDietary();
+  if (!ids.length) return null;
+  const names = list => list.map(window.labelAllergen).join(', ');
+  const hits = ids.filter(id => highlighted.includes(id));
+  return <span className="ws-card__allergens" role="img"
+    aria-label={(hits.length ? t('diet.contains', {names: names(hits)}) + '. ' : '') + t('allergen.names', {names: names(ids)})}>
+    {ids.map(id => <AllergenMark key={id} id={id}/>)}</span>;
 }
 
 // `shownIds`: allergens whose icon is already displayed, highlighted, next to this warning.
 // Aggregate known warnings even if a different component of the order lacks data.
 export function DietaryWarning({t, products, extraIds = [], incomplete = false, shownIds = [], iconsOnly = false}) {
-  const {selected, byId} = useDietary();
-  if (!selected.length) return null;
+  const {selected, highlighted, byId} = useDietary();
+  if (!highlighted.length) return null;
   const hits = new Set();
   let missing = incomplete;
   for (const product of [...products, ...extraIds.map(id => byId.get(String(id)))]) {
@@ -104,9 +131,11 @@ export function DietaryWarning({t, products, extraIds = [], incomplete = false, 
     for (const code of product.allergens) {
       const id = window.resolveAllergen(code);
       if (!id) missing = true;
-      else if (selected.includes(id) && !shownIds.includes(id)) hits.add(id);
+      else if (highlighted.includes(id) && !shownIds.includes(id)) hits.add(id);
     }
   }
+  // Only a customer who declared an allergy in the product sheet reads that data is incomplete.
+  missing = missing && selected.length > 0;
   if (!hits.size && !missing) return null;
   return <span className="ws-diet-alert" data-private="" data-clarity-mask="true">
     {hits.size > 0 && (iconsOnly
@@ -118,8 +147,8 @@ export function DietaryWarning({t, products, extraIds = [], incomplete = false, 
 }
 
 export function BasketDietaryWarning({t, lines}) {
-  const {selected, byId} = useDietary();
-  if (!selected.length) return null;
+  const {highlighted, byId} = useDietary();
+  if (!highlighted.length) return null;
   const products = new Set();
   let incomplete = false;
   for (const line of lines) {
