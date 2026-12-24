@@ -11,6 +11,7 @@ import { productInformation } from './webshop-product-information.js';
 import { pregnancyOptionApplies, orderNoteRoom, orderNoteWithPregnancy } from './webshop-pregnancy-option.js';
 import { orderLines, saveOrderLines } from './webshop-order-lines.js';
 import { splitPortion, freeUnits, reductionsOnLines, shortAddress } from './webshop-basket-lines.js';
+import { useBasketGlide } from './webshop-basket-glide.js';
 import { linesUnavailableOn, basketDayMessage } from './webshop-basket-day.js';
 import './webshop-product-search.css';
 import {ShopPhoto} from './webshop-shop-photo.jsx';
@@ -2187,8 +2188,11 @@ function Basket({ drawer, hidePrices, contextLabel, officeName, shop, mode, bask
   const subtotal = T.sousTotal - (promotionOnLines ? T.remise : 0);
   const total = T.total;
   const empty = basket.length === 0;
+  // On a computer the basket stays beside the products: it scrolls to each new one.
+  const box = React.useRef(null);
+  useBasketGlide(box, displayRows.map((row) => row.key), quoteState.status, !drawer);
   return (
-    <aside className="ws-basket">
+    <aside className="ws-basket" ref={box}>
       {!drawer && <div className="ws-basket__head">
         {onClose && <button className="ws-basket__back" onClick={onClose}><Pict d={ICONS.back} s={11}/> {t('cart.back')}</button>}
         <span className="ws-basket__title">{t('cart.title')}</span>
@@ -2238,7 +2242,7 @@ function Basket({ drawer, hidePrices, contextLabel, officeName, shop, mode, bask
                 </span>
               </label></CommentLink></React.Fragment>
           ));
-          return <React.Fragment key={row.key}><div className={`ws-line${groupedPromotion ? ' ws-line--promotion' : ''}`}>
+          return <React.Fragment key={row.key}><div className={`ws-line${groupedPromotion ? ' ws-line--promotion' : ''}`} data-row={row.key}>
             {photo}
             <div className="ws-line__body">
               <div className="ws-line__head">

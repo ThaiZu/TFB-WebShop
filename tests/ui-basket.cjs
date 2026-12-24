@@ -27,8 +27,8 @@ function quote(body, kind) {
     promotion_suggestions:[], ...extra};
 }
 
-async function open(browser, width, kind, lines, office) {
-  const context = await browser.newContext({viewport:{width,height:900},isMobile:width<600,hasTouch:width<600,serviceWorkers:'block'});
+async function open(browser, width, kind, lines, office, more) {
+  const context = await browser.newContext({...more,viewport:{width,height:900},isMobile:width<600,hasTouch:width<600,serviceWorkers:'block'});
   const page = await context.newPage(), errors = [];
   page.setDefaultTimeout(8000); page.on('pageerror', e => errors.push(e.message));
   await context.addInitScript(([lines, office]) => {
@@ -185,12 +185,61 @@ async function sessionEnds(browser, width) {
   await done();
 }
 
+// A product added from the catalogue goes under the last line, out of sight in a long basket: the basket scrolls to it.
+async function glide(browser, width) {
+  if (width < 1024) return; // on a phone the basket is closed while the customer adds products
+  const long = () => [1,2,3,1,2,3,1,2,3,1].map((id, i) => line(id, products[id-1].name, 1, {line:'k'+i}));
+  const start = async more => {
+    const opened = await open(browser, width, 'none', long(), null, more), {page, basket} = opened;
+    await page.locator('.ws-card').first().waitFor();
+    if (!await page.locator('.ws-card .ws-add').count()) await page.locator('.ws-category-card').first().click();
+    const add = async index => {
+      const count = await basket.locator('.ws-line').count();
+      await page.locator('.ws-card .ws-add').nth(index).click();
+      const confirm = page.locator('.pdm-cta');
+      if (await confirm.count()) { await confirm.click(); await confirm.waitFor({state:'detached'}); }
+      await basket.locator('.ws-line').nth(count).waitFor({state:'attached'});
+    };
+    const top = () => basket.evaluate(n => n.scrollTop);
+    // Pixels of the last line under the total, or above the top of the basket.
+    const hidden = () => basket.evaluate(n => { const l = [...n.querySelectorAll('.ws-line')].pop().getBoundingClientRect();
+      return Math.max(0, l.bottom - n.querySelector('.ws-basket__dock').getBoundingClientRect().top, n.getBoundingClientRect().top - l.top); });
+    const still = async () => { let last = -1, now = await top(); while (now !== last) { await page.waitForTimeout(250); last = now; now = await top(); } return now; };
+    return {...opened, add, top, hidden, still};
+  };
+  let {page, basket, add, top, hidden, still, shot, done} = await start();
+  assert.equal(await still(), 0, 'a restored basket stays at its top');
+  assert.ok(await hidden() > 0, 'the basket of the test is longer than the screen');
+  await basket.evaluate(n => { window.steps = [n.scrollTop]; const see = () => { window.steps.push(n.scrollTop); requestAnimationFrame(see); }; see(); });
+  await add(0); await page.waitForTimeout(250); await add(1);
+  const first = await still(); await shot('defile');
+  assert.ok(await hidden() < 1, 'the new product is in view above the total');
+  const steps = await page.evaluate(() => window.steps), moves = steps.slice(1).map((n, i) => n - steps[i]);
+  assert.ok(Math.min(...moves) >= 0, 'a second product does not send the basket back');
+  assert.ok(Math.max(...moves) < 40, 'it scrolls, it does not jump: ' + Math.max(...moves));
+  await add(2); assert.ok(await still() > first && await hidden() < 1, 'each new product starts it again');
+  // The hand of the customer wins, until the next product.
+  await basket.evaluate(n => { n.scrollTop = 0; }); await add(0); await page.waitForTimeout(150);
+  await basket.hover({position:{x:20,y:20}}); await page.mouse.wheel(0, -2000); await page.waitForTimeout(100);
+  const held = await top(); await page.waitForTimeout(500);
+  assert.equal(await top(), held, 'the wheel stops it'); assert.ok(await hidden() > 0);
+  // One more of a product already in the basket is not a new product.
+  await basket.evaluate(n => { n.scrollTop = 0; }); await basket.locator('.ws-line').first().getByRole('button',{name:'Ajouter un'}).click();
+  await page.waitForTimeout(600); assert.equal(await top(), 0, 'a new quantity does not move the basket');
+  await add(1); await still(); assert.ok(await hidden() < 1, 'the next product starts it again');
+  await done();
+  // Without animations the product is in view at once.
+  ({page, add, hidden, done} = await start({reducedMotion:'reduce'}));
+  await add(0); await page.waitForTimeout(60); assert.ok(await hidden() < 1, 'no animation: in view at once');
+  await done();
+}
+
 (async () => {
   const browser = await chromium.launch({headless:true,args:['--no-sandbox']});
   try {
     await Promise.all([1440, 390].map(async width => {
-      for (const run of [giftBasket, giftQuantities, reductions, otherLines, delivery, sessionEnds]) await run(browser, width).catch(error => { error.message = `${run.name} ${width}px: ${error.message}`; throw error; });
+      for (const run of [giftBasket, giftQuantities, reductions, otherLines, delivery, sessionEnds, glide]) await run(browser, width).catch(error => { error.message = `${run.name} ${width}px: ${error.message}`; throw error; });
     }));
-    console.log('PASS basket: pickup button, photos, free units, bin, reductions, menus, total beside the button');
+    console.log('PASS basket: pickup button, photos, free units, bin, reductions, menus, total beside the button, scroll to a new product');
   } finally { await browser.close(); }
 })().catch(error => { console.error(error); process.exitCode = 1; });
