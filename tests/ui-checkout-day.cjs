@@ -81,12 +81,10 @@ async function lostOrder(browser) {
 (async()=>{
   const browser = await launch();
   try {
-    const results = await Promise.allSettled([
-      ...[390,1440].flatMap(width=>[[11],[11,14]].map(ids=>dayInCheckout(browser,width,ids))),
-      shopInHeader(browser), lostOrder(browser),
-    ]);
-    const failed = results.filter(result=>result.status==='rejected');
-    failed.forEach(result=>console.error(result.reason));
-    if (failed.length) process.exitCode = 1;
+    // Three pages at a time: six at once starve each other on a busy machine.
+    for (const group of [
+      [()=>dayInCheckout(browser,390,[11]),()=>dayInCheckout(browser,390,[11,14]),()=>shopInHeader(browser)],
+      [()=>dayInCheckout(browser,1440,[11]),()=>dayInCheckout(browser,1440,[11,14]),()=>lostOrder(browser)],
+    ]) await Promise.all(group.map(start=>start()));
   } finally { await browser.close(); }
-})();
+})().catch(error=>{console.error(error);process.exitCode=1;});
