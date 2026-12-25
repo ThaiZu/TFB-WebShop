@@ -115,7 +115,7 @@ async function shop(browser, {width,lang='fr',enabled=true,recommend=false,lost=
     await page.locator('.al-modal').waitFor({state:'detached'});
   };
   const add = async note => {
-    await page.locator('.ws-card .ws-add').first().click();
+    await page.locator('.ws-card .ws-card__name').first().click();
     if (note) {
       await page.locator('.pdm-fold').filter({has:page.locator('.pdm-note')}).locator('summary').click();
       await page.locator('.pdm-note').fill(note);

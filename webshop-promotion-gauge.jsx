@@ -2,10 +2,11 @@ import './webshop-promotion-gauge.css';
 import { loadGaugeOffers, offerLabel } from './webshop-promotion-gauge.js';
 
 const NONE = [];
+const EMPTY = { offers: NONE, suggestions: NONE };
 
 // Offers of this shop, day and mode. A failure shows no gauge: the usual offer cards remain.
 export function useGaugeOffers({ enabled, contextKey, products, quote, context }) {
-  const [state, setState] = React.useState({ key: null, offers: NONE });
+  const [state, setState] = React.useState({ key: null, offers: NONE, suggestions: NONE });
   const key = enabled && products.length ? JSON.stringify([contextKey, products.map(product => product.id)]) : null;
   React.useEffect(() => {
     if (!key) return;
@@ -14,14 +15,16 @@ export function useGaugeOffers({ enabled, contextKey, products, quote, context }
       .map(product => ({ id: product.id, id_product_portion: product.portionOptions?.[0]?.id_product_portion ?? null }));
     // The page comes first: the offers are read once it is idle.
     const timer = setTimeout(() => {
-      const show = offers => { if (!controller.signal.aborted) setState({ key, offers }); };
-      loadGaugeOffers({ quote: (basket, preview) => quote(basket, preview, controller.signal), seeds, products, context, onList: show })
-        .then(show)
+      const show = change => { if (!controller.signal.aborted) setState(current => ({ ...(current.key === key ? current : { key, offers: NONE, suggestions: NONE }), ...change })); };
+      const showOffers = offers => show({ offers });
+      loadGaugeOffers({ quote: (basket, preview) => quote(basket, preview, controller.signal), seeds, products, context, onList: showOffers,
+        onSuggestions: suggestions => show({ suggestions }) })
+        .then(showOffers)
         .catch(() => {}); // not checked is not refused: a gauge already shown stays
     }, 300);
     return () => { clearTimeout(timer); controller.abort(); };
   }, [key]);
-  return state.key === key ? state.offers : NONE;
+  return state.key === key ? state : EMPTY;
 }
 
 export function PromotionGauge({ offer, filled, saving, money, icon, onComplete, t }) {

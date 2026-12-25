@@ -90,7 +90,7 @@ const config = { schemaVersion: 1, scope: 'atelierby', policyVersion: 'atelierby
   await page.evaluate(() => window.WSSessionStorage.removeItem('ws_auth_token'));
   // Existing catalogue/cart flow remains available after refusal.
   await page.getByRole('button',{name:'Bread',exact:true}).last().click();
-  await page.locator('.ws-card .ws-add').first().click();
+  await page.locator('.ws-card .ws-card__name').first().click();
   await page.locator('.pdm-cta').click(); await page.locator('.pdm-cta').waitFor({ state: 'detached' });
   if(width<600) await page.locator('.ws-tabbar__btn--cart').click();
   await page.locator('.ws-basket:visible .ws-line').first().waitFor();

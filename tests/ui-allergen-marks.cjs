@@ -100,7 +100,7 @@ async function run(browser, width) {
     await search.fill('');
     await marks.nth(1).waitFor();
     // The product sheet has no allergen list to tick. The basket shows the highlight, « Effacer » switches it off.
-    const openBrioche = () => page.locator('.ws-card', {hasText:'Brioche'}).locator('.ws-add').click();
+    const openBrioche = () => page.locator('.ws-card', {hasText:'Brioche'}).locator('.ws-card__name').click();
     const sheet = page.locator('.pdm-scroll .ws-diet');
     await openBrioche();
     assert.equal(await sheet.locator('input').count(), 1, 'only the pregnancy checkbox');

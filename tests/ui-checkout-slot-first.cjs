@@ -22,10 +22,10 @@ return route.fulfill({status:200,contentType:'application/json',body:JSON.string
 const page=await context.newPage();page.setDefaultTimeout(8000);page.on('pageerror',e=>errors.push(e.message));await page.goto('https://webshop.tfbuddy.local/?shop=2');
 await page.getByRole('button',{name:'Compris',exact:true}).click();await page.locator('.ws-category-card').first().click();
 const add=page.locator('.ws-card .ws-add');await add.waitFor();
-const box=await add.boundingBox();assert.ok(box.width>=40&&box.height>=40,`the add button is ${box.width}×${box.height}`);
+const tap=await add.evaluate(e=>{const s=getComputedStyle(e,'::after');return [s.width,s.height].map(parseFloat);});assert.ok(tap.every(n=>n>=40),`the tap area of the add button is ${tap}`);
 assert.ok(parseFloat(await add.evaluate(e=>getComputedStyle(e).borderRadius))<=12,'the add button is a rounded square');
 if(process.env.SHOTS)await page.screenshot({path:`${process.env.SHOTS}/a${viewport.width}.png`});
-await add.click();await page.locator('.pdm-cta').click();await page.locator('.pdm-cta').waitFor({state:'detached'});
+await page.locator('.ws-card .ws-card__name').click();await page.locator('.pdm-cta').click();await page.locator('.pdm-cta').waitFor({state:'detached'});
 const shot=n=>process.env.SHOTS?page.screenshot({path:`${process.env.SHOTS}/${n}${viewport.width}.png`}):null;
 if(viewport.width<600)await page.locator('.ws-tabbar__btn--cart').click();
 const basket=page.locator('.ws-basket:visible');await basket.waitFor();

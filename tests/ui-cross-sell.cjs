@@ -7,7 +7,7 @@ async function run(browser, width) {
   try {
     // Highlighting an allergen hides no suggestion (Cookie contains eggs).
     await mark('Eieren');
-    await page.locator('.ws-card .ws-add').first().click();
+    await page.locator('.ws-card .ws-card__name').first().click();
     const sheet=page.locator('.pdm-scroll');
     const names=parent=>parent.locator('.ws-xsell__n').allTextContents();
     const pick=(parent,name)=>parent.locator('.ws-xsell__i').filter({hasText:name}).getByRole('button');
@@ -65,7 +65,7 @@ async function configure(browser,width) {
   const {page,requests,cart,next,openCart,chooseSlot,submitContact,screenshot,close} =
     await shop(browser,{width,lang:'fr',recommend:[12,15],noteProducts:[11,15]});
   try {
-    await page.locator('.ws-card .ws-add').first().click();
+    await page.locator('.ws-card .ws-card__name').first().click();
     const sheet=page.locator('.pdm-scroll');
     const pick=name=>sheet.locator('.ws-xsell__i').filter({hasText:name}).getByRole('button');
     const note=sheet.locator('.pdm-note');
@@ -108,7 +108,7 @@ async function offer(browser,width) {
   const {page,mark,close}=await shop(browser,{width,lang:'fr',promotion:true});
   try {
     await mark('Œufs');
-    await page.locator('.ws-card').filter({hasText:'Cola'}).locator('.ws-add').click();
+    await page.locator('.ws-card').filter({hasText:'Cola'}).locator('.ws-card__name').click();
     await page.locator('.pdm-promotion__card').waitFor();
     const alert=page.locator('.pdm-scroll .ws-diet-alert');
     assert.equal(await alert.count(),0);

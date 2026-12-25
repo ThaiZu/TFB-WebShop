@@ -72,7 +72,7 @@ async function run(browser, width) {
     // 1. The tile keeps the name, the price, the allergens and the portions icon: the offer is in the sheet.
     await card('Apricot').waitFor();
     // 2. The sheet: add, remove, complete.
-    await card('Apricot').locator('.ws-add').click();
+    await card('Apricot').locator('.ws-card__name').click();
     await has('.pdm .ws-gauge__head span', '1/5');
     assert.doesNotMatch(await text(card('Apricot')), /offert/);
     assert.equal(await page.locator('.pdm-promotion').count(), 0, 'the old card is replaced');
@@ -139,7 +139,7 @@ async function run(browser, width) {
     else await has('.ws-basket .ws-line__price--free', 'Offert');
     assert.ok(sent.length > before && sent.slice(before).every(quote => quote.delivery_date === later), 'the day does not slip back to today');
     // 4. One product only: the gift fills the offer in one tap; units in the basket count.
-    await card('Cougnou').locator('.ws-add').click();
+    await card('Cougnou').locator('.ws-card__name').click();
     await has('.pdm .ws-gauge__head span', '1/5');
     assert.equal(await page.locator('.pdm .ws-gauge__products').count(), 0);
     await page.locator('.pdm button.ws-gauge__gift').click();
@@ -149,13 +149,13 @@ async function run(browser, width) {
     // 5. Leaving the sheet forgets the choice.
     await page.locator('.pdm-close').click();
     await page.locator('.pdm').waitFor({state:'detached'});
-    await card('Plain').locator('.ws-add').click();
+    await card('Plain').locator('.ws-card__name').click();
     await page.locator('.pdm-cta').waitFor();
     assert.equal(await page.locator('.pdm .ws-gauge').count(), 0);
     // 6. The gauge arrives after the customer chose the usual card: the choice stays.
     state.hold = true;
     await page.reload();
-    await card('Cougnou').locator('.ws-add').click();
+    await card('Cougnou').locator('.ws-card__name').click();
     await page.locator('.pdm-promotion button').first().click();
     const chosen = await text(page.locator('.pdm-cta'));
     const loaded = page.waitForResponse(r => (r.request().postData() || '').includes('web-gauge-'));

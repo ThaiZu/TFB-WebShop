@@ -60,7 +60,7 @@ async function run(browser, width) {
     await page.goto('https://webshop.test/?shop=2');
     await page.getByRole('button',{name:'Compris',exact:true}).click();
     await page.locator('.ws-cats button',{hasText:'Cakes'}).first().click();
-    await page.locator('.ws-card:not(.ws-category-card)',{hasText:'Apricot'}).first().locator('.ws-add').click();
+    await page.locator('.ws-card:not(.ws-category-card)',{hasText:'Apricot'}).first().locator('.ws-card__name').click();
     // Every portion counts for what it is, and the long card is gone.
     for (const [index, progress] of [[2,'1/5'],[1,'2/5'],[0,'4/5']]) { await pick(index); await has('.pdm .ws-gauge__head span', progress); }
     await has('.pdm .ws-gauge__head strong', '4 + 1 offert');
@@ -86,7 +86,7 @@ async function run(browser, width) {
     assert.ok(sent.at(-1).products.every(line => !line.promotion_group), 'ordinary lines: the API applies the offer');
     // A cake sold only whole counts too, and has the gauge in its sheet.
     if (width < 1024) await page.goBack();
-    await page.locator('.ws-card:not(.ws-category-card)',{hasText:'Flan'}).first().locator('.ws-add').click();
+    await page.locator('.ws-card:not(.ws-category-card)',{hasText:'Flan'}).first().locator('.ws-card__name').click();
     await page.locator('.pdm-cta').waitFor();
     await has('.pdm .ws-gauge__head span', '−6,90 € · 4/5'); // the basket already holds a complete set
     assert.equal(await page.locator('.pdm-promotion').count(), 0);

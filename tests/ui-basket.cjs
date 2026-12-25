@@ -63,7 +63,7 @@ async function open(browser, width, kind, lines, office, more) {
     await page.locator('.ws[data-mode="delivery"]').waitFor();
     await page.locator('.ws-card:not(.ws-category-card) .ws-add, .ws-category-card').first().waitFor();
     if (!await page.locator('.ws-card .ws-add').count()) await page.locator('.ws-category-card').first().click();
-    await page.locator('.ws-card .ws-add').first().click(); await page.locator('.pdm-cta').click(); await page.locator('.pdm-cta').waitFor({state:'detached'});
+    await page.locator('.ws-card .ws-card__name').first().click(); await page.locator('.pdm-cta').click(); await page.locator('.pdm-cta').waitFor({state:'detached'});
   }
   if (width < 1024) await page.locator('.ws-tabbar__btn--cart').click();
   const basket = page.locator('.ws-basket:visible').last();
@@ -195,7 +195,7 @@ async function glide(browser, width) {
     if (!await page.locator('.ws-card .ws-add').count()) await page.locator('.ws-category-card').first().click();
     const add = async index => {
       const count = await basket.locator('.ws-line').count();
-      await page.locator('.ws-card .ws-add').nth(index).click();
+      await page.locator('.ws-card .ws-card__name').nth(index).click();
       const confirm = page.locator('.pdm-cta');
       if (await confirm.count()) { await confirm.click(); await confirm.waitFor({state:'detached'}); }
       await basket.locator('.ws-line').nth(count).waitFor({state:'attached'});

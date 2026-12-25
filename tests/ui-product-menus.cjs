@@ -22,7 +22,7 @@ for(const width of [1440,390]){
  const page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));await page.goto(new URL('?shop=2', origin).href);
  await page.getByRole('button', { name: 'Rozumiem' }).click();
  await page.getByText('Food', { exact:true }).first().click();
- await page.locator('.ws-card .ws-add').first().click();await page.getByRole('radio',{name:/1\/2/}).last().click();const menu=page.locator('.pdm-bcard').filter({hasText:'Food and drink'});
+ await page.locator('.ws-card .ws-card__name').first().click();await page.getByRole('radio',{name:/1\/2/}).last().click();const menu=page.locator('.pdm-bcard').filter({hasText:'Food and drink'});
  // The line announces the price paid with the compulsory drink, and the button asks for the same.
  const plus=page.locator('.pdm-bcard').filter({hasText:'Food, drink, dessert'}),line=plus.locator('.pdm-bcard__top');
  assert.match(await line.innerText(),/10[,.]00/);await line.click();assert.equal(await line.getAttribute('aria-pressed'),'true');
@@ -48,7 +48,7 @@ for(const width of [1440,390]){
    await page.getByText('Menu niedostępne w tym dniu', { exact: true }).waitFor();
    assert.equal(await page.locator('.ws-basket .ws-cta').isDisabled(), true);
    assert.ok(quotes.some(quote => quote.delivery_date === blockedDate && quote.products.some(line => line.menu_selection)));
-   await page.locator('.ws-card .ws-add').first().click();
+   await page.locator('.ws-card .ws-card__name').first().click();
    await page.waitForFunction(() => !document.querySelector('.pdm-options-loading'));
    assert.equal(await menu.count(), 0);
    assert.ok(menuReads.includes(blockedDate), 'menu discovery used the unavailable fulfillment date');

@@ -40,7 +40,7 @@ const product=(id,name,status,amount,initialized=true)=>({
   assert.equal(await page.locator('.ws-card').filter({hasText:'Not initialized'}).locator('.ws-add').isDisabled(),true);
   assert.equal(await page.locator('.ws-card').filter({hasText:'Sold out'}).locator('.ws-add').isDisabled(),true);
   assert.equal(await page.locator('.ws-card').filter({hasText:'Unknown stock'}).locator('.ws-add').isEnabled(),true,'unknown is not an unapproved automatic block');
-  await cake.locator('.ws-add').click();
+  await cake.locator('.ws-card__name').click();
   await page.locator('.pdm-cta').waitFor();
   assert.equal(await page.locator('.pdm-cta').isDisabled(),true,'whole product unavailable');
   await page.locator('.pdm-seg--portions button').nth(1).click();
@@ -54,7 +54,7 @@ const product=(id,name,status,amount,initialized=true)=>({
   refreshStatus='production';
   await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
   await page.locator('.ws-catalogue-loading').waitFor({state:'detached'});
-  await cake.locator('.ws-add').click();
+  await cake.locator('.ws-card__name').click();
   await page.locator('.pdm-cta').waitFor();
   assert.equal(await page.locator('.pdm-cta').isEnabled(),true,'future production is not limited by today\'s half');
   assert.equal(await page.locator('.pdm-qty button').last().isEnabled(),true);

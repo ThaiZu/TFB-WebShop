@@ -26,7 +26,7 @@ for(const width of [1440,390]){
  });
  const page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));
  await page.goto('https://webshop.tfbuddy.local/?shop=2');
- await page.locator('.ws-card .ws-add').first().click();
+ await page.locator('.ws-card .ws-card__name').first().click();
  await page.locator('.pdm-personalization').waitFor({state:'visible'});
  assert.equal(await page.locator('.pdm-cta').isDisabled(),true);
  await page.getByLabel('Bekon',{exact:false}).check();

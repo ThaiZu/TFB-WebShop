@@ -58,7 +58,7 @@ const assert = require('node:assert/strict');
       const page = await context.newPage();
       page.on('pageerror', error => errors.push(error.message));
       await page.goto(`${base}?shop=2&category=category%3A70`);
-      await page.locator('.ws-card .ws-add').first().click();
+      await page.locator('.ws-card .ws-card__name').first().click();
       const upcoming = page.locator('.pdm-promotion--upcoming');
       const active = page.locator('.pdm-promotion:not(.pdm-promotion--upcoming)');
       const plus = page.locator('.pdm-qty__btn').last();

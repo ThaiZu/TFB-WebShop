@@ -33,7 +33,7 @@ for(const width of [1440,390]){
  const basket=width<600?page.locator('.ws-drawer .ws-basket'):page.locator('.ws-basket').first();
  const show=async()=>{if(width<600)await page.locator('.ws-tabbar__btn--cart').click();};
  const hide=async()=>{if(width<600)await page.locator('.ws-drawer__close').click();};
- const choose=async index=>{await page.locator('.ws-card .ws-add').nth(index).click();const card=page.locator('.pdm-promotion__card').first();await card.waitFor();assert.equal(await card.isDisabled(),false);await card.click();};
+ const choose=async index=>{await page.locator('.ws-card .ws-card__name').nth(index).click();const card=page.locator('.pdm-promotion__card').first();await card.waitFor();assert.equal(await card.isDisabled(),false);await card.click();};
  await choose(0);await page.locator('.pdm-cta').click();await page.locator('.pdm-cta').waitFor({state:'detached'});
  reject=true;await choose(1);await page.locator('.pdm-cta').click();await page.locator('.pdm-foot [role=alert]').waitFor();assert.match(await page.locator('.pdm-foot [role=alert]').innerText(),/Koszyk nie został zmieniony/);
  reject=false;await page.locator('.pdm-cta').click();await page.locator('.pdm-cta').waitFor({state:'detached'});

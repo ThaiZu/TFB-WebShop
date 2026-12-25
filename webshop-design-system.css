@@ -2243,3 +2243,18 @@ body { background: var(--color-bg); }
   .ws .ws-mode.is-disabled .ws-mode__cutoff { flex-basis: 100%; text-align: center; }
   .ws .ws-mode.is-disabled:not(.is-active) > svg { display: none; }
 }
+
+/* 31 · « + » on the product cards: a small beige tile, red with the quantity once in the basket;
+   a bare « i » opens the sheet when « + » adds straight away. Drawn 34 px, touched 44 px. */
+.ws .ws-grid .ws-card:not(.ws-category-card) .ws-card__icons { gap: 5px; height: 44px; padding: 0 12px 0 0; margin-bottom: 12px; box-sizing: border-box; }
+.ws .ws-grid .ws-card .ws-add { width: auto; min-width: 34px; height: 34px; padding: 0 4px; border-radius: 8px; background: var(--color-bg-secondary); color: var(--color-primary); font-size: 20px; font-weight: 400; }
+.ws .ws-grid .ws-card .ws-add.is-on { background: var(--color-primary) !important; color: #fff !important; font-size: 14px; font-weight: 500; } /* also over the apricot of delivery */
+.ws .ws-grid .ws-card .ws-add:disabled { background: var(--color-bg-secondary) !important; color: rgba(34, 34, 34, .45) !important; font-size: 15px; }
+.ws-card__info { display: grid; place-items: center; width: 40px; height: 44px; padding: 0; border: 0; background: none; color: var(--color-text-muted); cursor: pointer; }
+.ws-card__info svg { fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
+.ws .ws-grid .ws-card--quick:not(.ws-category-card) .ws-card__meta { padding-right: 80px; }
+.ws-card .ws-add:focus-visible, .ws-card__info:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
+@media (hover: hover) {
+  .ws .ws-grid .ws-card .ws-add:not(.is-on):not(:disabled):hover { background: var(--color-bg); }
+  .ws-card__info:hover { color: var(--color-primary); }
+}

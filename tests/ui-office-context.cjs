@@ -56,7 +56,7 @@ assert.equal(calls.find(c=>c.path.endsWith('/office-invites/accept')).body.token
 await page.getByRole('button',{name:'Katalog sklepu',exact:true}).click();
 await page.locator('.ws-catalogue-loading').waitFor({state:'detached'});
 // Ordinary menu establishes ordinary price/context.
-async function addProduct(){await page.locator('.ws-card .ws-add').click();await page.locator('.pdm-cta').waitFor();await page.locator('.pdm-cta').click();await page.locator('.pdm-cta').waitFor({state:'detached'});}
+async function addProduct(){await page.locator('.ws-card .ws-card__name').click();await page.locator('.pdm-cta').waitFor();await page.locator('.pdm-cta').click();await page.locator('.pdm-cta').waitFor({state:'detached'});}
 await addProduct();await page.waitForFunction(()=>document.querySelector('.ws-line'));
 await page.getByRole('button',{name:'Oferta: Party offer',exact:true}).click();
 await page.getByRole('alertdialog').waitFor();

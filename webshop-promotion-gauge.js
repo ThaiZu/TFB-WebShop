@@ -56,13 +56,14 @@ export async function acceptedEntries(entries, accepts, budget = { calls: 12 }) 
 }
 
 // The full check takes the live API several seconds: `onList` gets the offers as soon as they are listed,
-// and the returned ones are what the API confirmed.
-export async function loadGaugeOffers({ quote, seeds, products, context, onList = () => {} }) {
+// and the returned ones are what the API confirmed. `onSuggestions` gets the full answer, other kinds of offers included.
+export async function loadGaugeOffers({ quote, seeds, products, context, onList = () => {}, onSuggestions = () => {} }) {
   let answer = null;
   for (const seed of seeds.slice(0, 3)) {
     const line = { line: 'gauge-list', productId: seed.id, qty: 1, id_product_portion: seed.id_product_portion ?? null, shopping_context: context };
     try { answer = await quote([line], line.line); break; } catch (error) { if (!error?.code) throw error; }
   }
+  onSuggestions(answer?.promotion_suggestions || []);
   const offers = gaugeCandidates(answer?.promotion_suggestions);
   const accepts = async (part, linesOf = proofLines) => {
     try { await quote(linesOf(part, context)); return true; }

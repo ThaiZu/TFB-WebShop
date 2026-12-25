@@ -34,7 +34,7 @@ const build=process.env.FIDELITY_BUILD||'/tmp/fidelity-voucher-promotion-build';
   await page.goto('https://webshop.test/?shop=2&category=category%3A70');
   await page.waitForFunction(()=>window.WSConsent?.configuration()!==null);
   if(await page.locator('.ws-cookie-panel').count())await page.locator('.ws-cookie-actions button').last().click();
-  await page.locator('.ws-card .ws-add').first().click();
+  await page.locator('.ws-card .ws-card__name').first().click();
   const card=page.locator('.pdm-promotion__card');
   for(const [name,quantity,fraction] of [['Całość',1,''],['1/2',2,'1/2'],['1/4',4,'1/4']]){
    await page.locator('.pdm-seg--portions').getByRole('radio',{name,exact:false}).click();

@@ -5,7 +5,7 @@ async function checkout(browser, width, noteProducts, promotion, changed = false
   const {page, cart, next, openCart, chooseSlot, submitContact, close} =
     await shop(browser, {width, noteProducts, promotion, changed});
   try {
-    await page.locator('.ws-card .ws-add').first().click();
+    await page.locator('.ws-card .ws-card__name').first().click();
     await page.locator('.pdm-cta').waitFor();
     assert.equal(await page.locator('.pdm-note').count(), noteProducts.includes(11) ? 1 : 0);
     if (promotion) await page.locator('.pdm-promotion__card').click();

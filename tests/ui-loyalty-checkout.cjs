@@ -75,7 +75,7 @@ const pageData=(items,nextCursor=null)=>({status:'available',asOf:new Date().toI
     await page.locator('.al-actions__go').click();
     await page.locator('.al-modal').waitFor({state:'detached'});
    }
-   await page.locator('.ws-card .ws-add').first().click();
+   await page.locator('.ws-card .ws-card__name').first().click();
    if(scenario==='none'){
     const options=page.locator('.pdm-scroll .ws-diet');
     await options.locator('summary').click();

@@ -19,7 +19,7 @@ else if(u.pathname.endsWith('/webshop/orders/WEB-2-20260914-ABCDEF'))data={order
 else if(u.pathname.endsWith('/config')||u.pathname.endsWith('/brand'))data={};
 return route.fulfill({status:200,contentType:'application/json',body:JSON.stringify(data)});});
 const page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));await page.goto('https://webshop.tfbuddy.local/?shop=2');
-await page.locator('.ws-card .ws-add').click();await page.locator('.pdm-cta').click();await page.locator('.pdm-cta').waitFor({state:'detached'});
+await page.locator('.ws-card .ws-card__name').click();await page.locator('.pdm-cta').click();await page.locator('.pdm-cta').waitFor({state:'detached'});
 await page.locator('.ws-basket:visible .ws-cta').click();await page.waitForFunction(()=>document.querySelectorAll('.ws-pickup-dates button').length===3);
 const suggested=page.locator('.ws-pickup-dates button');assert.equal(await suggested.count(),3);
 assert.equal(await page.getByRole('button',{name:'Odśwież terminy',exact:true}).count(),0);

@@ -48,7 +48,7 @@ const ga4Id=process.env.GA4_TEST_ID||'';
     assert.equal(await page.evaluate(()=>window.WSConsent.allows('advertising')),false);
   }
   await page.getByRole('button',{name:'Bread',exact:true}).last().click();
-  await page.locator('.ws-card .ws-add').click();await page.locator('.pdm-cta').click();await page.locator('.pdm-cta').waitFor({state:'detached'});
+  await page.locator('.ws-card .ws-card__name').click();await page.locator('.pdm-cta').click();await page.locator('.pdm-cta').waitFor({state:'detached'});
   if(width<600)await page.locator('.ws-tabbar__btn--cart').click();
   const checkoutButton=page.locator('.ws-basket:visible .ws-cta');
   assert.equal(await checkoutButton.isDisabled(),true,'checkout blocked while quote is pending');

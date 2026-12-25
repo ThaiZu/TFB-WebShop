@@ -48,7 +48,7 @@ async function run(browser, width) {
     if(await page.locator('.ws-cookie-panel').count())await page.locator('.ws-cookie-actions button').last().click();
     const options = page.locator('.pdm-scroll .ws-diet');
     const cta = page.locator('.pdm-cta');
-    const openCard = async name => { await card(name).locator('.ws-add').click(); await cta.waitFor();
+    const openCard = async name => { await card(name).locator('.ws-card__name').click(); await cta.waitFor();
       assert.equal(await page.locator('.pdm-fold[open]').count(),0,'Optional choices start closed');
       await options.locator('summary').click(); };
     const mark = async (...names) => {
@@ -76,7 +76,7 @@ async function run(browser, width) {
     assert.ok(await options.evaluate(n=>n.scrollWidth<=n.clientWidth+1));
     await closeCard();
     await mark('Jaja','Siarczyny');
-    await card('Brioche').locator('.ws-add').click();
+    await card('Brioche').locator('.ws-card__name').click();
     assert.equal(await page.locator('.ws-allergen-copy .ws-allergen-mark.is-selected').count(),2);
     assert.equal(await page.locator('.ws-allergen-copy .ws-diet-alert').getByText(/Jaja|Siarczyny/).count(),0,'no text when the icon is shown');
     await closeCard();
@@ -85,7 +85,7 @@ async function run(browser, width) {
     assert.equal(await card('Plain').locator('.ws-allergen-mark.is-selected').count(),0);
     for(const name of ['Unknown','Unmapped','Plain'])assert.match((await card(name).innerText()).replace(/\s+/g,' '),new RegExp('^\\+ ?'+name+' [\\d,]+ (zł|€)$'),'no allergen icon, no text');
     assert.equal(await card('Plain').locator('.ws-diet-alert').count(),0);
-    await card('Brioche').locator('.ws-add').click();
+    await card('Brioche').locator('.ws-card__name').click();
     assert.equal(await page.locator('.pdm-scroll .ws-diet :checked').count(),1);
     await page.locator('.pdm-scroll .ws-allergen-mark.is-selected').first().waitFor();
     await page.locator('.pdm-cta').click();

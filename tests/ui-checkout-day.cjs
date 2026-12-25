@@ -7,7 +7,7 @@ async function open(browser, options) {
   const store = await shop(browser,{noteProducts:[],...options});
   const {page,requests,cart,openCart} = store;
   const add = async name => {
-    await page.locator('.ws-card').filter({hasText:name}).locator('.ws-add').click();
+    await page.locator('.ws-card').filter({hasText:name}).locator('.ws-card__name').click();
     await page.locator('.pdm-cta').click();
     await page.locator('.pdm-cta').waitFor({state:'detached'});
   };

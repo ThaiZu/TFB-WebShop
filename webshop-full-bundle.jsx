@@ -1,6 +1,7 @@
 import {beginQuickOrder, quickValid, quickError, quickPhone, phoneTooShort} from './webshop-quick.js';
 import {useSuggestions, Suggestions, trackSuggestion} from './webshop-cross-sell.jsx';
 import './webshop-checkout.css';
+import {needsChoice, promotedProducts, allergyCheck, plainLine} from './webshop-quick-add.js';
 import {DietaryProvider, DietaryOptions, DietaryWarning, BasketDietaryWarning, AllergenMark, CardAllergens, AllergenButton, AllergenWindow, useDietary} from './webshop-dietary.jsx';
 import {useGaugeOffers, PromotionGauge, PromotionProducts} from './webshop-promotion-gauge.jsx';
 import {optionKey, offerCovers, countForOffer, gaugeState, basketGauge, promotionSaving, offerLabel} from './webshop-promotion-gauge.js';
@@ -1830,8 +1831,9 @@ function ProductDetail({ open, product, recommendations, mode, activeVoucher, on
 // =========================================================================
 // PRODUCT CARD
 // =========================================================================
-const ProductCard = React.memo(function ProductCard({ p, onAdd, onOpen, mode, basketQty, stock, platsBadge, imagePriority = false }) {
+const ProductCard = React.memo(function ProductCard({ p, onAdd, onOpen, mode, basketQty, inBasket = 0, choose = false, stock, platsBadge, imagePriority = false }) {
   const { t } = wsUseT();
+  const { highlighted } = useDietary();
   const price = p.price;
   const hasOptions = !!(p.options || p.bundle || p.upsells);
   const isDelivery = mode === 'delivery';
@@ -1846,9 +1848,13 @@ const ProductCard = React.memo(function ProductCard({ p, onAdd, onOpen, mode, ba
   const addDisabled = deliveryBlocked || stockExhausted || uninitialized || p.is_weighted;
   const allergenIds = [...new Set((p.allergens || []).map(window.resolveAllergen).filter(Boolean))];
 
+  // « + » adds straight away, or opens the sheet when there is something to choose or to check first.
+  const opens = choose || allergyCheck(p, highlighted, window.resolveAllergen);
+  const quick = !opens && !addDisabled;
+
   function handleCardClick() { if (!deliveryBlocked) onOpen(p); }
   return (
-    <article className={`ws-card${addDisabled ? ' ws-card--unavail' : ''}`} {...wsTap(handleCardClick, { open: true })} role="button" tabIndex={0}
+    <article className={`ws-card${addDisabled ? ' ws-card--unavail' : ''}${quick ? ' ws-card--quick' : ''}`} {...wsTap(handleCardClick, { open: true })} role="button" tabIndex={0}
       onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); handleCardClick(); } }}>
       <div className="ws-card__photo">
         {deliveryBlocked
@@ -1879,9 +1885,13 @@ const ProductCard = React.memo(function ProductCard({ p, onAdd, onOpen, mode, ba
       {/* Meta strip BELOW the (1:1) photo, allergens, info, add */}
       <div className="ws-card__metaStrip">
         <div className="ws-card__icons">
-          <button className="ws-add" {...wsTap(() => { if (!addDisabled) onOpen(p); }, { stop: true, open: true })} aria-label={t('pd.addToCart')}
+          {quick && <button type="button" className="ws-card__info" {...wsTap(() => onOpen(p), { stop: true, open: true })} aria-label={`${t('card.info')} · ${p.name}`}>
+            <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path d="M12 10.5V19M9.5 10.5H12M9.5 19h5M12 5.2v.6"/></svg>
+          </button>}
+          <button type="button" className={`ws-add${inBasket && !addDisabled ? ' is-on' : ''}`} {...wsTap(() => { if (!addDisabled) (opens ? onOpen : onAdd)(p); }, { stop: true, open: opens })}
+            aria-label={(opens ? t('pd.addToCart') : t('xsell.addItem', { name: p.name })) + (inBasket ? ` (${inBasket})` : '')}
             disabled={addDisabled} title={deliveryBlocked ? wsText("ui.noDelivery") : stockExhausted ? wsText("ui.deliverySoldOut") : undefined}>
-            {stockExhausted ? '✕' : '+'}
+            {stockExhausted ? '✕' : !addDisabled && inBasket || '+'}
           </button>
         </div>
       </div>
@@ -6276,7 +6286,7 @@ function ShopFrame({ variant }) {
   const [catalogueLoading, setCatalogueLoading] = React.useState(false);
   const gaugeEnabled = !!shopId && browseContext.mode === 'standard' && !voucherApplied?.ok && !!window.WSQuote?.quote
     && (basket.length === 0 || (cartContext.mode === 'standard' && Number(cartShopId) === Number(shopId)));
-  const gaugeOffers = useGaugeOffers({
+  const { offers: gaugeOffers, suggestions: shopSuggestions } = useGaugeOffers({
     enabled: gaugeEnabled && !catalogueLoading, contextKey: [shopId, mode, date instanceof Date ? date.toDateString() : date, user?.id || null],
     products: allProducts, context: normaliseShoppingContext(browseContext),
     quote: (lines, promotionPreviewLineKey, signal) => window.WSQuote.quote({ shopId, mode, publicOnly:!user, basket: lines, promotionPreviewLineKey,
@@ -6295,6 +6305,7 @@ function ShopFrame({ variant }) {
         img: product.img || getPlaceholder(product), fallback: getPlaceholder(product) }];
     }) };
   }), [gaugeOffers, allProducts, mode]);
+  const promotedIds = useMemo(() => new Set([...promotedProducts(shopSuggestions), ...gaugeOffers.flatMap(offer => offer.whole || [])]), [shopSuggestions, gaugeOffers]);
   const [catalogueError, setCatalogueError] = React.useState(false);
   const [catalogueRefresh, setCatalogueRefresh] = React.useState(0);
   const loadedCatalogueKey = React.useRef(null);
@@ -6581,16 +6592,19 @@ function ShopFrame({ variant }) {
     return true;
   }
 
-  function handleAdd(p, portion) {
-    if (p.has_personalization && browseContext.mode==='standard') { openProductDetail(p); return; }
-    if (pregnancyOptionApplies(p) && browseContext.mode==='standard') { openProductDetail(p); return; }
-    if (!canAddProduct(p.id, 1, portion)) return;
-    const lineId = Date.now();
-    const added = appendContextLine({
-      line: lineId, productId: p.id,
-      name: p.name + (portion === 'demi' ? ', 1/2' : portion === 'quart' ? ', 1/4' : ''),
-      qty: 1, price: p.price, options: [],
-      portion: portion || null, cat: p.cat, crossPortion: !!p.crossPortion,
+  // « + » on a product card with nothing to choose: one more of the same line, or a new line.
+  function handleAdd(p) {
+    if (!canAddProduct(p.id, 1)) return;
+    const sameCart = Number(cartShopId) === Number(shopId) && sameShoppingContext(cartContext, browseContext);
+    const same = sameCart && plainLine(latestBasket.current, optionKey(p.id, null));
+    if (same) {
+      setBasket(current => current.map(line => line.line === same.line ? { ...line, qty: Number(line.qty) + 1 } : line));
+      analyticsEvent('add_to_cart', [{ ...same, qty: 1 }]);
+      return;
+    }
+    appendContextLine({
+      line: crypto.randomUUID(), productId: p.id, name: p.name, qty: 1, price: p.price, basePrice: p.price, options: [],
+      portion: null, id_product_portion: null, cat: p.cat, crossPortion: !!p.crossPortion,
       lead_time: p.lead_time || 0, no_delivery: !!p.no_delivery,
       available_slots: Array.isArray(p.available_slots) ? p.available_slots : null,
     });
@@ -6835,8 +6849,7 @@ function ShopFrame({ variant }) {
   // From the basket gauge: one more of the same line, or a new line.
   function handlePromotionPick(option, qty) {
     if (!canAddProduct(option.productId, qty, option.portion)) return;
-    const same = latestBasket.current.find(line => optionKey(line.productId, line.id_product_portion) === option.key && !line.promotion_group && !line.menu_selection
-      && !line.bundleId && !line.bundleOfferId && !line.personalization_selection && !(line.options || []).length);
+    const same = plainLine(latestBasket.current, option.key);
     if (same) setBasket(current => current.map(line => line.line === same.line ? { ...line, promotion_gauge: true, qty: Number(line.qty) + qty } : line));
     else appendContextLine(promotionPickLine(option, qty));
   }
@@ -7241,9 +7254,12 @@ function ShopFrame({ variant }) {
                 <span className="ws-card__body"><span className="ws-card__name">{window.WSI18n.tCategory(category.id, category.label)}</span></span>
               </button>
             )) : (searchingProducts ? searchResults : products).map((p, index) => {
-              const bqty = Number(cartShopId) === Number(shopId) && sameShoppingContext(cartContext, browseContext) ? basketProductUnits(basket, p.id) : 0;
+              const sameCart = Number(cartShopId) === Number(shopId) && sameShoppingContext(cartContext, browseContext);
+              const bqty = sameCart ? basketProductUnits(basket, p.id) : 0;
               const stock = p.availability;
-              return <ProductCard key={p.id} p={p} imagePriority={index < 4} onAdd={handleAdd} onOpen={openProductDetail} mode={mode} basketQty={bqty} stock={stock} platsBadge={mode === 'delivery' && selectedSlot === 'soir' && p.cat === 'plats'}/>;
+              return <ProductCard key={p.id} p={p} imagePriority={index < 4} onAdd={handleAdd} onOpen={openProductDetail} mode={mode} basketQty={bqty}
+                inBasket={sameCart ? basket.reduce((sum, line) => sum + (Number(line.productId) === p.id ? Number(line.qty) || 0 : 0), 0) : 0}
+                choose={needsChoice(p, { standard: browseContext.mode === 'standard', promoted: promotedIds })} stock={stock} platsBadge={mode === 'delivery' && selectedSlot === 'soir' && p.cat === 'plats'}/>;
             })}
           </div>
           <CookieConsent />

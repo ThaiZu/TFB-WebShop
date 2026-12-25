@@ -39,7 +39,7 @@ const build=process.env.FIDELITY_BUILD||'/tmp/tfbuddy-fid08-build';
   await page.waitForFunction(()=>window.WSConsent?.configuration()!==null);await page.locator('.ws-cookie-actions button').last().click();
   await page.locator('.ws-card').first().waitFor();
   assert.equal(await page.locator('.ws-loyalty-icon__button').count(),0);
-  await page.locator('.ws-card .ws-add').first().click();
+  await page.locator('.ws-card .ws-card__name').first().click();
   await page.locator('.pdm-cta').click();
   await page.locator('.pdm-cta').waitFor({state:'detached'});
   if(width<1024)await page.locator('.ws-tabbar__btn--cart').click();

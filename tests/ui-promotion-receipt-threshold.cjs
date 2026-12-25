@@ -45,7 +45,7 @@ for(const width of [1440,390]){
   return route.fulfill({json:body});
  });
  const page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));await page.goto(base+'?shop=2&category=category%3A14100');
- await page.locator('.ws-card .ws-add').first().click();
+ await page.locator('.ws-card .ws-card__name').first().click();
  const card=page.locator('.pdm-promotion__card');
  await page.locator('.pdm-qty__btn').last().click();
  await page.waitForFunction(()=>document.querySelector('.pdm-qty__val')?.textContent==='2');
@@ -65,7 +65,7 @@ for(const width of [1440,390]){
  await page.waitForFunction(()=>!document.querySelector('.pdm-cta'));
  await page.waitForTimeout(300);
  assert.equal(await page.locator('.ws-cart-unlocked .ws-cart-reward').count(),0,'45 is below the level');
- await page.locator('.ws-card .ws-add').first().click();
+ await page.locator('.ws-card .ws-card__name').first().click();
  await page.waitForFunction(()=>document.querySelector('.pdm-promotion__card progress')?.value===45);
  assert.match(await card.innerText(),/Brakuje Ci jeszcze.*5[,.]00/);
  await page.locator('.pdm-cta').click();
@@ -75,7 +75,7 @@ for(const width of [1440,390]){
  const unlocked=basket.locator('.ws-cart-unlocked .ws-cart-reward');
  assert.equal(await unlocked.count(),0,'cart no longer shows unlocked promotion banners');
  if(width<600)await page.locator('.ws-drawer__close').click();
- await page.locator('.ws-card .ws-add').first().click();
+ await page.locator('.ws-card .ws-card__name').first().click();
  await page.locator('.pdm-seg--portions').getByRole('radio',{name:/1\/4/}).click();
  await page.waitForFunction(()=>document.querySelector('.pdm-promotion__card')?.disabled===false);
  await card.click();

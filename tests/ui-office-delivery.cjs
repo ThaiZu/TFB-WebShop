@@ -162,7 +162,7 @@ const raw=()=>({id:11,name:'Office test cake',id_category:3,is_active:1,webshop_
   const controls=await page.locator('.ws-nav--A button:visible').evaluateAll(buttons=>buttons.map(button=>({name:button.getAttribute('aria-label')||button.textContent,height:button.getBoundingClientRect().height})));
   assert.ok(controls.every(button=>Math.abs(button.height-44)<1),JSON.stringify(controls));
 
-  await page.locator('.ws-card .ws-add').click();await page.locator('.pdm-cta').click();await page.locator('.pdm-cta').waitFor({state:'detached'});
+  await page.locator('.ws-card .ws-card__name').click();await page.locator('.pdm-cta').click();await page.locator('.pdm-cta').waitFor({state:'detached'});
   await page.waitForFunction(()=>document.querySelector('.ws-line'));
   // Changing delivery to collection requires explicit consent to clear the cart.
   await page.getByRole('tab',{name:'Odbiór w sklepie',exact:true}).click();
@@ -184,7 +184,7 @@ const raw=()=>({id:11,name:'Office test cake',id_category:3,is_active:1,webshop_
   await modal.locator('select').nth(1).locator('option[value="8"]').waitFor({state:'attached'});
   await modal.getByRole('button',{name:'Wybierz punkt dostawy',exact:true}).click();
   await page.getByRole('button',{name:'Oferta: Party offer',exact:true}).waitFor();
-  await page.locator('.ws-card .ws-add').click();await page.locator('.pdm-cta').click();await page.locator('.pdm-cta').waitFor({state:'detached'});
+  await page.locator('.ws-card .ws-card__name').click();await page.locator('.pdm-cta').click();await page.locator('.pdm-cta').waitFor({state:'detached'});
   await page.waitForFunction(()=>document.querySelector('.ws-line'));
   // Cancel changing delivery preserves the basket.
   await page.getByRole('tab',{name:'Dostawa do biura',exact:true}).click();
@@ -224,7 +224,7 @@ const raw=()=>({id:11,name:'Office test cake',id_category:3,is_active:1,webshop_
   assert.equal(await page.locator('.ws-office-catalog-button').count(),0);
   assert.equal(await page.getByRole('button',{name:'Oferta: Party offer',exact:true}).count(),0);
 
-  await page.locator('.ws-card .ws-add').click();await page.locator('.pdm-cta').click();await page.locator('.pdm-cta').waitFor({state:'detached'});
+  await page.locator('.ws-card .ws-card__name').click();await page.locator('.pdm-cta').click();await page.locator('.pdm-cta').waitFor({state:'detached'});
   await page.waitForFunction(()=>document.querySelector('.ws-line'));
   await page.getByRole('tab',{name:'Dostawa do biura',exact:true}).click();
   await switchDialog.waitFor();
