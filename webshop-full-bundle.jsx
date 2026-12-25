@@ -1787,7 +1787,7 @@ function ProductDetail({ open, product, recommendations, mode, activeVoucher, on
                   <input type="checkbox" checked={personalChoices.includes(option.id)}
                     disabled={!personalChoices.includes(option.id) && group.options.filter(o=>personalChoices.includes(o.id)).length>=group.max_select}
                     onChange={e=>{const on=e.target.checked;setPersonalChoices(current=>on?[...current,option.id]:current.filter(id=>id!==option.id));goAfter(`personal-${group.id}`);}}/>
-                  <span>{option.name}</span><strong>+{wsCurrency(Number(option.price_delta))}</strong>
+                  <span>{option.name}</span>{Number(option.price_delta) !== 0 && <strong>+{wsCurrency(Number(option.price_delta))}</strong>}
                 </label>)}
               </fieldset>)}
               <p>{t('personalization.exclusive')}</p>

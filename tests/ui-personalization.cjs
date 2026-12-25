@@ -18,17 +18,18 @@ for(const width of [1440,390]){
   let body=[];
   if(url.pathname.endsWith('/shops'))body=[{id:2,name:'Test shop',default_lang:'pl',languages:'pl,fr,nl',collect_enabled:1,delivery_enabled:1}];
   else if(url.pathname.endsWith('/products/available'))body=[{id:10,name:'Sandwich test',id_category:3,is_active:1,webshop_active:1,click_and_collect:1,office_delivery:1,is_divisible:0,is_piece_based:1,has_personalization:true,category:{id:3,name:'Food',groups:[]},webshop:{price_gross:'5.00',allergen_codes:[]},portions:[],availability_periods:[],webshop_availability:{status:'not_enforced',inventory_enforced:false,quantity_available:null}}];
-  else if(url.pathname.endsWith('/personalization'))body={version:3,groups:[{id:1,name:'Dodatki',min_select:1,max_select:1,required:true,options:[{id:11,name:'Bekon',operation:'ADD',price_delta:'1.50'},{id:12,name:'Ser',operation:'ADD',price_delta:'1.00'}]}]};
+  else if(url.pathname.endsWith('/personalization'))body={version:3,groups:[{id:1,name:'Dodatki',min_select:1,max_select:1,required:true,options:[{id:11,name:'Bekon',operation:'ADD',price_delta:'1.50'},{id:12,name:'Ser',operation:'ADD',price_delta:'1.00'},{id:13,name:'Musztarda',operation:'ADD',price_delta:'0.00'}]}]};
   else if(url.pathname.endsWith('/cart/quote')){const p=req.postDataJSON();quotes.push(p);body={items:p.products.map(l=>({...l,unit_gross_price:l.personalization_selection?'6.50':'5.00',total_gross_value_after_discount:l.personalization_selection?'6.50':'5.00'})),totals:{gross_before_discount:'6.50',gross_after_discount:'6.50',discount:'0.00'},applied_promotions:[],promotion_suggestions:[]};}
   else if(url.pathname.endsWith('/config')||url.pathname.endsWith('/brand'))body={};
   else if(url.pathname.endsWith('/availability/slots'))body=[{id:1,label:'12:00 – 14:00',start:'12:00',end:'14:00',available:true}];
   return route.fulfill({json:body});
  });
  const page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));
- await page.goto('https://webshop.tfbuddy.local/?shop=2');
+ await page.goto('https://webshop.tfbuddy.local/?shop=2&category=all');
  await page.locator('.ws-card .ws-card__name').first().click();
  await page.locator('.pdm-personalization').waitFor({state:'visible'});
  assert.equal(await page.locator('.pdm-cta').isDisabled(),true);
+ assert.deepEqual(await page.locator('.pdm-personalization label').evaluateAll(l=>l.map(e=>!!e.querySelector('strong'))),[true,true,false]); // free option: no price
  await page.getByLabel('Bekon',{exact:false}).check();
  assert.equal(await page.locator('.pdm-cta').isEnabled(),true);
  assert.equal(await page.getByLabel('Ser',{exact:false}).isDisabled(),true);
