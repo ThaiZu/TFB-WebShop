@@ -3,7 +3,7 @@ const {chromium}=require('playwright');const assert=require('node:assert/strict'
 const origin = new URL(process.env.WEBSHOP_BROWSER_TEST_URL || 'https://webshop.tfbuddy.local');
 (async()=>{const browser=await chromium.launch({headless:true,executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE,args:['--no-sandbox','--host-resolver-rules=MAP webshop.tfbuddy.local 127.0.0.1']});try{
 for(const width of [1440,390]){
- const context=await browser.newContext({ignoreHTTPSErrors:true,viewport:{width,height:1000}});
+ const context=await browser.newContext({ignoreHTTPSErrors:true,viewport:{width,height:700}});
  await context.addInitScript(()=>sessionStorage.setItem('ws.session.v1:' + 'ws.lang', ((createdAt)=>JSON.stringify({value:'pl', createdAt, expiresAt:createdAt+43200000}))(Date.now())));
  const errors=[],quotes=[],menuReads=[];let blockedDate;await context.route('**/*',async route=>{
   const req=route.request(),url=new URL(req.url());if(![origin.hostname,'tfb.tfbuddy.local'].includes(url.hostname))return route.abort();
@@ -23,17 +23,21 @@ for(const width of [1440,390]){
  await page.getByRole('button', { name: 'Rozumiem' }).click();
  await page.getByText('Food', { exact:true }).first().click();
  await page.locator('.ws-card .ws-card__name').first().click();await page.getByRole('radio',{name:/1\/2/}).last().click();const menu=page.locator('.pdm-bcard').filter({hasText:'Food and drink'});
+ // After each choice the next one is in view, under the close button, and has the focus.
+ const next=async name=>{await page.waitForFunction(name=>{const f=document.activeElement;return (f.getAttribute('aria-label')||(f.matches('.pdm-cta')?'button':''))===name;},name);await page.waitForTimeout(700);
+  const [top,bottom,area,close]=await page.evaluate(()=>{const box=n=>n.getBoundingClientRect(),a=box(document.querySelector('.pdm-scroll')),f=box(document.activeElement);return [f.top-a.top,f.bottom-a.top,a.height,box(document.querySelector('.pdm-close')).bottom-a.top];});
+  if(name!=='button')assert.ok(top>=Math.max(0,close)&&(bottom<=area+1||top<=Math.max(0,close)+20),`${name}: ${[top,bottom,area,close]}`);};
  // The line announces the price paid with the compulsory drink, and the button asks for the same.
  const plus=page.locator('.pdm-bcard').filter({hasText:'Food, drink, dessert'}),line=plus.locator('.pdm-bcard__top');
- assert.match(await line.innerText(),/10[,.]00/);await line.click();assert.equal(await line.getAttribute('aria-pressed'),'true');
+ assert.match(await line.innerText(),/10[,.]00/);await line.click();assert.equal(await line.getAttribute('aria-pressed'),'true');await next('Which drink?');
  assert.equal(await page.locator('.pdm-cta').isDisabled(),true,'the drink must be chosen');
  assert.match(await page.locator('.pdm-cta').innerText(),/10[,.]00/,'the button asks for the price of the line from the start');
  const cola=plus.getByRole('button',{name:'Cola',exact:true}),water=plus.getByRole('button',{name:'Water',exact:true});
- await cola.click();await water.click();
+ await cola.click();await next('Dessert?');await water.click();await next('Dessert?');
  assert.deepEqual([await cola.getAttribute('aria-pressed'),await water.getAttribute('aria-pressed')],['false','true'],'another drink replaces the first');
  assert.match(await page.locator('.pdm-cta').innerText(),/10[,.]00/);assert.equal(await page.locator('.pdm-cta').isEnabled(),true);
  assert.match(await plus.getByRole('group',{name:'Dessert?',exact:true}).innerText(),/Opcjonalnie, \+1[,.]90/);
- await plus.getByRole('button',{name:'Brownie',exact:true}).click();assert.match(await page.locator('.pdm-cta').innerText(),/11[,.]90/);
+ await plus.getByRole('button',{name:'Brownie',exact:true}).click();await next('button');assert.match(await page.locator('.pdm-cta').innerText(),/11[,.]90/);
  await menu.locator('.pdm-bcard__top').click();
  await page.waitForTimeout(400);assert.equal(await page.locator('.pdm-cta').isDisabled(),true);
  await menu.getByRole('button',{name:'Cola',exact:true}).click();assert.equal(await page.locator('.pdm-cta').isEnabled(),true);

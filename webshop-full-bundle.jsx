@@ -1,6 +1,7 @@
 import {beginQuickOrder, quickValid, quickError, quickPhone, phoneTooShort} from './webshop-quick.js';
 import {useSuggestions, Suggestions, trackSuggestion} from './webshop-cross-sell.jsx';
 import './webshop-checkout.css';
+import {stepState, stepAfter, showStep} from './webshop-next-step.js';
 import {needsChoice, promotedProducts, allergyCheck, plainLine} from './webshop-quick-add.js';
 import {DietaryProvider, DietaryOptions, DietaryWarning, BasketDietaryWarning, AllergenMark, CardAllergens, AllergenButton, AllergenWindow, useDietary} from './webshop-dietary.jsx';
 import {useGaugeOffers, PromotionGauge, PromotionProducts} from './webshop-promotion-gauge.jsx';
@@ -1308,6 +1309,23 @@ function ProductDetail({ open, product, recommendations, mode, activeVoucher, on
       glideIfHidden(optRefs.current[oid], sc, (elRect, scRect) => sc.scrollTop + (elRect.top - scRect.top) - 8);
     }, IS_TOUCH ? 30 : 180);
   }
+  // Once the choice is drawn, `find` names the next thing to choose in the sheet, if any.
+  const stepTimer = React.useRef(0);
+  React.useEffect(() => () => clearTimeout(stepTimer.current), []);
+  function goTo(find) {
+    clearTimeout(stepTimer.current);
+    stepTimer.current = setTimeout(() => {
+      const box = scrollRef.current, sheet = box?.closest('.pdm');
+      if (sheet) showStep(box, find(box, sheet), sheet.querySelector('.pdm-close'));
+    }, 150);
+  }
+  function goAfter(key) {
+    goTo((box, sheet) => {
+      const steps = [...box.querySelectorAll('[data-state]')];
+      const next = stepAfter(steps.map(step => step.dataset.state), steps.findIndex(step => step.dataset.step === key));
+      return next === null ? null : steps[next] || sheet.querySelector('.pdm-cta:not(:disabled)');
+    });
+  }
   function setSlot(slotId, choiceId) { setBundleSlots((s) => ({ ...s, [slotId]: choiceId })); }
   // Rubrique multi (« 2 choix ») : le tap AJOUTE ou RETIRE, il ne remplace
   // pas : c'était le blocage constaté : le 2e choix écrasait le 1er et la
@@ -1342,8 +1360,9 @@ function ProductDetail({ open, product, recommendations, mode, activeVoucher, on
     setBundleId(bid);
     setSelectedPromotionId(null);
     setBundleSlots({});
-    // The choices open under the picked line: bring the lines back to the top when they do not fit.
-    setTimeout(() => {
+    // The choices open under the picked line. « À la carte » has none: only bring the lines back when they are cut.
+    if (bid) goTo(box => box.querySelector('.pdm-step'));
+    else setTimeout(() => {
       const sc = scrollRef.current;
       glideIfHidden(carRef.current, sc, (elRect, scRect) => sc.scrollTop + (elRect.top - scRect.top) - 8);
     }, 30);
@@ -1521,7 +1540,7 @@ function ProductDetail({ open, product, recommendations, mode, activeVoucher, on
               {product.portions && (
                 <PortionOptions
                   value={portion}
-                  onChange={(value) => { setPortion(value); setBundleId(null); setBundleSlots({}); }}
+                  onChange={(value) => { setPortion(value); setBundleId(null); setBundleSlots({}); goTo(box => box.querySelector('.pdm-menus, .pdm-gauge, .pdm-promotion')); }}
                   product={product}
                 />
               )}
@@ -1665,7 +1684,8 @@ function ProductDetail({ open, product, recommendations, mode, activeVoucher, on
                         const extras = menuStepExtras(slot, b);
                         const note = [multi && `${slotPicked(slot).length}/${slot.max_select}`, multi && required && t('menu.choose', { count: Math.max(1, slot.min_select || 1) }), !required && t('menu.optional')].filter(Boolean).join(', ');
                         return (
-                          <div key={slot.id} className="pdm-step" role="group" aria-label={slot.label}>
+                          <div key={slot.id} className="pdm-step" role="group" aria-label={slot.label} data-step={`menu-${slot.id}`}
+                            data-state={stepState(slotPicked(slot).length, { max: slot.max_select, required, min: slot.min_select })}>
                             <div className="pdm-step__head">
                               <span className="pdm-step__label">{slot.label}</span>
                               <span className="pdm-step__note">{note}{extras.all > 0 && <span className="pdm-step__extra">{note && ', '}+{wsCurrency(extras.all)}</span>}</span>
@@ -1675,7 +1695,10 @@ function ProductDetail({ open, product, recommendations, mode, activeVoucher, on
                                 const on = slotPicked(slot).includes(c.id);
                                 return (
                                   <button key={c.id} type="button" aria-pressed={on} className={(c.img ? 'pdm-step__choice' : 'pdm-step__choice pdm-step__choice--text') + (on ? ' is-on' : '')}
-                                    {...wsTap(() => multi ? toggleSlotMulti(slot.id, c.id, slot.max_select) : setSlot(slot.id, !required && on ? null : c.id))}>
+                                    {...wsTap(() => {
+                                      if (multi) toggleSlotMulti(slot.id, c.id, slot.max_select); else setSlot(slot.id, !required && on ? null : c.id);
+                                      goAfter(`menu-${slot.id}`);
+                                    })}>
                                     {c.img && <img src={c.img} alt="" loading="lazy" decoding="async"/>}
                                     <span>{c.label}{extras.each[i] > 0 && <span className="pdm-step__extra">+{wsCurrency(extras.each[i])}</span>}</span>
                                   </button>
@@ -1725,6 +1748,7 @@ function ProductDetail({ open, product, recommendations, mode, activeVoucher, on
                       {...wsTap(() => {
                         if (blocked) return;
                         setSelectedPromotionId(selected ? null : promotion.id_promotion);
+                        if (!selected) goTo(box => box.querySelector('.pdm-gifts'));
                       })}>
                       <span className={selected && rewardOptions.length ? "pdm-gift-icon" : "pdm-promotion__radio"} aria-hidden="true">{selected && rewardOptions.length > 0 && <PromotionGiftIcon/>}</span>
                       <span className="pdm-promotion__body"><strong>{promotion.name}</strong>
@@ -1756,12 +1780,13 @@ function ProductDetail({ open, product, recommendations, mode, activeVoucher, on
             )}
             {personalEnabled && personalGroups.length>0 && <div className="pdm-personalization">
               <h3>{t('personalization.title')}</h3>
-              {personalGroups.map(group=><fieldset key={group.id}>
+              {personalGroups.map(group=><fieldset key={group.id} data-step={`personal-${group.id}`}
+                data-state={stepState(group.options.filter(o=>personalChoices.includes(o.id)).length, { max: group.max_select, required: group.min_select > 0, min: group.min_select })}>
                 <legend>{group.name} <small>({group.min_select}–{group.max_select})</small></legend>
                 {group.options.map(option=><label key={option.id}>
                   <input type="checkbox" checked={personalChoices.includes(option.id)}
                     disabled={!personalChoices.includes(option.id) && group.options.filter(o=>personalChoices.includes(o.id)).length>=group.max_select}
-                    onChange={e=>setPersonalChoices(current=>e.target.checked?[...current,option.id]:current.filter(id=>id!==option.id))}/>
+                    onChange={e=>{const on=e.target.checked;setPersonalChoices(current=>on?[...current,option.id]:current.filter(id=>id!==option.id));goAfter(`personal-${group.id}`);}}/>
                   <span>{option.name}</span><strong>+{wsCurrency(Number(option.price_delta))}</strong>
                 </label>)}
               </fieldset>)}
