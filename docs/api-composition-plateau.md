@@ -1,7 +1,7 @@
 # Plateau à composer : structure de l'API et fiche produit
 
 Exemple suivi : « Plateau mini sandwiches - 20 pièces » (produit 5610002). Le client choisit les sandwichs du plateau, jusqu'à 20 pièces.
-Maquette : https://claude.ai/artifact/7u4pBLXtEnnijPATLmZJ79 (fichier `docs/maquettes/options-produit/maquette.html`).
+Maquette : `docs/maquettes/options-produit/maquette.html`, branche `claude/practical-thompson-joy7nx` du dépôt TFB-WebShop.
 
 État au 25/12/2026 : rien n'existe dans l'API, rien n'est codé dans le webshop. Tout ce qui porte le nom `composition` ci-dessous est une proposition, calquée sur `personalization`.
 
