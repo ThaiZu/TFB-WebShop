@@ -97,8 +97,8 @@ Règles côté serveur :
 | Code (HTTP 422) | Quand |
 |---|---|
 | `COMPOSITION_REQUIRED` | Plateau à composer envoyé sans composition |
-| `COMPOSITION_INVALID` | Mauvais total, quantité nulle ou négative, `item_id` inconnu ou répété |
-| `COMPOSITION_CHANGED` | `version` dépassée |
+| `COMPOSITION_SELECTION_INVALID` | Mauvais total, quantité nulle ou négative, `item_id` inconnu ou répété |
+| `COMPOSITION_VERSION_CONFLICT` | `version` dépassée |
 | `COMPOSITION_UNAVAILABLE` | Un des sandwichs n'est plus disponible |
 
 ## 4. Fiche produit dans le Panel
