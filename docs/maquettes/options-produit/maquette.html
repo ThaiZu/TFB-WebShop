@@ -153,8 +153,8 @@ const PRODUCTS = {
       ['Tomates & Mozzarella', IMG.b3, ['Gluten', 'Lait']], ['Italien', IMG.b4, ['Gluten', 'Lait']], ['Fromage Gouda Jeune', IMG.b5, ['Gluten', 'Lait']]],
     views: [
       { title: 'Avant', mode: 'plain', units: [[]] },
-      { title: 'A. Avec les noms', mode: 'box', units: [[]], fill: [6, 6, 4, 0, 0, 0] },
-      { title: 'B. Avec les photos', mode: 'box', units: [[]], fill: [6, 6, 4, 0, 0, 0], photos: true },
+      { title: 'Après', mode: 'box', units: [[]], fill: [6, 6, 4, 0, 0, 0] },
+      { title: 'Après, plateau complet', mode: 'box', units: [[]], fill: [6, 6, 4, 2, 1, 1] },
     ] },
   ci: { name: 'Cinnamon rolls', img: IMG.ci, price: 3, al: ['Gluten', 'Lait'], offer: 5,
     group: { name: 'Options', min: 0, max: 1, options: [['Salade frisée', 0], ['Tomates cerises', 0]] },
@@ -179,7 +179,7 @@ const X = '<svg viewBox="0 0 24 24" width="15"><path d="M5 5l14 14M19 5L5 19"/><
 const CHEV = '<svg viewBox="0 0 24 24"><path d="M4 8l8 8 8-8"/></svg>';
 const GIFT = '<svg viewBox="0 0 24 24"><path d="M4 11h16v9H4zM3 7h18v4H3zM12 7v13M12 7c-5 0-5-4-3-4s3 4 3 4c5 0 5-4 3-4s-3 4-3 4"/></svg>';
 let key = 'bx', state = [];
-const reset = () => { state = PRODUCTS[key].views.map(v => ({ mode: v.mode, menu: !!v.menu, drink: v.drink ?? null, active: v.active || 0, fill: v.fill && [...v.fill], photos: v.photos, units: v.units.map(u => [...u]) })); };
+const reset = () => { state = PRODUCTS[key].views.map(v => ({ mode: v.mode, menu: !!v.menu, drink: v.drink ?? null, active: v.active || 0, fill: v.fill && [...v.fill], units: v.units.map(u => [...u]) })); };
 
 const note = g => g.min ? (g.max > g.min ? `${g.min} ou ${g.max}` : `${g.min}`) : '';
 const label = (g, u) => u.length ? u.map(i => g.options[i][0]).join(', ') : g.min ? '…' : 'Nature';
@@ -217,7 +217,7 @@ const box = (p, s) => { const n = sum(s.fill);
   return `<div class="sec"><div class="step" role="group" aria-label="Composition"><div class="head"><b>Composition</b><span class="${n === p.max ? 'won' : ''}" aria-live="polite">${n}/${p.max}</span></div>
   <div class="fill" aria-hidden="true">${Array.from({ length: p.max }, (_, i) => `<i class="${i < n ? 'on' : ''}"></i>`).join('')}</div><div>
   ${p.items.map(([name, img], k) => { const c = s.fill[k];
-    return `<div class="count ${c ? 'on' : ''}">${s.photos ? `<img src="${img}" alt="">` : ''}<span>${name}</span><div><button type="button" data-out="${k}" aria-label="Retirer : ${name}" ${c ? '' : 'disabled'}>−</button><span aria-live="polite">${c}</span><button type="button" data-in="${k}" aria-label="Ajouter : ${name}" ${n >= p.max ? 'disabled' : ''}>+</button></div></div>`; }).join('')}</div></div></div>`; };
+    return `<div class="count ${c ? 'on' : ''}"><img src="${img}" alt=""><span>${name}</span><div><button type="button" data-out="${k}" aria-label="Retirer : ${name}" ${c ? '' : 'disabled'}>−</button><span aria-live="polite">${c}</span><button type="button" data-in="${k}" aria-label="Ajouter : ${name}" ${n >= p.max ? 'disabled' : ''}>+</button></div></div>`; }).join('')}</div></div></div>`; };
 const drinks = (m, s) => `<div class="step" role="group" aria-label="${m.step}"><div class="head"><b>${m.step}</b><span>Facultatif</span></div>
   <div class="tiles" style="--n:2">${m.options.map(([n, img], i) => `<button type="button" class="tile pic" data-drink="${i}" aria-pressed="${s.drink === i}"><img src="${img}" alt=""><span>${n}</span></button>`).join('')}</div></div>`;
 const menus = (p, s) => `<div class="sec"><button type="button" class="row" data-menu="0" aria-pressed="${!s.menu}"><b>À la carte</b><span>${eur(p.price)}</span></button>
