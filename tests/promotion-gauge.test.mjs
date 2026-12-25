@@ -30,7 +30,7 @@ test('products are kept only when the API accepts them as bought and offered', a
   const offers = await loadGaugeOffers({ quote, seeds: [{ id: 99 }], products, context: {} });
   assert.deepEqual(offers[0].pool.map(option => option.id_product), [10, 12]);
   const personal = await loadGaugeOffers({ quote, seeds: [{ id: 99 }], products: [{ id: 10, has_personalization: true }, { id: 12 }], context: {} });
-  assert.deepEqual(personal[0].pool.map(option => option.id_product), [12]);
+  assert.deepEqual(personal[0].pool.map(option => option.id_product), [10, 12], 'its pieces without option do count');
 });
 test('a network failure is never read as a refusal, and the calls are limited', async () => {
   await assert.rejects(loadGaugeOffers({ quote: async (b, preview) => { if (preview) return { promotion_suggestions: [suggestion()] }; throw new Error('offline'); }, seeds: [{ id: 1 }], products: [{ id: 10 }], context: {} }));
@@ -66,6 +66,7 @@ test('an offer is complete or absent, never partial', async () => {
 test('counts ordinary lines of the offer only, without units used by another one', () => {
   const lines = [line(10, 1, 2), line(11, 2), line(10, null), line(12, 3, 1, { promotion_group: 'g' }), line(12, 3, 1, { personalization_selection: {} })];
   assert.equal(countForOffer(offer, lines), 3);
+  assert.equal(countForOffer(offer, [line(10, 1, 3, { personalization_selection: {}, personalization_combines: true })]), 3, 'options count once the API says so');
   const quote = { applied_promotions: [applied(7, '1.00', { protected_line_quantities: { 'k-0': '1.00000000' } })] };
   assert.equal(countForOffer(offer, lines, quote, (_, index) => `k-${index}`), 2);
 });

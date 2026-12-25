@@ -4350,7 +4350,6 @@
 .ws-date-desktop-layer{position:fixed;inset:0;z-index:10020;pointer-events:none}
 .ws-date-desktop-layer .ws-datepop{position:fixed;pointer-events:auto;max-height:calc(100dvh - 24px);overflow-y:auto}
 
-.pdm-personalization{margin:12px 0;text-align:left}.pdm-personalization fieldset{border:0;border-top:1px solid #e8dfd5;margin:8px 0;padding:8px 0}.pdm-personalization legend{font-size:1rem;font-weight:600}.pdm-personalization label{display:flex;align-items:center;gap:10px;min-height:44px}.pdm-personalization label span{flex:1}.pdm-personalization p,.pdm-personalization small{font-size:.8rem;color:#68605b}
 
 /* Promotion rules and mixed-portion examples must remain readable on mobile. */
 .pdm-promotion__rule { display: grid; gap: 5px; margin: 5px 0 7px; font-size: 12px; line-height: 1.45; color: var(--color-text-secondary); }

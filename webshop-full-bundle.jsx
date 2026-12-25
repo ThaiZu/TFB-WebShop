@@ -2,6 +2,7 @@ import {beginQuickOrder, quickValid, quickError, quickPhone, phoneTooShort} from
 import {useSuggestions, Suggestions, trackSuggestion} from './webshop-cross-sell.jsx';
 import './webshop-checkout.css';
 import {stepState, stepAfter, showStep} from './webshop-next-step.js';
+import {countedGroup, countedPieces, plainCount, changeCount, optionsCombine, pieceSelection, pieceDelta} from './webshop-options.js';
 import {needsChoice, promotedProducts, allergyCheck, plainLine} from './webshop-quick-add.js';
 import {DietaryProvider, DietaryOptions, DietaryWarning, BasketDietaryWarning, AllergenMark, CardAllergens, AllergenButton, AllergenWindow, useDietary} from './webshop-dietary.jsx';
 import {useGaugeOffers, PromotionGauge, PromotionProducts} from './webshop-promotion-gauge.jsx';
@@ -1029,6 +1030,23 @@ function ProductQuantityControl({ quantity, stockLimit, onChange, t, bulkQuantit
   </>;
 }
 
+// One line per option, each with its own − / + (webshop-options.js).
+function OptionCounters({ rows, full, disabled, onChange, t }) {
+  return <div className="pdm-options__rows">{rows.map(row => <div key={row.id ?? 'plain'} className={'pdm-options__row' + (row.count ? ' is-on' : '')} role="group" aria-label={row.name}>
+    <span>{row.name}{!!row.delta && <small>+{wsCurrency(row.delta)}</small>}</span>
+    <div className="pdm-qty">
+      <button type="button" className="pdm-qty__btn" disabled={disabled || !row.count || row.last} aria-label={t('qty.dec')} {...wsTap(() => onChange(row.id, -1))}>−</button>
+      <span className="pdm-qty__val" aria-live="polite" aria-atomic="true">{row.count}</span>
+      <button type="button" className="pdm-qty__btn" disabled={disabled || full} aria-label={t('qty.inc')} {...wsTap(() => onChange(row.id, 1))}>+</button>
+    </div>
+  </div>)}</div>;
+}
+
+// Lines of the opened sheet in the quote that previews its offers.
+const previewLineId = (productId, portionId, index) => `promotion-preview-${productId}-${portionId ?? 0}${index ? `-${index}` : ''}`;
+// Pieces that may count for an offer.
+const offerPieces = pieces => pieces.reduce((sum, piece) => sum + (piece.personalization_selection && !piece.personalization_combines ? 0 : piece.qty), 0);
+
 function ProductDetail({ open, product, recommendations, mode, activeVoucher, onClose, onAdd, onPromotionPreview, promotionSuggestions: allPromotionSuggestions = [], promotionOffers = [], gaugePreview = null, promotionBasket = [], upcomingPromotionSuggestions = [], promotionLocked = false, promotionPreviewPending = false, optionsLoading = false, promotionProducts = [], stock, basketUnits = 0 }) {
   const { t, lang } = wsUseT();
   const voucherPortions=voucherProductPortions(activeVoucher,product);
@@ -1060,6 +1078,7 @@ function ProductDetail({ open, product, recommendations, mode, activeVoucher, on
     return out;
   }, [product]);
   const [personalChoices, setPersonalChoices] = React.useState([]);
+  const [optionCounts, setOptionCounts] = React.useState({}); // pieces per option, when each piece takes one at most
   const [pregnancy, setPregnancy] = React.useState(false); // plateaux fromage, version femme enceinte
   const [sel, setSel]                 = React.useState(initSelections);
   const [bundleId, setBundleId]       = React.useState(null);
@@ -1107,6 +1126,7 @@ function ProductDetail({ open, product, recommendations, mode, activeVoucher, on
   React.useEffect(() => {
     setSel(initSelections);
     setPersonalChoices([]);
+    setOptionCounts({});
     setPregnancy(false);
     setUpsellIds({});
     setQty(1);
@@ -1220,23 +1240,29 @@ function ProductDetail({ open, product, recommendations, mode, activeVoucher, on
   const bundleOffer = product?.bundleOffer || null;
   const offerPicked = offerOn && !!bundleOffer;
   const personalGroups = product?.personalization?.groups || [];
-  const personalEnabled = !activeBundle && !selectedPromotion && !offerPicked && !portOpt?.id_product_portion && !product?.is_weighted;
+  const personalShown = personalGroups.length > 0 && !portOpt?.id_product_portion && !product?.is_weighted;
+  const personalEnabled = (!activeBundle || optionsCombine(product?.personalization)) && !selectedPromotion && !offerPicked && !portOpt?.id_product_portion && !product?.is_weighted;
   // Pas sur un menu, un bundle ou une promotion : ces lignes sont recomposées
   // ailleurs et le choix se perdrait.
   const pregnancyEnabled = pregnancyOptionApplies(product) && !activeBundle && !selectedPromotion && !offerPicked;
   const pregnancyChosen = pregnancyEnabled && pregnancy;
-  const personalOptions = personalEnabled ? personalGroups.flatMap(g => g.options.filter(o => personalChoices.includes(o.id))) : [];
+  const counted = countedGroup(personalGroups);
+  const counting = personalEnabled && personalShown && !!counted;
+  // The pieces of the sheet: one line per option when they are counted, otherwise one choice for all.
+  const pieces = counting ? countedPieces(counted, optionCounts, qty)
+    : [{ qty, options: personalEnabled ? personalGroups.flatMap(g => g.options.filter(o => personalChoices.includes(o.id))) : [] }];
   const gaugeOffers = activeBundle || selectedPromotion || offerPicked || product?.is_weighted || deliveryBlocked ? [] : productOffers;
   const pickOptions = new Map(gaugeOffers.flatMap(offer => offer.options).filter(option => option.key !== openedKey).map(option => [option.key, option]));
   const picks = [...pickOptions.values()].filter(option => promotionPicks[option.key] > 0).map(option => ({ option, qty: promotionPicks[option.key] }));
+  const piecesKey = pieces.map(piece => `${piece.qty}x${piece.options.map(option => option.id).join('+')}`).join(',');
   const picksKey = picks.map(pick => `${pick.option.key}x${pick.qty}`).join(',');
   const picksCount = picks.reduce((sum, pick) => sum + pick.qty, 0);
   const picksTotal = picks.reduce((sum, pick) => sum + pick.option.price * pick.qty, 0);
-  const composition = product ? [...promotionBasket, { line: `promotion-preview-${product.id}-${portOpt?.id_product_portion ?? 0}`, productId: product.id, id_product_portion: portOpt?.id_product_portion ?? null, portion: portOpt?.v, qty },
+  const composition = product ? [...promotionBasket, ...pieces.map((piece, index) => ({ line: previewLineId(product.id, portOpt?.id_product_portion, index), productId: product.id, id_product_portion: portOpt?.id_product_portion ?? null, portion: portOpt?.v, qty: piece.qty, ...pieceSelection(piece, product.personalization) })),
     ...picks.map(pick => ({ line: `promotion-pick-${pick.option.key}`, pick: pick.option.key, productId: pick.option.productId, id_product_portion: pick.option.id_product_portion, portion: pick.option.portion, qty: pick.qty }))] : [];
   // While a new quote is on its way, the previous saving stays unless products were taken out.
   const gaugeQuote = gaugeOffers.length && gaugePreview?.quote && gaugePreview.portionId === (portOpt?.id_product_portion ?? null)
-    && qty + picksCount >= gaugePreview.count ? gaugePreview.quote : null;
+    && offerPieces(pieces.map(piece => ({ ...piece, ...pieceSelection(piece, product.personalization) }))) + picksCount >= gaugePreview.count ? gaugePreview.quote : null;
   // Units of one product across the sheet, so that the tiles never go past its stock.
   const pickMax = option => availablePortions(option.product.availability, option.portion,
     basketProductUnits(composition.filter(line => line.pick !== option.key), option.productId));
@@ -1247,16 +1273,16 @@ function ProductDetail({ open, product, recommendations, mode, activeVoucher, on
   const shownAllergens = [...new Set((product?.allergens || []).map(window.resolveAllergen).filter(Boolean))];
   const dietaryWarning = <DietaryWarning t={t} shownIds={shownAllergens} products={Array.isArray(product?.allergens) ? [product] : []}
     extraIds={extraIds.filter(id => String(id) !== String(product?.id))}/>;
-  const personalDelta = personalOptions.reduce((sum,o)=>sum+Number(o.price_delta),0);
-  const unitTotal = offerPicked ? bundleOffer.price : (unit + bundleDelta + upsellDelta + personalDelta);
-  const grossTotal = unitTotal * qty;
+  const unitTotal = offerPicked ? bundleOffer.price : (unit + bundleDelta + upsellDelta);
+  const grossTotal = unitTotal * qty + pieces.reduce((sum, piece) => sum + pieceDelta(piece) * piece.qty, 0);
   const total = grossTotal;
   const displayedTotal = selectedPromotion ? wsPromotionDisplayTotal(selectedPromotion, total) : Math.max(0, total + picksTotal - (gaugeQuote ? Math.max(0, promotionSaving(gaugeQuote) - gaugePreview.basketSaving) : 0));
 
   // Validity
   let missingSlot = null;
   let valid = !personalEnabled || (!product?.personalization_error && !product?.personalization?.unavailable);
-  if (personalEnabled) for (const group of personalGroups) {
+  if (counting) { if (!pieces.length) valid = false; }
+  else if (personalEnabled) for (const group of personalGroups) {
     const count=group.options.filter(o=>personalChoices.includes(o.id)).length;
     if(count<group.min_select || count>group.max_select) valid=false;
   }
@@ -1275,9 +1301,10 @@ function ProductDetail({ open, product, recommendations, mode, activeVoucher, on
       productId: product.id,
       quantity: qty,
       id_product_portion: portOpt?.id_product_portion ?? null,
+      pieces: pieces.map(piece => ({ qty: piece.qty, ...pieceSelection(piece, product.personalization) })),
       picks: picks.map(pick => ({ line: `promotion-pick-${pick.option.key}`, productId: pick.option.productId, id_product_portion: pick.option.id_product_portion, qty: pick.qty })),
     });
-  }, [open, product?.id, qty, picksKey, portOpt?.id_product_portion, valid, offerPicked, activeBundle?.id, onPromotionPreview]);
+  }, [open, product?.id, qty, piecesKey, picksKey, portOpt?.id_product_portion, valid, offerPicked, activeBundle?.id, onPromotionPreview]);
 
   React.useEffect(() => {
     setSelectedPromotionId((current) => !promotionLocked && promotionSuggestions.some((item) => item.is_available !== false && Number(item.id_promotion) === Number(current)) ? current : null);
@@ -1370,7 +1397,19 @@ function ProductDetail({ open, product, recommendations, mode, activeVoucher, on
   function toggleUpsell(id)        { setUpsellIds((s) => ({ ...s, [id]: !s[id] })); }
   function changeQuantity(updater) {
     setSelectedPromotionId(null);
+    if (!counting) setOptionCounts({});
     setQty(updater);
+  }
+  function countOption(id, delta) {
+    const next = changeCount(counted, optionCounts, qty, id, delta);
+    setOptionCounts(next.counts);
+    setQty(next.qty);
+  }
+  function toggleOption(group, id) {
+    const others = personalChoices.filter(choice => !group.options.some(option => option.id === choice));
+    const picked = personalChoices.filter(choice => !others.includes(choice));
+    setPersonalChoices([...others, ...(picked.includes(id) ? picked.filter(choice => choice !== id) : Number(group.max_select) === 1 ? [id] : [...picked, id])]);
+    goAfter(`personal-${group.id}`);
   }
   // Un accordéon qui vient de s'ouvrir (animation ~300 ms) ne doit pas se
   // REFERMER sur un re-tap réflexe « ça n'a pas marché » : anti-rebond.
@@ -1426,7 +1465,6 @@ function ProductDetail({ open, product, recommendations, mode, activeVoucher, on
         ...(gaugeOffers.length ? { promotion_gauge: true } : {}), // kept after a reload, like the other offers
         productId: product.id, note: product.order_note_enabled ? note.trim() : null,
         ...(product.cross_sell_rule_id ? {cross_sell_rule_id:product.cross_sell_rule_id, crossSellDate:product.crossSellDate} : {}),
-        ...(personalEnabled && personalChoices.length>0 ? {personalization_selection:{version:product.personalization.version,option_ids:personalChoices}} : {}),
         ...(activeBundle?.menu_id ? {
           menu_selection: { menu_id: activeBundle.menu_id, version: activeBundle.version, formula_id: activeBundle.id,
             steps: activeBundle.slots.map(slot => ({step_id: slot.id, choice_ids: slotPicked(slot)})) },
@@ -1437,8 +1475,9 @@ function ProductDetail({ open, product, recommendations, mode, activeVoucher, on
         // Pas de suffixe pour l'Entière.
         name: offerPicked ? bundleOffer.name : (activeBundle?.menu_id ? `${activeBundle.menu_name} · ${product.name}` : product.name) + (portOpt && portOpt.v !== 'entier' ? ', ' + portOpt.name : ''),
         qty,
-        price: qty > 0 ? total / qty : (unit + bundleDelta + upsellDelta),
-        options: [...optionLabels.map((label) => ({ label })), ...personalOptions.map(o=>({label:o.name})), ...(pregnancyChosen ? [{ label: t('pregnancy.line') }] : [])],
+        // One basket line per piece kind: the API takes one choice of options per line.
+        pieces: pieces.map(piece => ({ qty: piece.qty, price: unitTotal + pieceDelta(piece), labels: piece.options.map(option => ({ label: option.name })), ...pieceSelection(piece, product.personalization) })),
+        options: [...optionLabels.map((label) => ({ label })), ...(pregnancyChosen ? [{ label: t('pregnancy.line') }] : [])],
         ...(pregnancyChosen ? { pregnancy_safe: true } : {}),
         /* Composition du menu par IDENTIFIANTS, en plus des libelles d'affichage.
            Elle restait dans le composeur : le panier ne portait que des libelles,
@@ -1540,7 +1579,7 @@ function ProductDetail({ open, product, recommendations, mode, activeVoucher, on
               {product.portions && (
                 <PortionOptions
                   value={portion}
-                  onChange={(value) => { setPortion(value); setBundleId(null); setBundleSlots({}); goTo(box => box.querySelector('.pdm-menus, .pdm-gauge, .pdm-promotion')); }}
+                  onChange={(value) => { setPortion(value); setBundleId(null); setBundleSlots({}); goTo(box => box.querySelector('.pdm-options, .pdm-menus, .pdm-gauge, .pdm-promotion')); }}
                   product={product}
                 />
               )}
@@ -1628,6 +1667,36 @@ function ProductDetail({ open, product, recommendations, mode, activeVoucher, on
                 })()}
               </div>
             )}
+
+            {/* OPTIONS: before the menus and the offers. They stay in place, but off, while the API refuses them with the picked one. */}
+            {personalShown && <section className={'pdm-options' + (personalEnabled ? '' : ' is-off')} aria-label={t('personalization.title')}>
+              {personalGroups.map(group => {
+                const count = group.options.filter(option => personalChoices.includes(option.id)).length;
+                const min = Number(group.min_select), max = Number(group.max_select);
+                const plain = counting ? plainCount(counted, optionCounts, qty) : 0;
+                return <div key={group.id} className="pdm-step" role="group" aria-label={group.name} data-step={`personal-${group.id}`}
+                  data-state={!personalEnabled || (counted && (min < 1 || pieces.length)) ? 'done' : stepState(count, { max, required: min > 0, min })}>
+                  <div className="pdm-step__head">
+                    <span className="pdm-step__label">{group.name}</span>
+                    {!counted && <span className="pdm-step__note">{min < 1 ? t('menu.optional') : max > min ? t(max - min > 1 ? 'personalization.range' : 'personalization.either', { min, max }) : min}</span>}
+                  </div>
+                  {counted ? <OptionCounters disabled={!personalEnabled} t={t} onChange={countOption} full={qty >= (deliveryStockLeft ?? 99)}
+                    rows={[...(min < 1 ? [{ id: null, name: t('personalization.plain'), count: personalEnabled ? plain : 0, last: qty < 2 }] : []),
+                      ...group.options.map(option => ({ id: option.id, name: option.name, delta: Number(option.price_delta), count: personalEnabled ? optionCounts[option.id] || 0 : 0, last: min < 1 && qty < 2 }))]}/>
+                    : <div className="pdm-options__tiles" style={{ '--n': Math.min(3, group.options.length) }}>
+                      {group.options.map(option => {
+                        const on = personalEnabled && personalChoices.includes(option.id);
+                        return <button key={option.id} type="button" aria-pressed={on} className={'pdm-step__choice pdm-step__choice--text' + (on ? ' is-on' : '')}
+                          disabled={!personalEnabled || (!on && max > 1 && count >= max)} {...wsTap(() => toggleOption(group, option.id))}>
+                          <span>{option.name}{Number(option.price_delta) !== 0 && <span className="pdm-step__extra">+{wsCurrency(Number(option.price_delta))}</span>}</span>
+                        </button>;
+                      })}
+                    </div>}
+                </div>;
+              })}
+              {!personalEnabled && <p className="pdm-opt__hint">{t('personalization.exclusive')}</p>}
+            </section>}
+            {(product?.personalization_error || product?.personalization?.unavailable) && <p role="alert">{t('personalization.unavailable')}</p>}
 
             {/* BUNDLE ERP : deux options exclusives, le produit seul par défaut.
                 Même registre que le composeur (pdm-bcard). Le bouton du bas
@@ -1719,7 +1788,7 @@ function ProductDetail({ open, product, recommendations, mode, activeVoucher, on
               const state = gaugeState(offer, countForOffer(offer, composition, gaugeQuote, wsQuoteLineKey), gaugeQuote);
               const options = offer.options.filter(option => option.key !== openedKey);
               const limit = deliveryStockLeft ?? 99;
-              const complete = offer.pool.length === 1 && offer.pool[0].key === openedKey && qty + state.missing <= limit ? () => changeQuantity(q => Math.min(q + state.missing, limit)) : null;
+              const complete = offer.pool.length === 1 && offer.pool[0].key === openedKey && !(counting && Number(counted.min_select) > 0) && qty + state.missing <= limit ? () => changeQuantity(q => Math.min(q + state.missing, limit)) : null;
               return <section className="pdm-gauge" key={offer.id} aria-label={offerLabel(offer, t)}>
                 <PromotionGauge offer={offer} filled={state.filled} saving={state.saving} money={wsCurrency} icon={<PromotionGiftIcon/>} onComplete={complete} t={t}/>
                 {options.length > 0 && <PromotionProducts t={t} counts={promotionPicks} disabled={adding}
@@ -1778,22 +1847,6 @@ function ProductDetail({ open, product, recommendations, mode, activeVoucher, on
                 </div>
               </section>
             )}
-            {personalEnabled && personalGroups.length>0 && <div className="pdm-personalization">
-              <h3>{t('personalization.title')}</h3>
-              {personalGroups.map(group=><fieldset key={group.id} data-step={`personal-${group.id}`}
-                data-state={stepState(group.options.filter(o=>personalChoices.includes(o.id)).length, { max: group.max_select, required: group.min_select > 0, min: group.min_select })}>
-                <legend>{group.name} <small>({group.min_select}–{group.max_select})</small></legend>
-                {group.options.map(option=><label key={option.id}>
-                  <input type="checkbox" checked={personalChoices.includes(option.id)}
-                    disabled={!personalChoices.includes(option.id) && group.options.filter(o=>personalChoices.includes(o.id)).length>=group.max_select}
-                    onChange={e=>{const on=e.target.checked;setPersonalChoices(current=>on?[...current,option.id]:current.filter(id=>id!==option.id));goAfter(`personal-${group.id}`);}}/>
-                  <span>{option.name}</span>{Number(option.price_delta) !== 0 && <strong>+{wsCurrency(Number(option.price_delta))}</strong>}
-                </label>)}
-              </fieldset>)}
-              <p>{t('personalization.exclusive')}</p>
-            </div>}
-            {(product?.personalization_error || product?.personalization?.unavailable) && <p role="alert">{t('personalization.unavailable')}</p>}
-
             {/* Optional choices: closed by default, after the product's own options. */}
             <div className="pdm-folds">
               {pregnancyEnabled && <label className="pdm-pregnancy">
@@ -1837,7 +1890,7 @@ function ProductDetail({ open, product, recommendations, mode, activeVoucher, on
               <div className="pdm-delivery-notice" role="status">{t('stock.quantityChanged')}</div>}
             {addError && <div className="pdm-delivery-notice" role="alert">{addError}</div>}
             {selectedPromotion && !rewardChoice && <div className="pdm-delivery-notice">{t('promotion.inline.oneSet')}</div>}
-            {!selectedPromotion && !product.is_weighted && <ProductQuantityControl key={product.id}
+            {!selectedPromotion && !product.is_weighted && !counting && <ProductQuantityControl key={product.id}
               quantity={qty} stockLimit={deliveryStockLeft} onChange={changeQuantity} t={t}
               bulkQuantityEnabled={product.webshop_bulk_quantity_enabled}/>}
             <button className="pdm-cta" aria-busy={adding} disabled={adding || (selectedPromotion && promotionPreviewPending) || product.is_weighted || !valid || deliveryBlocked || (deliveryStockLeft !== null && qty > deliveryStockLeft)} {...wsTap(handleConfirm, { shield: true })}>
@@ -5752,11 +5805,11 @@ function ShopFrame({ variant }) {
       ? { ...current, [option]: true }
       : current);
   }, []);
-  const previewPromotionsForDetail = React.useCallback(({ productId, quantity, id_product_portion, picks = [] }) => {
+  const previewPromotionsForDetail = React.useCallback(({ productId, quantity, id_product_portion, pieces = [], picks = [] }) => {
     const requestId = ++detailPromotionRequest.current;
     const context = normaliseShoppingContext(browseContext);
     const contextKey = JSON.stringify([shopId, mode, basket, date, context, productId, id_product_portion, user?.id]);
-    const key = JSON.stringify([contextKey, quantity, picks]);
+    const key = JSON.stringify([contextKey, quantity, pieces, picks]);
     const empty = { key, contextKey, productId: Number(productId), suggestions: [], upcomingSuggestions: [], gauge: null };
     const standardCart = basket.length === 0 || (cartContext.mode === 'standard' && Number(cartShopId) === Number(shopId));
     if (!shopId || context.mode !== 'standard' || voucherApplied?.ok || !standardCart || !window.WSQuote || typeof window.WSQuote.quote !== 'function') {
@@ -5774,13 +5827,12 @@ function ShopFrame({ variant }) {
     }));
     const controller = new AbortController();
     const timer = setTimeout(() => {
-      const previewLine = {
-        line: `promotion-preview-${productId}-${id_product_portion ?? 0}`,
-        productId: Number(productId), qty: Number(quantity),
+      const previewLines = (pieces.length ? pieces : [{ qty: Number(quantity) }]).map((piece, index) => ({
+        ...piece, line: previewLineId(productId, id_product_portion, index), productId: Number(productId),
         id_product_portion: id_product_portion ?? null, shopping_context: context,
-      };
+      }));
       const pickLines = picks.map(pick => ({ ...pick, shopping_context: context }));
-      window.WSQuote.quote({ shopId, mode, publicOnly:!user, basket: [...basket, previewLine, ...pickLines], promotionPreviewLineKey: previewLine.line,
+      window.WSQuote.quote({ shopId, mode, publicOnly:!user, basket: [...basket, ...previewLines, ...pickLines], promotionPreviewLineKey: previewLines[0].line,
         shoppingContext: context, deliveryDate: date, signal: controller.signal })
         .then(quote => {
           if (requestId !== detailPromotionRequest.current) return;
@@ -5793,7 +5845,7 @@ function ShopFrame({ variant }) {
             ...empty, status: 'ready',
             suggestions: forProduct(quote?.promotion_suggestions || quote?.bundle_suggestions),
             upcomingSuggestions: forProduct(quote?.upcoming_promotion_suggestions),
-            gauge: { quote, portionId: id_product_portion ?? null, count: Number(quantity) + picks.reduce((sum, pick) => sum + pick.qty, 0) },
+            gauge: { quote, portionId: id_product_portion ?? null, count: offerPieces(previewLines) + picks.reduce((sum, pick) => sum + pick.qty, 0) },
           });
           markDetailOptionReady(productId, 'promotionsReady');
         })
@@ -6323,7 +6375,7 @@ function ShopFrame({ variant }) {
     return { ...offer, options: offer.pool.flatMap(option => {
       const product = allProducts.find(item => Number(item.id) === option.id_product);
       const portion = product && portionOptionList(product).find(item => (item.id_product_portion ?? null) === option.id_product_portion);
-      if (!portion || pregnancyOptionApplies(product) || product.options?.some(item => item.required) || availablePortions(product.availability, portion.v) === 0
+      if (!portion || product.has_personalization || pregnancyOptionApplies(product) || product.options?.some(item => item.required) || availablePortions(product.availability, portion.v) === 0
         || (mode === 'delivery' && (product.no_delivery || product.office_delivery === false))) return [];
       return [{ key: option.key, productId: product.id, id_product_portion: option.id_product_portion, product, portion: product.portions ? portion.v : null,
         portionName: portion.name, price: portion.price, name: product.name + (mixed && portion.v !== 'entier' ? ', ' + portion.name : ''),
@@ -6594,16 +6646,20 @@ function ShopFrame({ variant }) {
     if (browseContext.mode !== 'standard' && hasUnsupportedOfficeConfiguration(line)) {
       setStockErr(t('officeAccess.configurationUnsupported')); return false;
     }
-    const candidate = { ...line, shop_id: shopId, shopping_context: normaliseShoppingContext(browseContext),
-      context_label: { office_name: catalogueContextData?.office?.name, offer_name: catalogueContextData?.offer?.name } };
-    if (needsCartReplacement(basket, candidate.shopping_context, shopId)) { setPendingContextLine(candidate); return false; }
-    setBasket(current => [...current, candidate, ...extras]);
-    analyticsEvent('add_to_cart', [candidate, ...extras]);
+    // Pieces with different options come as one line each; a note goes with the first one only.
+    const { pieces, ...base } = line;
+    const candidates = (pieces?.length ? pieces : [{}]).map(({ labels = [], ...piece }, index) => ({ ...base, ...piece,
+      ...(index ? { line: crypto.randomUUID(), note: null } : {}), options: [...(base.options || []), ...labels],
+      shop_id: shopId, shopping_context: normaliseShoppingContext(browseContext),
+      context_label: { office_name: catalogueContextData?.office?.name, offer_name: catalogueContextData?.offer?.name } }));
+    if (needsCartReplacement(basket, candidates[0].shopping_context, shopId)) { setPendingContextLine(candidates); return false; }
+    setBasket(current => [...current, ...candidates, ...extras]);
+    analyticsEvent('add_to_cart', [...candidates, ...extras]);
     return true;
   }
   function confirmContextReplacement() {
     if (!pendingContextLine) return;
-    setVoucherApplied(null); setVoucherInput(''); setBasket([pendingContextLine]); analyticsEvent('add_to_cart', [pendingContextLine]); setPendingContextLine(null);
+    setVoucherApplied(null); setVoucherInput(''); setBasket(pendingContextLine); analyticsEvent('add_to_cart', pendingContextLine); setPendingContextLine(null);
   }
   function canAddProduct(productId, qty, portion) {
     const product = allProducts.find(item => String(item.id) === String(productId));

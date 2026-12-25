@@ -35,14 +35,13 @@
 .pdm-scrim .pdm .pdm-optrow,
 .pdm-scrim .pdm .pdm-bundles,
 .pdm-scrim .pdm .pdm-promotion,
-.pdm-scrim .pdm .pdm-personalization { margin: 22px 0 0; padding: 20px 0 0; border: 0; border-top: 1px solid var(--card-line); border-radius: 0; background: none; box-shadow: none; }
+.pdm-scrim .pdm .pdm-options { margin: 22px 0 0; padding: 20px 0 0; border: 0; border-top: 1px solid var(--card-line); border-radius: 0; background: none; box-shadow: none; }
 .pdm-scrim .pdm .pdm-optrow__head { display: flex; align-items: baseline; justify-content: flex-start; gap: 10px; margin: 0 0 12px; padding: 0; }
 .pdm-scrim .pdm .pdm-section-head,
 .pdm-scrim .pdm .pdm-promotion__head { margin: 0 0 12px; padding: 0; }
 .pdm-scrim .pdm .pdm-optrow__head .pdm-opt__label,
 .pdm-scrim .pdm .pdm-section-title,
-.pdm-scrim .pdm .pdm-promotion__head > span,
-.pdm-scrim .pdm .pdm-personalization h3 { margin: 0; color: var(--color-text); font: 400 21px/1.15 var(--font-title); letter-spacing: 0; text-transform: none; }
+.pdm-scrim .pdm .pdm-promotion__head > span { margin: 0; color: var(--color-text); font: 400 21px/1.15 var(--font-title); letter-spacing: 0; text-transform: none; }
 .pdm-scrim .pdm .pdm-opt__req { margin: 0; padding: 0; background: none; color: var(--color-text-muted); font-size: 14px; font-weight: 400; letter-spacing: 0; text-transform: none; }
 .pdm-scrim .pdm .pdm-opt__hint { margin: 10px 0 0; color: var(--color-text-muted); font-size: 14px; line-height: 1.4; }
 .pdm-scrim .pdm .pdm-voucher { margin: 20px 0 0; }
@@ -55,6 +54,19 @@
 .pdm-scrim .pdm .pdm-seg__lbl { font-size: 15px; font-weight: 500; }
 .pdm-scrim .pdm .pdm-seg__delta { color: var(--color-text-muted); font-size: 14px; font-weight: 400; opacity: 1; }
 .pdm-scrim .pdm .pdm-seg__btn--portion .pdm-seg__delta { grid-column: 1 / -1; }
+
+/* Options: one counter per option, or tiles when a piece takes several */
+.pdm-options > .pdm-step:first-child { margin-top: 0; }
+.pdm-options__row { display: flex; align-items: center; gap: 12px; min-height: 60px; border-top: 1px solid var(--card-line); color: var(--color-text); font: 400 15px/1.35 var(--font-ui); }
+.pdm-options__row:first-child { border-top: 0; }
+.pdm-options__row > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.pdm-options__row.is-on > span { color: var(--color-primary); font-weight: 500; }
+.pdm-options__row small { margin-left: 6px; color: var(--color-text-muted); font-size: 14px; font-weight: 400; }
+.pdm-scrim .pdm .pdm-options__row .pdm-qty { flex: none; width: 152px; gap: 0; }
+.pdm-options__tiles { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 8px; }
+.pdm-options__tiles .pdm-step__choice:disabled { color: rgba(34, 34, 34, .4); cursor: default; }
+.pdm-options.is-off .pdm-step { opacity: .6; }
+.pdm-options.is-off .pdm-step__choice:disabled { color: inherit; }
 
 /* Menus and offers */
 .pdm-scrim .pdm .pdm-bcard-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; margin: 0; padding: 0; overflow: visible; }

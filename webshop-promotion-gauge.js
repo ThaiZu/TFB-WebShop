@@ -70,7 +70,7 @@ export async function loadGaugeOffers({ quote, seeds, products, context, onList 
     catch (error) { if (!error?.code) throw error; return false; }
   };
   const checks = offers.map(offer => ({ offer, entries: offer.pool
-    .filter(option => products.some(product => Number(product.id) === option.id_product && !product.has_personalization && !product.is_weighted))
+    .filter(option => products.some(product => Number(product.id) === option.id_product && !product.is_weighted))
     .map(option => ({ offer, option })) })).filter(check => check.entries.length);
   const withPool = (offer, entries) => ({ ...offer, pool: entries.map(entry => entry.option) });
   // Counted in portions, the other products of the same categories may count as bought.
@@ -103,7 +103,7 @@ export async function loadGaugeOffers({ quote, seeds, products, context, onList 
 }
 
 const plain = line => !line.promotion_group && !line.menu_selection && !line.bundleId && !line.bundleOfferId
-  && !line.personalization_selection && line.weight_grams == null;
+  && (!line.personalization_selection || line.personalization_combines) && line.weight_grams == null;
 const applications = (quote, id) => (quote?.applied_promotions || []).filter(item => item?.source === 'AUTOMATIC'
   && (id == null || Number(item.id_promotion) === id));
 

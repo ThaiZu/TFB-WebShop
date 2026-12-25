@@ -26,18 +26,25 @@ for(const width of [1440,390]){
  });
  const page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));
  await page.goto('https://webshop.tfbuddy.local/?shop=2&category=all');
+ await page.locator('.ws-cookie-panel button').first().click(); // on a phone it covers the sheet
  await page.locator('.ws-card .ws-card__name').first().click();
- await page.locator('.pdm-personalization').waitFor({state:'visible'});
- assert.equal(await page.locator('.pdm-cta').isDisabled(),true);
- assert.deepEqual(await page.locator('.pdm-personalization label').evaluateAll(l=>l.map(e=>!!e.querySelector('strong'))),[true,true,false]); // free option: no price
- await page.getByLabel('Bekon',{exact:false}).check();
+ await page.locator('.pdm-options').waitFor({state:'visible'});
+ const row=name=>page.locator('.pdm-options__row').filter({hasText:name}),total=()=>page.locator('.pdm-cta').innerText();
+ assert.equal(await page.locator('.pdm-cta').isDisabled(),true); // a choice is required
+ assert.equal(await page.locator('.pdm-foot .pdm-qty').count(),0); // the counters are the quantity
+ assert.deepEqual(await page.locator('.pdm-options__row').evaluateAll(l=>l.map(e=>!!e.querySelector('small'))),[true,true,false]); // free option: no price
+ await row('Bekon').locator('button').last().click();
  assert.equal(await page.locator('.pdm-cta').isEnabled(),true);
- assert.equal(await page.getByLabel('Ser',{exact:false}).isDisabled(),true);
- assert.match(await page.locator('.pdm-cta').innerText(),/6[,.]50/);
+ assert.match(await total(),/6[,.]50/);
+ await row('Musztarda').locator('button').last().click();await row('Musztarda').locator('button').last().click();
+ assert.match(await total(),/16[,.]50/);
+ await row('Musztarda').locator('button').first().click();
+ assert.match(await total(),/11[,.]50/);
  await page.locator('.pdm-cta').click();
  await page.waitForTimeout(500);
- const selected=quotes.find(q=>q.products.some(p=>p.personalization_selection));
- assert.ok(selected,'selection reached quote');assert.deepEqual(selected.products[0].personalization_selection,{version:3,option_ids:[11]});
+ const last=quotes.at(-1).products; // one line per option
+ assert.deepEqual(last.map(p=>[p.quantity,p.personalization_selection]),[[1,{version:3,option_ids:[11]}],[1,{version:3,option_ids:[13]}]]);
+ assert.ok(last.every(p=>!('personalization_combines' in p)));
  assert.deepEqual(errors,[]);assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
  await context.close();console.log('PASS personalization selection + quote, width '+width);
 }
