@@ -128,7 +128,7 @@ Fichiers concernés le jour où l'API est prête : `webshop-catalog-adapter.js` 
 
 ## 6. À décider
 
-- Les sandwichs garnis de l'API (Thon 2300010, Club 2300016…) sont des demi-baguettes entières, à 5,80 € pièce. Pour un plateau, il faut des produits « mini », sinon le stock et les recettes seront faux. Il n'existe aujourd'hui qu'un seul « Mini sandwiche garni / pièces » (5610003).
+- Les sandwichs garnis de l'API (Thon 2300010, Club 2300016…) sont des demi-baguettes entières, vendues de 5,80 € à 6,50 € pièce à Sombreffe. Pour un plateau, il faut des produits « mini », sinon le stock et les recettes seront faux. Il n'existe aujourd'hui qu'un seul « Mini sandwiche garni / pièces » (5610003).
 - 20 pièces exactement, ou un plateau moins rempli est-il permis ? La maquette demande les 20.
 
 ## 7. Options combinées, déjà attendu par le webshop
