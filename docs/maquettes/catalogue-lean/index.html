@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Webshop plus lean</title>
+<meta name="claude:search" content="Maquette avant / après de la page catalogue d'une boulangerie en ligne, avec le panier ouvert. Deux versions allégées, A avec les dessins des rayons et B sans, sur ordinateur et téléphone. On touche une image pour l'agrandir et passer de l'avant à l'après.">
+<style>
+@font-face { font-family: Gotham; src: url(fonts/Gotham_Book.otf); font-weight: 400; }
+@font-face { font-family: Gotham; src: url(fonts/Gotham_Medium.otf); font-weight: 500 700; }
+:root { color-scheme: light; --red: #8d1d2c; --ink: #222; --line: rgba(34, 34, 34, .16); }
+* { box-sizing: border-box; min-width: 0; }
+body { margin: 0; padding: 28px clamp(16px, 3vw, 48px) 56px; background: #fff; color: var(--ink); font: 16px/1.4 Gotham, Montserrat, system-ui, sans-serif; overflow-x: clip; }
+main { max-width: 1800px; margin: auto; }
+.top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px 32px; margin-bottom: 24px; }
+h1 { margin: 0; font-size: 32px; line-height: 1.1; font-weight: 500; }
+button { font: inherit; color: inherit; cursor: pointer; }
+:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+.pick { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; width: min(460px, 100%); }
+.pick button { min-height: 48px; padding: 0 12px; border: 0; border-radius: 12px; background: #f4efe8; font-weight: 500; }
+.pick [aria-pressed=true] { background: var(--red); color: #fff; }
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+.pair + .pair { margin: 40px auto 0; max-width: 820px; }
+figure { margin: 0; }
+figcaption { margin-bottom: 8px; font-weight: 500; }
+figure + figure figcaption { color: var(--red); }
+figure button { display: block; width: 100%; padding: 0; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: #eae4dc; cursor: zoom-in; }
+img { display: block; width: 100%; height: auto; }
+@media (max-width: 820px) { .pair.wide { grid-template-columns: minmax(0, 1fr); } .pair { gap: 12px; } h1 { font-size: 28px; } }
+dialog { width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 16px; border: 0; background: #2a2423; }
+dialog[open] { display: grid; grid-template-rows: minmax(0, 1fr) auto; gap: 12px; justify-items: center; }
+dialog .pic { display: grid; place-items: center; width: 100%; height: 100%; }
+dialog img { width: auto; height: auto; max-width: 100%; max-height: calc(100vh - 92px); border-radius: 12px; }
+dialog .pick button { background: #fff; }
+dialog .pick button[aria-pressed=true] { background: var(--red); }
+dialog .pick { grid-template-columns: repeat(3, 1fr); }
+</style>
+</head>
+<body>
+<main>
+  <div class="top">
+    <h1>Webshop plus lean</h1>
+    <div class="pick" id="pick" role="group" aria-label="Version">
+      <button data-v="a" aria-pressed="true">A, avec dessins</button>
+      <button data-v="b" aria-pressed="false">B, sans dessins</button>
+    </div>
+  </div>
+  <div class="pair wide">
+    <figure><figcaption>Avant</figcaption><button data-s="1536"><img src="img/avant-1536.webp" width="3072" height="1392" alt="Avant, ordinateur. Toucher pour agrandir."></button></figure>
+    <figure><figcaption>Après</figcaption><button data-s="1536" data-after><img src="img/a-1536.webp" width="3072" height="1392" alt="Après, ordinateur. Toucher pour agrandir."></button></figure>
+  </div>
+  <div class="pair">
+    <figure><figcaption>Avant</figcaption><button data-s="390"><img src="img/avant-390.webp" width="780" height="1560" alt="Avant, téléphone. Toucher pour agrandir."></button></figure>
+    <figure><figcaption>Après</figcaption><button data-s="390" data-after><img src="img/a-390.webp" width="780" height="1560" alt="Après, téléphone. Toucher pour agrandir."></button></figure>
+  </div>
+</main>
+<dialog id="zoom" aria-label="Image agrandie">
+  <div class="pic"><img id="big" alt=""></div>
+  <div class="pick" id="swap"><button data-k="avant">Avant</button><button data-k="apres">Après</button><button data-k="close">Fermer</button></div>
+</dialog>
+<script>
+{
+  const $ = id => document.getElementById(id);
+  let version = location.hash === '#b' ? 'b' : 'a', size = '1536';
+  function choose(v) {
+    version = v;
+    for (const b of $('pick').children) b.setAttribute('aria-pressed', b.dataset.v === v);
+    for (const b of document.querySelectorAll('[data-after]')) b.firstElementChild.src = `img/${v}-${b.dataset.s}.webp`;
+  }
+  function look(k) {
+    $('big').src = `img/${k === 'avant' ? 'avant' : version}-${size}.webp`;
+    $('big').alt = k === 'avant' ? 'Avant' : 'Après';
+    for (const b of $('swap').children) if (b.dataset.k !== 'close') b.setAttribute('aria-pressed', b.dataset.k === k);
+  }
+  $('pick').onclick = e => { const b = e.target.closest('button'); if (b) choose(b.dataset.v); };
+  document.querySelector('main').addEventListener('click', e => {
+    const b = e.target.closest('button[data-s]'); if (!b) return;
+    size = b.dataset.s; look('after' in b.dataset ? 'apres' : 'avant'); $('zoom').showModal();
+  });
+  $('swap').onclick = e => { const k = e.target.closest('button')?.dataset.k; if (k === 'close') $('zoom').close(); else if (k) look(k); };
+  $('zoom').addEventListener('keydown', e => { if (e.key === 'ArrowLeft') look('avant'); if (e.key === 'ArrowRight') look('apres'); });
+  choose(version);
+  for (const v of ['a', 'b']) for (const s of ['1536', '390']) new Image().src = `img/${v}-${s}.webp`;
+}
+</script>
+</body>
+</html>
