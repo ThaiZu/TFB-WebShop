@@ -26,9 +26,6 @@ async function run(browser,width){
    verificationPosts.push([request.method(),path.split('/orders/')[1],request.postDataJSON()]);
    verified=request.postDataJSON().code==='123456';
    data={ok:verified,verified};status=verified?200:422;
-  } else if(path.endsWith('/cancel')){
-   assert.equal(path.split('/orders/')[1],'WEB-2-E/cancel');
-   data={ok:true};cancelled=true;
   }
   else if(path.endsWith('/shops'))data=[{id:2,name:'Corbais',default_lang:'fr',languages:'fr,nl',collect_enabled:1}];
   else if(path.endsWith('/clients/auth/me'))data={user:{id:7,email,firstName:'Sophie',lastName:'Martin',postalCode:'1435',locality:'Corbais',activationRequired:false}};
@@ -126,10 +123,12 @@ async function run(browser,width){
  ]);
  const invoice=cards.nth(4);
  await invoice.locator(add?'form.ws-resend':'div.ws-resend').waitFor();
- page.once('dialog',dialog=>dialog.accept());
- await invoice.locator('.ws-acc__inv-cancel').click();
- await invoice.locator('.ws-acc__inv-cancel').waitFor({state:'detached'});
- assert.ok(cancelled);
+ assert.equal(await invoice.locator(".ws-acc__inv-cancel").count(),0,"orders cannot be cancelled online");
+ assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+ // The shop cancels the order while the customer is away.
+ cancelled=true;
+ await page.evaluate(()=>document.dispatchEvent(new Event("visibilitychange")));
+ await invoice.locator(".ws-resend").waitFor({state:"detached"});
  assert.equal(await invoice.locator('.ws-resend').count(),0,'cancelled invoice offers neither verification nor resend');
  assert.deepEqual(errors,[]);
  await context.close();console.log('PASS '+width);

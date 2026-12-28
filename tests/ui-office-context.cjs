@@ -56,7 +56,7 @@ assert.equal(calls.find(c=>c.path.endsWith('/office-invites/accept')).body.token
 await page.getByRole('button',{name:'Katalog sklepu',exact:true}).click();
 await page.locator('.ws-catalogue-loading').waitFor({state:'detached'});
 // Ordinary menu establishes ordinary price/context.
-async function addProduct(){await page.locator('.ws-card .ws-add').click();await page.locator('.pdm-cta').waitFor();await page.locator('.pdm-cta').click();await page.locator('.pdm-cta').waitFor({state:'detached'});}
+async function addProduct(){await page.locator('.ws-card .ws-card__name').click();await page.locator('.pdm-cta').waitFor();await page.locator('.pdm-cta').click();await page.locator('.pdm-cta').waitFor({state:'detached'});}
 await addProduct();await page.waitForFunction(()=>document.querySelector('.ws-line'));
 await page.getByRole('button',{name:'Oferta: Party offer',exact:true}).click();
 await page.getByRole('alertdialog').waitFor();
@@ -96,7 +96,7 @@ assert.equal(order.basket[0].shopping_context.office_id,11);
 await page.getByRole('button',{name:'Katalog biura: Office B',exact:true}).click();await page.locator('.ws-catalogue-loading').waitFor({state:'detached'});await addProduct();
 if(width<600)await page.locator('.ws-tabbar__btn--cart').click();
 await page.locator('.ws-basket:visible .ws-cta').click();await page.locator('.ws-checkout__foot-actions .ws-cta').click();await page.locator('.ws-slot').first().click();await page.locator('.ws-checkout__foot-actions .ws-cta').click();
-await page.locator('.ws-co-voucher__input').fill('BAD');await page.locator('.ws-co-voucher__apply').click();await page.locator('.ws-co-voucher__err').waitFor();
+await page.locator('.ws-co-voucher__input').fill('BAD');await page.locator('.ws-co-voucher__apply').click();await page.locator('.ws-checkout__pay-err',{hasText:'Nieprawidłowy kod'}).waitFor();
 assert.equal(await page.locator('.ws-co-voucher__code').count(),0,'HTTP 200 with invalid voucher must not be accepted');
 await page.locator('.ws-co-voucher__input').fill('GOOD');await page.locator('.ws-co-voucher__apply').click();await page.locator('.ws-co-voucher__code').waitFor();assert.equal(await page.locator('.ws-co-voucher__code').innerText(),'GOOD');
 await page.locator('.ws-checkout__back').click();

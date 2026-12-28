@@ -19,7 +19,7 @@ for(const width of [1440,390]){
  });
  const page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));await page.goto('https://webshop.tfbuddy.local/?shop=2&category=category%3A14100');
  const consent=page.locator('.ws-cookie-panel');if(await consent.isVisible())await consent.locator('button').last().click();
- await page.locator('.ws-card .ws-add').first().click();
+ await page.locator('.ws-card .ws-card__name').first().click();
  const card=page.locator('.pdm-promotion__card');
  await card.locator('.pdm-promotion__rule').waitFor();
  for(const [name,quantity,fraction] of [['Całość',1,''],['1/2',2,'1/2'],['1/4',4,'1/4']]){

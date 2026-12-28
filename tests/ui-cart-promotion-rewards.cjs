@@ -27,7 +27,7 @@ for(const width of [1440,390]){
   return route.fulfill({json:body});
  });
  const page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));await page.goto(base+'?shop=2&category=category%3A14100');
- await page.locator('.ws-card .ws-add').first().click();
+ await page.locator('.ws-card .ws-card__name').first().click();
  await page.locator('.pdm-seg--portions').getByRole('radio',{name:/1\/4/}).click();
  for(let i=0;i<3;i++)await page.locator('.pdm-qty__btn').last().click();
  await page.locator('.pdm-cta').click();

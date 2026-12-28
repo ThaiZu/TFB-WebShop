@@ -55,7 +55,7 @@ const assert = require('node:assert/strict');
       const page = await context.newPage();
       page.on('pageerror', error => errors.push(error.message));
       await page.goto(`${base}?shop=2&category=category%3A70`);
-      await page.locator('.ws-card .ws-add').first().click();
+      await page.locator('.ws-card .ws-card__name').first().click();
       const quick = page.locator('.pdm-quick-qty');
       const value = page.locator('.pdm-qty__val');
       const plus = page.locator('.pdm-qty__btn').last();
@@ -144,7 +144,7 @@ const assert = require('node:assert/strict');
       assert.ok(quotes.some(quote => !quote.promotion_preview_line_key && quote.products.some(line => Number(line.quantity) === expected)), 'the cart API receives the exact selected quantity');
       if (width < 600) await page.locator('.ws-drawer__close').click();
       if (stockLimit == null) {
-        await page.locator('.ws-card .ws-add').first().click();
+        await page.locator('.ws-card .ws-card__name').first().click();
         await value.waitFor();
         assert.equal(await value.innerText(), '1');
         await preset(25).click();

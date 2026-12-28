@@ -483,7 +483,7 @@
       try {
         sessionStorage.removeItem('ws.pendingPay');
         sessionStorage.removeItem('ws.lastPay');
-        Object.keys(sessionStorage).filter(key => key.startsWith('ws.order.token.')).forEach(key => sessionStorage.removeItem(key));
+        Object.keys(sessionStorage).filter(key => key.startsWith('ws.order.')).forEach(key => sessionStorage.removeItem(key));
       } catch (_) {}
       window.dispatchEvent(new Event('ws:payment-logout'));
       await sessionMutation(() => revoke(refreshToken));

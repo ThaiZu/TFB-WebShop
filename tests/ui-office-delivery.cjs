@@ -46,7 +46,7 @@ const raw=()=>({id:11,name:'Office test cake',id_category:3,is_active:1,webshop_
   assert.equal(await page.locator('.ws-main .ws-office-menus').count(),0);
   const allergenNames=page.locator('.ws-card .ws-card__allergens').first();
   await allergenNames.waitFor();
-  assert.equal((await allergenNames.innerText()).split(', ').length,6);
+  assert.equal(await allergenNames.locator('svg,img').count(),6);
   assert.equal(await page.locator('.ws-cat--season').count(),1);
 
   assert.equal(await page.locator('.ws-office-catalog-button').count(),0);
@@ -72,7 +72,8 @@ const raw=()=>({id:11,name:'Office test cake',id_category:3,is_active:1,webshop_
   }
   assert.ok(Math.abs(menuBox.y+menuBox.height/2-modesBox.y-modesBox.height/2)<2,'Catalogues and fulfilment share one row');
   const manageBox=await page.locator('.ws-nav--A .ws-office-manage').boundingBox();
-  assert.ok(Math.abs(manageBox.x+manageBox.width-menuBox.x-menuBox.width)<2,'My offices is right aligned '+JSON.stringify({menuBox,manageBox}));
+  const langBox=await page.locator('.ws-nav--A .ws-nav__lang').boundingBox(),allergensBox=await page.locator('.ws-nav--A .ws-nav__allergens-btn').boundingBox();
+  assert.ok(langBox.x+langBox.width<=manageBox.x&&manageBox.x+manageBox.width<allergensBox.x,'My offices is the first icon after the language '+JSON.stringify({langBox,manageBox,allergensBox}));
   }else{
     const topBox=await page.locator('.ws-nav--A .ws-nav__left').boundingBox();
     assert.ok(modesBox.y>=topBox.y+topBox.height,'Fulfilment below shop and date');
@@ -123,7 +124,7 @@ const raw=()=>({id:11,name:'Office test cake',id_category:3,is_active:1,webshop_
   assert.equal(await modal.getByRole('switch').isChecked(),true);
   await modal.getByRole('button',{name:'Wybierz punkt dostawy',exact:true}).click();
   await page.locator('.ws[data-mode="delivery"]').waitFor();
-  assert.match(await page.locator('.ws-basket__office').first().innerText(),/Office B/);
+  assert.equal(await page.locator('.ws-basket__office').count(),0,'an empty basket holds only its title and one sentence');
   assert.equal(await page.locator('.ws-office-billing').count(),0);
   assert.deepEqual(preference,{officeId:15,siteId:19});
   assert.equal(await page.locator('.ws-office-catalog-button').innerText(),'Office B');
@@ -161,7 +162,7 @@ const raw=()=>({id:11,name:'Office test cake',id_category:3,is_active:1,webshop_
   const controls=await page.locator('.ws-nav--A button:visible').evaluateAll(buttons=>buttons.map(button=>({name:button.getAttribute('aria-label')||button.textContent,height:button.getBoundingClientRect().height})));
   assert.ok(controls.every(button=>Math.abs(button.height-44)<1),JSON.stringify(controls));
 
-  await page.locator('.ws-card .ws-add').click();await page.locator('.pdm-cta').click();await page.locator('.pdm-cta').waitFor({state:'detached'});
+  await page.locator('.ws-card .ws-card__name').click();await page.locator('.pdm-cta').click();await page.locator('.pdm-cta').waitFor({state:'detached'});
   await page.waitForFunction(()=>document.querySelector('.ws-line'));
   // Changing delivery to collection requires explicit consent to clear the cart.
   await page.getByRole('tab',{name:'Odbiór w sklepie',exact:true}).click();
@@ -183,7 +184,7 @@ const raw=()=>({id:11,name:'Office test cake',id_category:3,is_active:1,webshop_
   await modal.locator('select').nth(1).locator('option[value="8"]').waitFor({state:'attached'});
   await modal.getByRole('button',{name:'Wybierz punkt dostawy',exact:true}).click();
   await page.getByRole('button',{name:'Oferta: Party offer',exact:true}).waitFor();
-  await page.locator('.ws-card .ws-add').click();await page.locator('.pdm-cta').click();await page.locator('.pdm-cta').waitFor({state:'detached'});
+  await page.locator('.ws-card .ws-card__name').click();await page.locator('.pdm-cta').click();await page.locator('.pdm-cta').waitFor({state:'detached'});
   await page.waitForFunction(()=>document.querySelector('.ws-line'));
   // Cancel changing delivery preserves the basket.
   await page.getByRole('tab',{name:'Dostawa do biura',exact:true}).click();
@@ -223,7 +224,7 @@ const raw=()=>({id:11,name:'Office test cake',id_category:3,is_active:1,webshop_
   assert.equal(await page.locator('.ws-office-catalog-button').count(),0);
   assert.equal(await page.getByRole('button',{name:'Oferta: Party offer',exact:true}).count(),0);
 
-  await page.locator('.ws-card .ws-add').click();await page.locator('.pdm-cta').click();await page.locator('.pdm-cta').waitFor({state:'detached'});
+  await page.locator('.ws-card .ws-card__name').click();await page.locator('.pdm-cta').click();await page.locator('.pdm-cta').waitFor({state:'detached'});
   await page.waitForFunction(()=>document.querySelector('.ws-line'));
   await page.getByRole('tab',{name:'Dostawa do biura',exact:true}).click();
   await switchDialog.waitFor();

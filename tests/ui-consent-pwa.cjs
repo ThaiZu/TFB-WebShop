@@ -57,6 +57,9 @@ const server = http.createServer((req,res) => {
  await context.setOffline(true);await page.reload({waitUntil:'domcontentloaded'});
  await page.locator('.ws-cookie-settings').waitFor({state:'attached'});
  assert.deepEqual(await page.evaluate(()=>[window.WSConsent.get().analytics,window.WSConsent.integrationAllowed('ga4'),sessionStorage.getItem('ws.pendingPay')]),[false,false,'keep-fixture']);
+ // Offline, the worker serves the dictionary of its own build, never to a page of another build.
+ await page.waitForFunction(()=>window.WSI18n.isLoaded());
+ assert.deepEqual(await page.evaluate(()=>Promise.all(['?v=2026-12-23','?v-2026-12-23'].map(v=>fetch('/locales/pl.json'+v).then(()=>'cached',()=>'network')))),['network','network']);
  assert.deepEqual(external,[]);
  console.log('PASS PWA: old worker upgraded, legacy cache removed, unrelated cache preserved, no API/token caching, offline consent retained and analytics disabled');
  await context.close();

@@ -28,6 +28,8 @@ const assert = require('node:assert/strict');
             webshop_availability: { status: 'not_enforced', inventory_enforced: false, quantity_available: null } }];
         } else if (url.pathname.endsWith('/cart/quote')) {
           const payload = request.postDataJSON();
+          // The offers of the shop are read once for the gauges, whatever the product.
+          if (payload.products.every(line => line.line_key.startsWith('web-gauge-'))) return route.fulfill({ json: { promotion_suggestions: [] } });
           quotes.push(payload);
           const target = payload.products.find(line => line.line_key === payload.promotion_preview_line_key);
           const quantity = Number(target?.quantity);
@@ -56,7 +58,7 @@ const assert = require('node:assert/strict');
       const page = await context.newPage();
       page.on('pageerror', error => errors.push(error.message));
       await page.goto(`${base}?shop=2&category=category%3A70`);
-      await page.locator('.ws-card .ws-add').first().click();
+      await page.locator('.ws-card .ws-card__name').first().click();
       const upcoming = page.locator('.pdm-promotion--upcoming');
       const active = page.locator('.pdm-promotion:not(.pdm-promotion--upcoming)');
       const plus = page.locator('.pdm-qty__btn').last();

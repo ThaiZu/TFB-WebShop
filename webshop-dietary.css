@@ -1,31 +1,5 @@
 .ws-diet { color: #302925; text-align: left; min-width: 0; overflow-wrap: anywhere; }
 .ws-diet p { margin: 0 0 6px; color: #60534a; font-size: 13px; }
-.ws-diet .ws-diet__hint { padding-left: 31px; }
-.ws-diet__options label {
-  cursor: pointer;
-  min-height: 44px;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  font-weight: 400;
-}
-.ws-diet__options input[type="checkbox"] {
-  appearance: auto;
-  width: 22px;
-  height: 22px;
-  margin: 0;
-  flex: none;
-  accent-color: var(--color-primary, #8d1d2c);
-}
-.ws-diet__options fieldset { min-width: 0; border: 0; padding: 0; margin: 4px 0; }
-.ws-diet__choices {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0 12px;
-  margin: 0 0 8px;
-}
-.ws-diet label:has(input:checked) { color: var(--color-primary, #8d1d2c); }
-.ws-diet__options .ws-linkbtn { min-height: 38px; }
 .ws-diet-alert {
   display: grid;
   gap: 2px;
@@ -37,10 +11,14 @@
   overflow-wrap: anywhere;
 }
 
+/* Basket: the icon alone, beside the quantity, no « Contient … » line. */
+.ws .ws-basket .ws-line__foot > .ws-diet-alert { margin: 0; }
+.ws .ws-basket .ws-line__foot .ws-allergen-mark svg { width: 17.5px; height: 17.5px; }
+.ws-diet-alert__icons { display: flex; flex-wrap: wrap; gap: 8px; padding: 3px 2px; }
+
 /* Tiles: text on the full width, price and button aligned at the bottom. */
 .ws-card__allergens { color: #60534a; font: 400 12px/1.4 var(--font-ui, sans-serif); overflow-wrap: anywhere; }
 .ws .ws-grid .ws-card:not(.ws-category-card) { grid-template-areas: "photo photo" "body body"; grid-template-rows: auto 1fr; }
 .ws .ws-grid .ws-card:not(.ws-category-card) > .ws-card__body { display: flex; flex-direction: column; padding: 10px 12px 12px; }
-.ws .ws-grid .ws-card:not(.ws-category-card) .ws-card__meta { display: flex; flex-wrap: wrap; align-items: center; min-height: 44px; margin-top: auto; padding-right: 76px; }
+.ws .ws-grid .ws-card:not(.ws-category-card) .ws-card__meta { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-start; gap: 2px 7px; min-height: 44px; margin-top: auto; padding-right: 50px; }
 .ws .ws-grid .ws-card:not(.ws-category-card) .ws-card__icons { grid-area: body; align-self: end; justify-self: end; z-index: 1; }
-@media (max-width: 760px) { .ws .ws-grid .ws-card:not(.ws-category-card) .ws-card__meta { padding-right: 50px; } }

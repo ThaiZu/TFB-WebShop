@@ -15,11 +15,12 @@ const catalogue = [
 ];
 const launch = () => chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined,headless:true,args:['--no-sandbox']});
 
-async function shop(browser, {width,lang='fr',enabled=true,recommend=false,lost=false,expiry=false,redirect=false,recoverPayment=false,promotion=false,noteProducts=[11,12]}) {
+async function shop(browser, {width,lang='fr',enabled=true,recommend=false,lost=false,expiry=false,redirect=false,recoverPayment=false,promotion=false,noteProducts=[11,12],todayOnly=[],shops=['Shop A'],quoteFault}) {
   const context = await browser.newContext({viewport:{width,height:890},isMobile:width<600,hasTouch:width<600,serviceWorkers:'block'});
   const page = await context.newPage();
   const calls = [], errors = [];
   let total, login=false;
+  const today = new Date().toLocaleDateString('sv-SE');
   const requests = path => calls.filter(c => c.path.endsWith(path));
   page.setDefaultTimeout(7500);
   page.on('pageerror', e => errors.push(e.message));
@@ -34,10 +35,13 @@ async function shop(browser, {width,lang='fr',enabled=true,recommend=false,lost=
     const body = req.postData() ? req.postDataJSON() : null;
     calls.push({path,body,headers:req.headers(),url:url.href});
     let status=200, json=[];
-    if (path.endsWith('/shops')) json=[{id:2,name:'Shop A',default_lang:lang,languages:'pl,fr,nl',collect_enabled:1}];
-    else if (path.endsWith('/products/available')) json=catalogue.map(p=>
-      noteProducts.includes(p.id) ? {...p,order_note_enabled:1} : p);
+    if (path.endsWith('/shops')) json=shops.map((name,i)=>({id:2+i,name,default_lang:lang,languages:'pl,fr,nl',collect_enabled:1}));
+    else if (path.endsWith('/products/available')) json=catalogue
+      .filter(p=>!todayOnly.includes(p.id) || url.searchParams.get('date')===today)
+      .map(p=>noteProducts.includes(p.id) ? {...p,order_note_enabled:1} : p);
     else if (path.endsWith('/cart/quote')) {
+      const fault = quoteFault && !body.promotion_preview_line_key && quoteFault(body,today);
+      if (fault) return fault==='offline' ? route.abort() : route.fulfill({status:400,json:{code:fault}});
       const items=body.products.map(line=>{
         const price=Number(catalogue.find(c=>c.id===line.id_product).webshop.price_gross);
         return {...line,total_gross_value_after_discount:price*line.quantity,unit_gross_price:price};
@@ -55,7 +59,8 @@ async function shop(browser, {width,lang='fr',enabled=true,recommend=false,lost=
       if(enabled===null) status=503;
       json={quickOrderEnabled:enabled};
     }
-    else if (path.endsWith('/cross-sell') && recommend) json=catalogue.slice(1).filter(p=>!body.productIds.includes(p.id))
+    else if (path.endsWith('/cross-sell') && recommend) json=catalogue.slice(1)
+      .filter(p=>!body.productIds.includes(p.id) && (recommend===true || recommend.includes(p.id)))
       .map(p=>({ruleId:99,productId:p.id,name:p.name,price:Number(p.webshop.price_gross),allergen_codes:p.webshop.allergen_codes}));
     else if (path.endsWith('/availability/slots')) json=[{id:1,label:'15:00 – 15:30',capacity:30,current_orders:0,available:true}];
     else if (path.endsWith('/payment-methods')) json=['shop','deferred','stripe'].map(method=>({method,family:method,label:method}));
@@ -102,8 +107,15 @@ async function shop(browser, {width,lang='fr',enabled=true,recommend=false,lost=
   const cart = page.locator('.ws-basket:visible');
   const next = page.locator('.ws-checkout__foot-actions .ws-cta');
   const openCart = async () => {if (width<=1024) await page.locator('.ws-tabbar__btn--cart').click();};
+  // Highlights an allergen from the « 14 allergens » window.
+  const mark = async name => {
+    await page.locator('.ws-nav__allergens-btn').click();
+    await page.locator('.al-card',{hasText:name}).click();
+    await page.locator('.al-actions__go').click();
+    await page.locator('.al-modal').waitFor({state:'detached'});
+  };
   const add = async note => {
-    await page.locator('.ws-card .ws-add').first().click();
+    await page.locator('.ws-card .ws-card__name').first().click();
     if (note) {
       await page.locator('.pdm-fold').filter({has:page.locator('.pdm-note')}).locator('summary').click();
       await page.locator('.pdm-note').fill(note);
@@ -129,6 +141,6 @@ async function shop(browser, {width,lang='fr',enabled=true,recommend=false,lost=
     }
   };
   const close = async () => {await context.close();assert.deepEqual(errors,[]);};
-  return {page,errors,calls,requests,ref,url,cart,next,openCart,add,chooseSlot,submitContact,screenshot,close};
+  return {page,errors,calls,requests,ref,url,cart,next,openCart,add,mark,chooseSlot,submitContact,screenshot,close};
 }
 module.exports={launch,shop};

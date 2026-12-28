@@ -5,7 +5,7 @@ async function checkout(browser, width, noteProducts, promotion, changed = false
   const {page, cart, next, openCart, chooseSlot, submitContact, close} =
     await shop(browser, {width, noteProducts, promotion, changed});
   try {
-    await page.locator('.ws-card .ws-add').first().click();
+    await page.locator('.ws-card .ws-card__name').first().click();
     await page.locator('.pdm-cta').waitFor();
     assert.equal(await page.locator('.pdm-note').count(), noteProducts.includes(11) ? 1 : 0);
     if (promotion) await page.locator('.pdm-promotion__card').click();
@@ -13,7 +13,9 @@ async function checkout(browser, width, noteProducts, promotion, changed = false
     await page.locator('.pdm-cta').waitFor({state:'detached'});
     await openCart();
     const notes = cart.locator('.ws-line__note');
-    assert.equal(await notes.count(), noteProducts.length);
+    // Empty comments stay behind a link: one per product that accepts them, plus the order.
+    const links = cart.locator('.ws-comment-link');
+    assert.equal(await links.count(), noteProducts.length + 1);
     if (promotion) {
       const row = cart.locator('.ws-line--promotion');
       for (const name of ['Cola', 'Brioche']) {
@@ -21,9 +23,11 @@ async function checkout(browser, width, noteProducts, promotion, changed = false
       }
     }
     if (noteProducts.length) {
+      await links.first().click();
       assert.match(await notes.getAttribute('aria-label'), /Cola/);
       await notes.fill('Sans glace');
     }
+    await links.last().click();
     await cart.locator('textarea').fill('Sac papier');
     await cart.locator('.ws-cta').click();
     await chooseSlot();

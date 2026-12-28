@@ -10,6 +10,7 @@ async function run(browser, options) {
     await openCart();
     assert.match(requests('/webshop/config')[0].url,/\?shopId=2$/);
     const notes=cart.locator('.ws-line__note');
+    await cart.locator('.ws-comment-link').last().click();
     assert.equal(await notes.count(),2);
     assert.equal(await notes.first().getAttribute('maxlength'),'255');
     assert.equal(await notes.first().inputValue(),'Sans tomates');
@@ -203,12 +204,16 @@ async function privateNotes(browser) {
   const {page,cart,add,next,chooseSlot,submitContact,requests,close} = await shop(browser,{width:1440,lang:'pl',promotion:true});
   try {
     await add('private-A');
-    await page.locator('.ws-card .ws-add').first().click();
+    await page.locator('.ws-card .ws-card__name').first().click();
     await page.locator('.pdm-promotion__card').click();
     await page.locator('.pdm-fold').filter({has:page.locator('.pdm-note')}).locator('summary').click();
     await page.locator('.pdm-note').fill('private-B');
     await page.locator('.pdm-cta').click();
     const notes=cart.locator('.ws-line__note');
+    await notes.nth(1).waitFor();
+    assert.equal(await cart.locator('.ws-comment-link').count(),2,'empty comments stay behind a link');
+    await cart.locator('.ws-comment-link').last().click();
+    await cart.locator('.ws-comment-link').first().click();
     await notes.nth(2).waitFor();
     const values=()=>notes.evaluateAll(inputs=>inputs.map(input=>input.value));
     assert.deepEqual(await values(),['private-A','','private-B']);
@@ -234,8 +239,8 @@ async function privateNotes(browser) {
     assert.deepEqual(requestsSeen,[[[11,'private-A'],[12,'private-Cola'],[11,'private-B']]]);
     await page.locator('.ws-checkout__back').click();
     await page.evaluate(()=>window.WSAuth.logout());
-    assert.deepEqual(await values(),['','','']);
-    assert.equal(await cart.locator('textarea').inputValue(),'');
+    await page.waitForFunction(()=>[...document.querySelectorAll('.ws-line__note')].every(input=>!input.value));
+    assert.equal(await cart.locator('textarea').evaluateAll(all=>all.map(input=>input.value).join('')),'');
     assert.doesNotMatch(await storage(),/private-/);
     await page.evaluate(()=>{
       const saved=JSON.parse(window.WSSessionStorage.getItem('ws.promotionBasket'));
@@ -243,8 +248,8 @@ async function privateNotes(browser) {
       window.WSSessionStorage.setItem('ws.promotionBasket',JSON.stringify(saved));
     });
     await page.reload();
-    await notes.nth(2).waitFor();
-    assert.deepEqual(await values(),['','','']);
+    await cart.locator('.ws-comment-link').nth(3).waitFor();
+    assert.deepEqual(await values(),[]);
     assert.doesNotMatch(await storage(),/legacy-note/);
     assert.ok(requests('/cart/quote').every(call=>!JSON.stringify(call.body).includes('private-')));
     console.log('PASS promotion notes and logout');

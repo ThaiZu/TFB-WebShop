@@ -1,5 +1,5 @@
 // API quantities are equivalents of a whole product, never a number of portions.
-const portionFactors = { entier: 1, demi: 0.5, quart: 0.25, huitieme: 0.125 };
+export const portionFactors = { entier: 1, demi: 0.5, quart: 0.25, huitieme: 0.125 };
 const statuses = ['available', 'out_of_stock', 'production', 'uninitialized', 'unknown', 'unconfirmed'];
 
 export function normaliseAvailability(value, initializedAt) {

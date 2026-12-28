@@ -10,9 +10,9 @@ export function trackSuggestion(event, item, shopId) {
   }).catch(() => {});
 }
 
-// The lookup is independent of dietary preferences. Filter locally before limiting the list.
+// Independent of the highlighted allergens: every suggestion stays listed.
 export function useSuggestions({shopId, mode, date, time, basket = [], productId, placement}) {
-  const {selected, byId} = useDietary();
+  const {byId} = useDietary();
   const [response, setResponse] = React.useState(null);
   const day = date instanceof Date ? window.WSAvailability.isoOf(date) : date;
   const ids = [...new Set([productId, ...basket.map(line => line.productId)].map(Number).filter(Boolean))];
@@ -39,10 +39,6 @@ export function useSuggestions({shopId, mode, date, time, basket = [], productId
       || product.is_weighted || !(Number(item.price) > 0) || !Number.isFinite(Number(item.price))
       || (mode === 'delivery' ? product.no_delivery : !product.click_and_collect)
       || availablePortions(product.availability) === 0) continue;
-    if (selected.length && (!Array.isArray(item.allergen_codes) || !item.allergen_codes.every(code => {
-      const id = window.resolveAllergen(code);
-      return id && !selected.includes(id);
-    }))) continue;
     seen.add(product.id);
     result.push({...item, product, date:day, productId:product.id, price:Number(item.price),
       complex:!!(product.has_menu_options || product.has_personalization || product.portions
@@ -53,11 +49,10 @@ export function useSuggestions({shopId, mode, date, time, basket = [], productId
 }
 
 function Tile({item, shopId, onPick, active, t, currency, disabled}) {
-  const {selected} = useDietary();
   const tile = React.useRef(null);
   const sent = React.useRef(false);
   React.useEffect(() => {
-    if (sent.current || selected.length || !window.IntersectionObserver) return;
+    if (sent.current || !window.IntersectionObserver) return;
     const observer = new IntersectionObserver(([entry]) => {
       if (!entry.isIntersecting || sent.current) return;
       sent.current = true;
@@ -66,7 +61,7 @@ function Tile({item, shopId, onPick, active, t, currency, disabled}) {
     });
     observer.observe(tile.current);
     return () => observer.disconnect();
-  }, [selected.length, shopId, item.productId, item.ruleId]);
+  }, [shopId, item.productId, item.ruleId]);
   const configure = item.complex && active !== undefined;
   const name = item.product.name || item.name;
   const img = item.product.img || item.img || 'img/placeholders/cake.png';

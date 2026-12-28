@@ -2,6 +2,9 @@ const normalize = value => String(value ?? '').toLowerCase().normalize('NFD')
   .replace(/\p{M}/gu, '').replace(/œ/g, 'oe').replace(/æ/g, 'ae')
   .replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 
+// Small words the customer types without meaning them: « bûche de noël », « quiche au saumon ».
+const small = new Set('a au aux d de des du en et l la le les van de het een en met voor do dla i na z ze'.split(' '));
+
 function oneEdit(a, b) {
   if (Math.abs(a.length - b.length) > 1) return false;
   if (a.length < b.length) return oneEdit(b, a);
@@ -15,7 +18,8 @@ function oneEdit(a, b) {
 export function searchProducts(products, query, categoryName = product => product.cat) {
   const phrase = normalize(query);
   if (!phrase) return products;
-  const terms = phrase.split(' ');
+  const typed = phrase.split(' ');
+  const terms = typed.some(term => !small.has(term)) ? typed.filter(term => !small.has(term)) : typed;
   return products.flatMap(product => {
     const name = normalize(product.name);
     const words = name.split(' ');

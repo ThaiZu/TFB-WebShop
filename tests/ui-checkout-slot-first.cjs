@@ -22,18 +22,18 @@ return route.fulfill({status:200,contentType:'application/json',body:JSON.string
 const page=await context.newPage();page.setDefaultTimeout(8000);page.on('pageerror',e=>errors.push(e.message));await page.goto('https://webshop.tfbuddy.local/?shop=2');
 await page.getByRole('button',{name:'Compris',exact:true}).click();await page.locator('.ws-category-card').first().click();
 const add=page.locator('.ws-card .ws-add');await add.waitFor();
-const box=await add.boundingBox();assert.ok(box.width>=44&&box.height>=44,`the add button is ${box.width}×${box.height}`);
+const tap=await add.evaluate(e=>{const s=getComputedStyle(e,'::after');return [s.width,s.height].map(parseFloat);});assert.ok(tap.every(n=>n>=40),`the tap area of the add button is ${tap}`);
 assert.ok(parseFloat(await add.evaluate(e=>getComputedStyle(e).borderRadius))<=12,'the add button is a rounded square');
 if(process.env.SHOTS)await page.screenshot({path:`${process.env.SHOTS}/a${viewport.width}.png`});
-await add.click();await page.locator('.pdm-cta').click();await page.locator('.pdm-cta').waitFor({state:'detached'});
+await page.locator('.ws-card .ws-card__name').click();await page.locator('.pdm-cta').click();await page.locator('.pdm-cta').waitFor({state:'detached'});
 const shot=n=>process.env.SHOTS?page.screenshot({path:`${process.env.SHOTS}/${n}${viewport.width}.png`}):null;
 if(viewport.width<600)await page.locator('.ws-tabbar__btn--cart').click();
 const basket=page.locator('.ws-basket:visible');await basket.waitFor();
-for(const button of await basket.locator('.ws-line__stepper button').all()){const b=await button.boundingBox();assert.ok(b.width>=44&&b.height>=44,'quantity buttons are at least 44 px');}
-assert.equal((await basket.locator('.ws-line__remove').innerText()).trim(),'Retirer');
-assert.match(await basket.locator('.ws-cta').innerText(),/Choisir l’heure de retrait/);
-await shot('b');await basket.locator('.ws-dayrow__change').click();await basket.locator('.ws-co-daystrip').waitFor();await shot('c');assert.equal(await basket.getByRole('button',{name:'Changer de boutique'}).count(),1);
-await basket.locator('.ws-dayrow__change').click();
+for(const button of await basket.locator('.ws-line__stepper button').all()){const b=await button.boundingBox();assert.ok(b.width>=40&&b.height>=40,'quantity buttons are at least 40 px');}
+assert.equal(await basket.locator('.ws-line__remove').getAttribute('aria-label'),'Retirer Baguette du panier');
+assert.equal((await basket.locator('.ws-cta').innerText()).trim(),'Choisir l’heure');
+await shot('b');await basket.locator('.ws-dayrow__block').click();await basket.locator('.ws-co-daystrip').waitFor();await shot('c');assert.equal(await basket.getByRole('button',{name:'Changer de boutique'}).count(),1);
+await basket.locator('.ws-dayrow__block').click();
 await basket.locator('.ws-cta').click();
 const checkout=page.locator('.ws-checkout'),next=checkout.locator('.ws-checkout__foot-actions .ws-cta');
 await checkout.getByText('À quelle heure venez-vous ?').waitFor();

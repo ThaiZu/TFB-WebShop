@@ -27,7 +27,7 @@ return route.fulfill({status:200,contentType:'application/json',body:JSON.string
 const page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));await page.goto((build?'https://webshop.test':'https://webshop.tfbuddy.local')+'/?shop=2&category=category%3A3');
 await page.waitForFunction(()=>window.WSConsent?.configuration()!=null);
 if(await page.locator('.ws-cookie-panel').count())await page.locator('.ws-cookie-actions button').last().click();
-await page.locator('.ws-card .ws-add').click();await page.locator('.pdm-cta').click();await page.locator('.pdm-cta').waitFor({state:'detached'});
+await page.locator('.ws-card .ws-card__name').click();await page.locator('.pdm-cta').click();await page.locator('.pdm-cta').waitFor({state:'detached'});
 await page.locator('.ws-basket:visible .ws-cta').click();
 await page.locator('.ws-slot').first().click();await page.locator('.ws-checkout__foot-actions .ws-cta').click();
 await page.getByText('Zaloguj się, aby kontynuować',{exact:true}).waitFor();
