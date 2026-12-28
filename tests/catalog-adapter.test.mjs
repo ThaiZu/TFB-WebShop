@@ -95,3 +95,77 @@ test('product order notes require explicit opt in from the catalogue', () => {
     assert.equal(adaptShopCatalogue([product({order_note_enabled:value})]).products[0].order_note_enabled, true);
   }
 });
+
+test('portion aliases only replace labels, with numeric fallbacks for older catalogues', () => {
+  const half = product().portions[0];
+  const localized = product({
+    whole_display_label: ' Ganze Torte ',
+    portions: [
+      {...half, display_label: 'Halbe Torte'},
+      {...half, id: 102, portion_type: 'ONE_QUARTER', display_label: ' ', shop_price_gross: '4.00'},
+    ],
+  });
+  const [cake, legacy] = adaptShopCatalogue([localized, product({id: 12})]).products;
+  assert.deepEqual(cake.portionOptions, [
+    {v:'entier', label:'Ganze Torte', price:12.5},
+    {v:'demi', label:'Halbe Torte', price:7, id_product_portion:101},
+    {v:'quart', label:'1/4', price:4, id_product_portion:102},
+  ]);
+  assert.equal(legacy.portionOptions[1].label, '1/2');
+  assert.equal(legacy.wholeLabel, '');
+});
+
+test('language changes refresh existing basket labels while preserving quantities and prices', async () => {
+  const {displayBasketLine}=await import('../webshop-product-labels.js');
+  const [cake]=adaptShopCatalogue([product({
+    name:'Kuchen',whole_display_label:'Ganz',
+    portions:[{...product().portions[0],display_label:'Hälfte'}],
+  })]).products;
+  const line={productId:11, name:'Gâteau', portion:'demi', id_product_portion:101, qty:3, price:7, options:[]};
+  assert.deepEqual(displayBasketLine(line,cake),{...line,name:'Kuchen · Hälfte'});
+  const whole={...line,id_product_portion:null,portion:'entier'};
+  assert.deepEqual(displayBasketLine(whole,cake),{...whole,name:'Kuchen · Ganz'});
+  const offer={...line,promotion_group:'offer'};
+  assert.deepEqual(displayBasketLine(offer,cake),{...offer,name:'Kuchen',portion_label:'Hälfte'});
+  const unavailable={...line,id_product_portion:999};
+  assert.equal(displayBasketLine(unavailable,cake),unavailable);
+});
+
+test('a whole item missing from the current catalogue uses its localized quote name', async () => {
+  const {displayBasketLine}=await import('../webshop-product-labels.js');
+  const line={productId:11,name:'Beza',qty:2,price:8,options:[]};
+  const item={id_product:11,product_name:'Baiser',portion_display_label:null};
+  assert.deepEqual(displayBasketLine(line,null,item),{...line,name:'Baiser'});
+  assert.equal(displayBasketLine({...line,portion:'entier'},null,item).name,'Baiser');
+  assert.equal(displayBasketLine(line,null,{...item,id_product:12}),line);
+  assert.equal(displayBasketLine(line,null,{...item,product_name:' '}),line);
+  for (const special of [
+    {...line,promotion_group:'offer'},
+    {...line,personalization_selection:{option_ids:[3]}},
+    {...line,portion:'demi',id_product_portion:101},
+  ]) assert.equal(displayBasketLine(special,null,item),special);
+  const half={...line,portion:'demi',id_product_portion:101};
+  const quotedHalf={...item,id_product_portion:101,portion_display_label:'Hälfte'};
+  assert.equal(displayBasketLine(half,null,quotedHalf).name,'Baiser · Hälfte');
+  assert.equal(displayBasketLine(half,null,{...quotedHalf,id_product_portion:102}),half);
+  assert.equal(displayBasketLine(half,null,{...quotedHalf,id_product_portion:null}),half);
+  assert.equal(displayBasketLine(line,null,quotedHalf),line);
+});
+
+test('a missing catalogue portion uses only a matching, fully labelled quote for an ordinary line', async () => {
+  const {displayBasketLine}=await import('../webshop-product-labels.js');
+  const [cake]=adaptShopCatalogue([product()]).products;
+  const line={productId:11,name:'Beza · Ćwiartka',portion:'quart',id_product_portion:102,qty:2,price:4,options:[]};
+  const item={id_product:11,id_product_portion:102,product_name:'Baiser',portion_display_label:'Viertel'};
+  assert.deepEqual(displayBasketLine(line,cake,item),{...line,name:'Baiser · Viertel'});
+  for (const quote of [
+    undefined, {...item,id_product:12}, {...item,id_product_portion:101},
+    {...item,id_product:undefined}, {...item,id_product_portion:undefined},
+    {...item,portion_display_label:null}, {...item,portion_display_label:'  '}, {...item,product_name:''},
+  ]) assert.equal(displayBasketLine(line,cake,quote),line);
+  for (const special of [
+    {...line,id_product_portion:null}, {...line,productId:null},
+    {...line,promotion_group:'offer'}, {...line,personalization_selection:{option_ids:[3]}},
+    {...line,bundleOfferId:6},
+  ]) assert.equal(displayBasketLine(special,cake,item),special);
+});

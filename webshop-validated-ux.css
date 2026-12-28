@@ -79,15 +79,13 @@
 @media (max-width: 720px) { .ws-modal__panel--narrow:not(:has(.ws-form--register)) > .ws-modal__title { padding-right: 56px; font-size: 27px; } }
 
 /* My orders */
-.ws-resend { margin-block: -4px; display: inline-flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 2px 10px; margin-left: auto; text-align: right; font: 400 12.5px/1.4 var(--font-ui); }
-.ws-resend__btn {
-  min-height: 32px; padding: 4px 0; border: 0; background: none; color: var(--color-text-muted); font: inherit; cursor: pointer;
+.ws-purchase-actions .ws-resend { margin-block: -4px; display: inline-flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 2px 10px; margin-left: auto; text-align: right; font: 400 12.5px/1.4 var(--font-ui); }
+.ws-purchase-actions .ws-resend__btn {
+  width: auto; min-height: 32px; padding: 4px 0; border: 0; background: none; color: var(--color-text-muted); font: inherit; cursor: pointer;
   text-decoration: underline; text-underline-offset: 2px;
 }
-.ws-resend__btn:disabled { opacity: .7; cursor: default; text-decoration: none; }
-.ws-resend__btn:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
-.ws-resend__ok { padding: 4px 0; color: #1a6629; }
-.ws-resend__err { color: var(--color-primary); }
+.ws-purchase-actions .ws-resend__btn:disabled { opacity: .7; cursor: default; text-decoration: none; }
+.ws-purchase-actions .ws-resend__btn:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
 
 /* The sheet handle drew a band wider than the window, which could push the window sideways. */
 @media (max-width: 720px) { .ws-modal__panel > .ws-modal__handle::before { left: calc(50% - 50vw); right: calc(50% - 50vw); } }

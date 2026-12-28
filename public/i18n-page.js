@@ -26,6 +26,7 @@ window.WSPageReady = window.WSI18n.load().then(async function (ready) {
   select.value = window.WSI18n.getLang();
   select.addEventListener('change', async function () {
     if (!await window.WSI18n.setLang(select.value)) return;
+    select.setAttribute('aria-label', window.WSI18n.t('lang.selector.label'));
     // Translate known text nodes, preserving inputs, links and backend content.
     const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
     const nodes = [];

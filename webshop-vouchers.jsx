@@ -1,7 +1,7 @@
 import {prepareVouchers,readVouchers} from './webshop-vouchers-api.js';
 import './webshop-vouchers.css';
 import {RewardProducts} from './webshop-reward-products.jsx';
-import {voucherProductName,voucherProductPortions,voucherProductSummary} from './webshop-voucher-targets.js';
+import {voucherDisplayTarget,voucherProductName,voucherProductPortions,voucherProductSummary} from './webshop-voucher-targets.js';
 import {VoucherIcon} from './webshop-loyalty-icons.jsx';
 
 export function AccountVouchers({shopId,catalogue=[],onUse,activeCode,onClear,onViewed,onBrowse,voucherBasketAction}) {
@@ -96,12 +96,13 @@ export function AccountVouchers({shopId,catalogue=[],onUse,activeCode,onClear,on
       const status=['READY','UPCOMING'].includes(voucher.status)&&expiry(voucher)<=currentTime?'EXPIRED':voucher.status;
       const withdrawn=status==='DISABLED'&&voucher.unavailableReason==='PRODUCT_WITHDRAWN';
       const statusLabel=withdrawn?'vouchers.productWithdrawn':status==='READY'?'vouchers.otherShop':`vouchers.status.${status}`;
-      const products=[...(voucher.targets?.products||[])];
+      const products=(voucher.targets?.products||[]).map(target=>
+        voucherDisplayTarget(target,catalogue.find(product=>Number(product.id)===Number(target.id))));
       for(const category of voucher.targets?.categories||[]) {
         for(const product of catalogue) {
           if(Number(product.cat_id)!==category.id || !voucherProductPortions({targets:{categories:[category]}},product).length)continue;
           if(!products.some(item=>item.id===product.id&&item.portion===category.portion))
-            products.push({id:product.id,name:product.name,image_url:product.img,portion:category.portion});
+            products.push(voucherDisplayTarget({id:product.id,name:product.name,image_url:product.img,portion:category.portion},product));
         }
       }
       const action=selected && usable ? voucherBasketAction?.(voucher) : null;

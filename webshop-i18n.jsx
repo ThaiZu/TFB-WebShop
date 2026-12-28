@@ -6,13 +6,13 @@
 (function () {
   // Tableau MUTÉ EN PLACE (jamais réassigné) : la même référence est exportée
   // et lue par le sélecteur, donc une restriction par boutique s'y reflète.
-  const SUPPORTED = ['fr', 'nl', 'pl'];
+  const SUPPORTED = ['fr', 'nl', 'pl', 'en', 'de'];
   const APP_DEFAULT = 'fr';                       // repli ultime
 
   const SHOP_CONFIG = { availableLanguages: SUPPORTED, defaultLanguage: null };
 
   /* Local interface dictionaries; no API or database dependency. */
-  const UI = { fr: {}, nl: {}, pl: {} };
+  const UI = Object.fromEntries(SUPPORTED.map(code => [code, {}]));
   /* Contenu (noms produits/catégories) : servi par l'API catalogue (marque),
      pas ici. On garde des tables vides pour l'API tProduct/tCategory. */
   const PRODUCT_TR = {};

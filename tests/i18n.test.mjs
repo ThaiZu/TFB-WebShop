@@ -3,9 +3,9 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 const root=new URL('../',import.meta.url);
-const dictionaries=Object.fromEntries(['fr','nl','pl'].map(lang=>[lang,JSON.parse(fs.readFileSync(new URL(`public/locales/${lang}.json`,root)))]));
+const dictionaries=Object.fromEntries(['fr','nl','pl','en','de'].map(lang=>[lang,JSON.parse(fs.readFileSync(new URL(`public/locales/${lang}.json`,root)))]));
 test('all languages have matching keys, parameters and emphasis markers',()=>{
- for(const lang of ['nl','pl']) {
+ for(const lang of ['nl','pl','en','de']) {
   assert.deepEqual(Object.keys(dictionaries[lang]),Object.keys(dictionaries.fr));
   for(const [key,text] of Object.entries(dictionaries.fr)) {
    assert.deepEqual((dictionaries[lang][key].match(/\{\w+\}/g)||[]).sort(),(text.match(/\{\w+\}/g)||[]).sort(),key);
@@ -51,12 +51,12 @@ test('IP locale is used before render, falls back to French and never replaces a
 });
 
 test('all literal component and standalone keys exist in every dictionary', () => {
- const files=['webshop-loyalty-reward.jsx','webshop-office-delivery.jsx','webshop-profile-offices.jsx','webshop-purchase-details.jsx','webshop-stripe-return.jsx','webshop-full-bundle.jsx','webshop-i18n-react.jsx','webshop-allergens.jsx','public/inscription.html','public/reset-password.html','public/activate-account.html','public/activate-account.js'];
+ const files=['webshop-resend-confirmation.jsx','webshop-loyalty-reward.jsx','webshop-office-delivery.jsx','webshop-profile-offices.jsx','webshop-purchase-details.jsx','webshop-stripe-return.jsx','webshop-full-bundle.jsx','webshop-i18n-react.jsx','webshop-allergens.jsx','public/inscription.html','public/reset-password.html','public/activate-account.html','public/activate-account.js'];
  for(const file of files) {
   const source=fs.readFileSync(new URL(file,root),'utf8');
   const keys=[...source.matchAll(/(?:\bt|\bwsText)\(['"]([\w.]+)['"]\s*[,)]/g)].map(m=>m[1]);
   keys.push(...[...source.matchAll(/data-i18n(?:-placeholder)?="([\w.]+)"/g)].map(m=>m[1]));
-  for(const key of keys) for(const lang of ['fr','nl','pl']) assert.ok(dictionaries[lang][key],`${file}: ${lang}.${key}`);
+  for(const key of keys) for(const lang of ['fr','nl','pl','en','de']) assert.ok(dictionaries[lang][key],`${file}: ${lang}.${key}`);
  }
 });
 
@@ -79,4 +79,12 @@ test('language changes wait for the dictionary and translate already visible API
  assert.equal(i.message('An account or a previous webshop order already uses this email or phone. Use password reset to access it.'),dictionaries.pl['error.duplicate']);
  assert.equal(i.message('Untranslated arbitrary server failure'),dictionaries.pl['error.unexpected']);
  fail=true;assert.equal(await i.setLang('nl'),false);assert.equal(i.getLang(),'pl');
+});
+
+test('confirmation and payment recovery name the order history tab in each language',()=>{
+ for(const [lang,dict] of Object.entries(dictionaries)) {
+  for(const key of ['confirmation.saved','stripe.formError']) {
+   assert.ok(dict[key].includes(dict['acc.orders.title']),lang+' '+key);
+  }
+ }
 });

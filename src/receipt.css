@@ -55,7 +55,7 @@ address { font-style: normal; margin: 10px 0; }
   z-index: 3;
 }
 .receipt-nav .receipt-wrap { display: flex; justify-content: space-between; align-items: center; height: 63px; }
-.receipt-nav img { object-fit: contain; object-position: left; }
+.receipt-nav img { min-width: 0; margin-right: 10px; object-fit: contain; object-position: left; }
 .receipt-languages { display: flex; border: 1px solid var(--receipt-hair); border-radius: 9px; padding: 3px; gap: 3px; }
 .receipt-languages button { min-width: 44px; min-height: 38px; background: transparent; border: 0; border-radius: 6px; }
 .receipt-languages button[aria-pressed=true] { background: var(--receipt-ink); color: var(--receipt-paper); }
@@ -125,7 +125,7 @@ address { font-style: normal; margin: 10px 0; }
   content: ''; position: absolute; width: 9px; height: 9px; background: var(--receipt-ruby); border-radius: 50%;
   top: 6px; left: -23px;
 }
-.receipt-freshness span { display: block; color: var(--receipt-muted); }
+.receipt-freshness li > span { display: block; color: var(--receipt-muted); }
 .receipt-products { margin-block: 28px; }
 .receipt-products h2 { margin-bottom: 9px; }
 .receipt-product-nav {

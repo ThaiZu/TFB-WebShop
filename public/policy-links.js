@@ -3,7 +3,9 @@
   const base=new URL('.',document.currentScript.src);
   function render(){
     if(!window.WSPolicyNotice?.published||!window.WSI18n)return;
-    const lang=window.WSI18n.getLang();
+    // Local legal documents are published in three approved languages only.
+    const selected=window.WSI18n.getLang();
+    const lang=['fr','nl','pl'].includes(selected)?selected:'fr';
     const folder=window.WSPolicyNotice.directory==='privacy-preview'?'privacy-preview':'privacy';
     for(const node of document.querySelectorAll('[data-ws-policy-links]')){
       node.replaceChildren();

@@ -23,7 +23,7 @@
 .ws-nav__right .ws-product-search-toggle, .ws-product-search--mobile { display: none; }
 .ws-product-search-empty { padding: 12px 0; }
 @media (max-width: 767px) {
-  .ws-product-search--desktop, .ws-nav__right .ws-nav__lang { display: none; }
+  .ws-product-search--desktop { display: none; }
   .ws-nav__right .ws-product-search-toggle { display: inline-grid; place-items: center; }
   .ws-product-search--mobile { display: flex; margin: 8px 0 12px; }
   .ws-product-search--mobile input { min-height: 44px; font-size: 16px; }

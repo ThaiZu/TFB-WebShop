@@ -35,7 +35,7 @@ import { basketShoppingContext, normaliseShoppingContext } from './webshop-offic
       if (!products.length) return null;
       const options = {
         method: 'POST', credentials: publicOnly ? 'omit' : 'include', cache: 'no-store', signal,
-        headers: { 'Content-Type': 'application/json', ...(publicOnly ? {} : authHeaders()) },
+        headers: { 'Content-Type': 'application/json', 'Accept-Language': window.WSI18n?.getLang?.() || 'fr', ...(publicOnly ? {} : authHeaders()) },
         body: JSON.stringify({ ...(includeLoyalty ? {include_loyalty:true} : {}), ...(loyaltyReward ? {loyalty_reward:loyaltyReward} : {}), id_shop: Number(shopId), fulfilment_mode: mode, shopping_context: context, products, ...(promotionPreviewLineKey ? { promotion_preview_line_key: 'web-' + String(promotionPreviewLineKey).replace(/[^A-Za-z0-9-]/g, '-').slice(0, 60) } : {}), ...(date ? { delivery_date: date } : {}), ...(voucherCode ? { voucher_code: voucherCode } : {}), ...(promotionIds.size === 1 ? { selected_automatic_promotion_id: [...promotionIds][0] } : {}) }),
       };
       // Fidelity contains a customer's balance: validate session through JSON decoding.

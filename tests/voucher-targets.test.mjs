@@ -50,3 +50,16 @@ test('unavailable second item blocks the entire voucher and manual choices have 
  assert.equal(planVoucherBasket({...pair,targets:{...pair.targets,categories:[{id:70}]}},catalogue,[],'collect'),null);
  assert.equal(planVoucherBasket(pair,[catalogue[0],{...catalogue[1],has_personalization:true}],[],'collect'),null);
 });
+
+test('voucher descriptions, selection and direct additions use catalogue aliases without changing IDs', async () => {
+  const {voucherDisplayTarget, voucherProductName, voucherProductSummary}=await import('../webshop-voucher-targets.js');
+  const cake={...catalogue[0],name:'Aprikosentorte',portionOptions:[{v:'entier'},{v:'quart',id_product_portion:3,price:6.9,label:'Viertel'}]};
+  const target=voucherDisplayTarget({...pair.targets.products[0],name:'Abricot'},cake);
+  assert.equal(voucherProductName(target),'Aprikosentorte — Viertel');
+  assert.equal(voucherProductSummary(target),'Viertel — Aprikosentorte');
+  assert.deepEqual(voucherProductPortions(pair,cake),[{value:'quart',label:'Viertel'}]);
+  const {lines}=planVoucherBasket(pair,[cake,catalogue[1]],[],'collect');
+  assert.equal(lines[0].name,'Aprikosentorte, Viertel');
+  assert.equal(lines[0].id_product_portion,3);
+  assert.equal(lines[0].price,6.9);
+});

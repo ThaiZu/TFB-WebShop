@@ -171,7 +171,7 @@
       try {
         const r = await fetch(`${api.endpoint}/activation/resend`, {
           method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ email }),
+          body: JSON.stringify({ email, locale: currentLocale() }),
         });
         const j = await r.json().catch(() => ({}));
         return r.ok ? { ok: true } : { ok: false, error: errorMessage(j, 'CLIENT_ACTIVATION_MAIL_FAILED') };
@@ -428,7 +428,7 @@
       try {
         const r = await fetch(`${api.endpoint}/password/reset/request`, {
           method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ email }),
+          body: JSON.stringify({ email, locale: currentLocale() }),
         });
         const j = await r.json().catch(() => ({}));
         return r.ok ? { ok: true } : { ok: false, error: j.message || j.error || 'Envoi impossible.' };
@@ -627,7 +627,7 @@
           const r = await fetch(`${api.endpoint}/password/reset/request`, {
             method: 'POST', credentials: 'include',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ email }),
+            body: JSON.stringify({ email, locale: currentLocale() }),
           });
           return { ok: r.ok };
         } catch (_) {}

@@ -920,28 +920,28 @@ Return all orders placed by the current authenticated user, newest first.
 
 ### POST /webshop/orders/:orderRef/resend-confirmation
 
-Send the order confirmation e-mail again. Not implemented by the live API yet (2026-12-23).
+The signed-in owner can request a copy of the order confirmation. Send the customer bearer token and no body. The API rechecks eligibility and selects the **current verified account email**. The address submitted at checkout cannot override it.
 
-The account page shows the button only when `GET /webshop/orders/me` returns `canResendConfirmation: true`
-for the order, so the storefront can be deployed before the API.
-
-Fields to add to each order of `GET /webshop/orders/me`:
+Fields returned by `GET /webshop/orders/me` for each order
 
 | Field | Type | Meaning |
 |---|---|---|
-| `canResendConfirmation` | boolean | `true` for webshop orders being prepared or ready. `false` for completed or cancelled orders, store purchases, and online payments not yet paid |
-| `confirmationEmail` | string | Address the e-mail goes to: the one given with the order, otherwise the account address |
+| `canResendConfirmation` | boolean | Eligible WebShop order with a verified address. Hide the action when absent or false. |
+| `confirmationEmail` | string | Current verified destination for eligible orders, otherwise empty. |
+| `confirmationVerification` | string or null | `verify` to confirm the saved address, `add` for a phone-verified account without an address, otherwise null. |
 
-The server must check that the signed-in customer owns the order, choose the address itself (none is sent by the
-browser), apply the same rules as `canResendConfirmation`, and allow one e-mail per order per minute.
-The request has no body.
+Eligible orders are new, in production or ready for pickup (the API value `completed` means ready). Pickup, cancellation, missed pickup, store purchases, unpaid online payments and refunds are excluded. Pending company invoices are allowed. A quick order also requires the matching account phone and an established account link.
+
+To verify, POST `/webshop/orders/:orderRef/confirmation-code` with JSON `{}` or, for `add` only, `{"email":"client@example.com"}`. POST `/webshop/orders/:orderRef/verify-confirmation-email` with `{"code":"123456"}` within ten minutes. Five guesses are allowed. Refresh the order list after `verified: true`. Sending the order requires a separate click.
+
+The minimum interval is 60 seconds including the initial confirmation, with a maximum of five manual attempts per order per hour. A concurrent send temporarily blocks another request.
 
 **Response 200** (only once the mail server has accepted the message)
 ```json
 { "ok": true, "email": "client@example.com", "retryAfter": 60 }
 ```
 
-**Response 429** — sent less than a minute ago, `retryAfter` in seconds
+**Response 429** — wait for `retryAfter` seconds before trying again
 ```json
 { "ok": false, "retryAfter": 42 }
 ```
