@@ -7,7 +7,7 @@ const assert = require('node:assert/strict');
   const origin = new URL(base).origin;
   const browser = await chromium.launch({ headless: true, args: ['--no-sandbox'] });
   try {
-    for (const { width, stockLimit } of [{ width: 1440 }, { width: 390 }, { width: 320 }, { width: 390, stockLimit: 7 }]) {
+    await Promise.all([{ width: 1440 }, { width: 390 }, { width: 320 }, { width: 390, stockLimit: 7 }, { width: 1440, bulk: 0 }, { width: 390, bulk: 0 }].map(async ({ width, stockLimit, bulk = 1 }) => {
       const context = await browser.newContext({ viewport: { width, height: 1000 }, isMobile: width < 600, hasTouch: width < 600 });
       await context.addInitScript(() => localStorage.setItem('ws.lang', 'fr'));
       const errors = [], quotes = [];
@@ -21,7 +21,7 @@ const assert = require('node:assert/strict');
         if (url.pathname.endsWith('/shops')) {
           body = [{ id: 2, name: 'Test shop', default_lang: 'fr', languages: 'pl,fr,nl', collect_enabled: 1, delivery_enabled: 1 }];
         } else if (url.pathname.endsWith('/products/available')) {
-          body = [{ id: 10, name: 'Sandwich', id_category: 70, is_active: 1, webshop_active: 1, webshop_bulk_quantity_enabled: 1,
+          body = [{ id: 10, name: 'Sandwich', id_category: 70, is_active: 1, webshop_active: 1, webshop_bulk_quantity_enabled: bulk,
             click_and_collect: 1, is_divisible: 0, is_piece_based: 1,
             category: { id: 70, name: 'Sandwich', groups: [] },
             webshop: { price_gross: '0.90', allergen_codes: [] }, portions: [], availability_periods: [],
@@ -55,12 +55,31 @@ const assert = require('node:assert/strict');
       const page = await context.newPage();
       page.on('pageerror', error => errors.push(error.message));
       await page.goto(`${base}?shop=2&category=category%3A70`);
+      await page.getByRole('button', { name: 'Compris', exact: true }).click();
       await page.locator('.ws-card .ws-card__name').first().click();
       const quick = page.locator('.pdm-quick-qty');
       const value = page.locator('.pdm-qty__val');
       const plus = page.locator('.pdm-qty__btn').last();
       const minus = page.locator('.pdm-qty__btn').first();
       const preset = amount => quick.getByText(String(amount), { exact: true });
+      if (!bulk) {
+        // Large quantities are off for this product: only the plain counter, across the full width.
+        await value.waitFor();
+        assert.equal(await quick.isVisible(), false);
+        assert.equal(await page.locator('.pdm-qty-subtract').count(), 0);
+        await plus.click();
+        assert.equal(await value.innerText(), '2');
+        await minus.click();
+        assert.equal(await value.innerText(), '1');
+        const [counter, cta] = await Promise.all(['.pdm-foot .pdm-qty', '.pdm-cta'].map(name => page.locator(name).boundingBox()));
+        assert.ok(Math.abs(counter.width - cta.width) < 2, 'the counter is as wide as the cart button');
+        await page.waitForTimeout(250);
+        await page.screenshot({ path: `/tmp/webshop-quantity-${width}-plain.png` });
+        assert.deepEqual(errors, []);
+        console.log(`PASS plain counter at ${width}px`);
+        await context.close();
+        return;
+      }
       await quick.waitFor();
       assert.equal(await value.innerText(), '1');
       assert.equal(await quick.getByRole('button').count(), 4);
@@ -153,7 +172,7 @@ const assert = require('node:assert/strict');
       assert.deepEqual(errors, []);
       console.log(`PASS quick quantity choices at ${width}px; stock=${stockLimit ?? 'unlimited'}`);
       await context.close();
-    }
+    }));
   } finally {
     await browser.close();
   }
