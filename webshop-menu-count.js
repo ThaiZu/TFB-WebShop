@@ -1,26 +1,21 @@
 // Several menus at once: each step counts its choices (4 Cola, 3 Zero, 3 Fanta), because the API
 // takes one drink per basket line. One menu keeps its tiles.
 import { menuStepRequired } from './webshop-menu-price.js';
-import { menusPerChoice } from './webshop-menu-share.js';
 
 // `counts` is { stepId: { choiceId: number } }. It may hold more than the number of menus after some
 // were taken away: only what fits is shown and sold, the rest comes back with the menus.
 const sum = values => Object.values(values || {}).reduce((total, n) => total + n, 0);
-
-// How many choices a step takes for so many menus: one each, or one bread for two people, rounded up.
-export const stepNeed = (slot, qty) => Math.ceil(qty / menusPerChoice(slot));
 
 // Counting works when every step takes one choice per menu.
 export const menuCountable = bundle => !!bundle?.menu_id && bundle.slots?.length > 0
   && bundle.slots.every(slot => Math.max(1, slot.max_select || 1) === 1);
 
 // The step that carries the number of menus: the first compulsory one, usually the drink.
-// A shared step never does: one bread more is not one person more.
-export const menuLead = bundle => bundle.slots.find(slot => menuStepRequired(slot, bundle) && menusPerChoice(slot) === 1) || null;
+export const menuLead = bundle => bundle.slots.find(slot => menuStepRequired(slot, bundle)) || null;
 
 export function stepCounts(slot, counts, qty) {
   const fitting = {};
-  let left = stepNeed(slot, qty);
+  let left = qty;
   for (const { id } of slot.choices) {
     const n = Math.min(left, counts[slot.id]?.[id] || 0);
     if (n > 0) { fitting[id] = n; left -= n; }
@@ -34,14 +29,14 @@ export function resizeMenus(bundle, counts, from, to) {
   if (to <= from) return counts;
   return Object.fromEntries(bundle.slots.map(slot => {
     const own = counts[slot.id] || {}, used = Object.keys(own).filter(id => own[id] > 0);
-    return [slot.id, used.length === 1 && own[used[0]] >= stepNeed(slot, from) ? { [used[0]]: stepNeed(slot, to) } : own];
+    return [slot.id, used.length === 1 && own[used[0]] >= from ? { [used[0]]: to } : own];
   }));
 }
 
 // One more or less of a choice. A free menu is filled first; once all are, the lead step adds or removes one.
 export function changeMenuCount(bundle, counts, qty, slot, id, delta) {
   const own = stepCounts(slot, counts, qty), total = sum(own), lead = menuLead(bundle)?.id === slot.id;
-  if (delta > 0 && total >= stepNeed(slot, qty) && !lead || delta < 0 && !own[id]) return { counts, qty };
+  if (delta > 0 && total >= qty && !lead || delta < 0 && !own[id]) return { counts, qty };
   const next = Math.max(1, total >= qty && lead ? qty + delta : qty);
   return { qty: next, counts: { ...resizeMenus(bundle, counts, qty, next), [slot.id]: { ...own, [id]: (own[id] || 0) + delta } } };
 }
