@@ -46,6 +46,7 @@ import { availablePortions, basketProductUnits, stockMessageKey } from './websho
 import { isMenuUnavailable, menuAvailabilityKey } from './webshop-menu-availability.js';
 import { quoteProblem } from './webshop-quote-problem.js';
 import { menuStepRequired, menuLinePrice, menuStepExtras, menuStepPending } from './webshop-menu-price.js';
+import { menuCountable, menuLead, stepCounts, stepTotal, resizeMenus, changeMenuCount, crossPieces, menuPieces, menuPieceLine } from './webshop-menu-count.js';
 import { PwaInstallPrompt } from './webshop-pwa-install.jsx';
 
 const wsNumber = (value) => new Intl.NumberFormat(window.WSI18n.getLang(), { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(Number(value));
@@ -1040,6 +1041,7 @@ function ProductQuantityControl({ quantity, stockLimit, onChange, t, bulkQuantit
 // One line per option, each with its own − / + (webshop-options.js).
 function OptionCounters({ rows, full, disabled, onChange, t }) {
   return <div className="pdm-options__rows">{rows.map(row => <div key={row.id ?? 'plain'} className={'pdm-options__row' + (row.count ? ' is-on' : '')} role="group" aria-label={row.name}>
+    {row.img && <img src={row.img} alt="" loading="lazy" decoding="async"/>}
     <span>{row.name}{!!row.delta && <small>+{wsCurrency(row.delta)}</small>}</span>
     <div className="pdm-qty">
       <button type="button" className="pdm-qty__btn" disabled={disabled || !row.count || row.last} aria-label={t('qty.dec')} {...wsTap(() => onChange(row.id, -1))}>−</button>
@@ -1090,6 +1092,7 @@ function ProductDetail({ open, product, recommendations, mode, activeVoucher, on
   const [sel, setSel]                 = React.useState(initSelections);
   const [bundleId, setBundleId]       = React.useState(null);
   const [bundleSlots, setBundleSlots] = React.useState({});
+  const [menuCounts, setMenuCounts]   = React.useState({}); // from two menus on: how many of each choice, per step
   const [upsellIds, setUpsellIds]     = React.useState({});
   const [qty, setQty]                 = React.useState(1);
   const [portion, setPortion]         = React.useState('entier');
@@ -1139,6 +1142,7 @@ function ProductDetail({ open, product, recommendations, mode, activeVoucher, on
     setQty(1);
     setOfferOn(false);   // le produit seul par défaut ; le bundle se choisit
     setBundleSlots({});
+    setMenuCounts({});
     setSelectedPromotionId(null);
     setPromotionPicks({});
     initialPromotionChosen.current = false;
@@ -1204,10 +1208,18 @@ function ProductDetail({ open, product, recommendations, mode, activeVoucher, on
   const activeBundle = bundleId && product?.available_bundles
     ? product.available_bundles.find((b) => b.id === bundleId && (!b.menu_id || Number(b.base_portion_id || 0) === Number(portOpt?.id_product_portion || 0)))
     : null;
+  // One menu keeps its tiles; from two on, each step counts its choices.
+  const menuCounting = qty > 1 && menuCountable(activeBundle);
   let bundleDelta = 0;
+  let menuChoices = 0; // supplements of the counted choices, for all the menus
   if (activeBundle) {
     bundleDelta += activeBundle.menu_id ? activeBundle.base_total - unit : (activeBundle.price_modifier || 0);
-    for (const slot of (activeBundle.slots || [])) {
+    if (menuCounting) for (const slot of activeBundle.slots) {
+      const counts = stepCounts(slot, menuCounts, qty);
+      menuChoices += slot.choices.reduce((sum, choice) => sum + (Number(choice.delta) || 0) * (counts[choice.id] || 0), 0)
+        + menuStepPending(slot, activeBundle, 0) * (qty - stepTotal(slot, menuCounts, qty));
+    }
+    else for (const slot of (activeBundle.slots || [])) {
       bundleDelta += menuStepPending(slot, activeBundle, slotPicked(slot).length);
       for (const cid of slotPicked(slot)) {
         const c = slot.choices.find((x) => x.id === cid);
@@ -1257,8 +1269,9 @@ function ProductDetail({ open, product, recommendations, mode, activeVoucher, on
   const counted = countedGroup(personalGroups);
   const counting = personalEnabled && personalShown && !!counted;
   // The pieces of the sheet: one line per option when they are counted, otherwise one choice for all.
-  const pieces = counting ? countedPieces(counted, optionCounts, qty)
+  const optionPieces = counting ? countedPieces(counted, optionCounts, qty)
     : [{ qty, options: personalEnabled ? personalGroups.flatMap(g => g.options.filter(o => personalChoices.includes(o.id))) : [] }];
+  const pieces = menuCounting ? crossPieces(optionPieces, menuPieces(activeBundle, menuCounts, qty)) : optionPieces;
   const gaugeOffers = activeBundle || selectedPromotion || offerPicked || product?.is_weighted || deliveryBlocked ? [] : productOffers;
   const pickOptions = new Map(gaugeOffers.flatMap(offer => offer.options).filter(option => option.key !== openedKey).map(option => [option.key, option]));
   const picks = [...pickOptions.values()].filter(option => promotionPicks[option.key] > 0).map(option => ({ option, qty: promotionPicks[option.key] }));
@@ -1282,7 +1295,7 @@ function ProductDetail({ open, product, recommendations, mode, activeVoucher, on
   const dietaryWarning = <DietaryWarning t={t} shownIds={shownAllergens} products={Array.isArray(product?.allergens) ? [product] : []}
     extraIds={extraIds.filter(id => String(id) !== String(product?.id))}/>;
   const unitTotal = offerPicked ? bundleOffer.price : (unit + bundleDelta + upsellDelta);
-  const grossTotal = unitTotal * qty + pieces.reduce((sum, piece) => sum + pieceDelta(piece) * piece.qty, 0);
+  const grossTotal = unitTotal * qty + menuChoices + pieces.reduce((sum, piece) => sum + pieceDelta(piece) * piece.qty, 0);
   const total = grossTotal;
   const displayedTotal = selectedPromotion ? wsPromotionDisplayTotal(selectedPromotion, total) : Math.max(0, total + picksTotal - (gaugeQuote ? Math.max(0, promotionSaving(gaugeQuote) - gaugePreview.basketSaving) : 0));
 
@@ -1299,7 +1312,7 @@ function ProductDetail({ open, product, recommendations, mode, activeVoucher, on
   }
   if (activeBundle) {
     for (const slot of (activeBundle.slots || [])) {
-      if (menuStepRequired(slot, activeBundle) && slotPicked(slot).length < Math.max(1, slot.min_select || 1)) { valid = false; missingSlot = slot; break; }
+      if (menuStepRequired(slot, activeBundle) && (menuCounting ? stepTotal(slot, menuCounts, qty) < qty : slotPicked(slot).length < Math.max(1, slot.min_select || 1))) { valid = false; missingSlot = slot; break; }
     }
   }
 
@@ -1375,6 +1388,10 @@ function ProductDetail({ open, product, recommendations, mode, activeVoucher, on
   }
   function slotIsMulti(slot) { return (slot.max_select || 1) > 1; }
   function slotPicked(slot) {
+    if (menuCounting) {
+      const counts = stepCounts(slot, menuCounts, qty);
+      return slot.choices.filter(choice => counts[choice.id]).map(choice => choice.id);
+    }
     const v = bundleSlots[slot.id];
     return Array.isArray(v) ? v : (v ? [v] : []);
   }
@@ -1395,6 +1412,7 @@ function ProductDetail({ open, product, recommendations, mode, activeVoucher, on
     setBundleId(bid);
     setSelectedPromotionId(null);
     setBundleSlots({});
+    setMenuCounts({});
     // The choices open under the picked line. « À la carte » has none: only bring the lines back when they are cut.
     if (bid) goTo(box => box.querySelector('.pdm-step'));
     else setTimeout(() => {
@@ -1406,12 +1424,35 @@ function ProductDetail({ open, product, recommendations, mode, activeVoucher, on
   function changeQuantity(updater) {
     setSelectedPromotionId(null);
     if (!counting) setOptionCounts({});
-    setQty(updater);
+    applyQuantity(typeof updater === 'function' ? updater(qty) : updater);
+  }
+  // Tiles for one menu, counters for more: the choices follow from one to the other.
+  const tilesBackAt = React.useRef(0);
+  function applyQuantity(next, counts = null) {
+    if (menuCountable(activeBundle)) {
+      const current = counts || (menuCounting ? menuCounts
+        : Object.fromEntries(activeBundle.slots.map(slot => [slot.id, Object.fromEntries(slotPicked(slot).map(id => [id, 1]))])));
+      const resized = counts || resizeMenus(activeBundle, current, qty, next);
+      setMenuCounts(resized);
+      if (menuCounting && next < 2) {
+        tilesBackAt.current = performance.now();
+        setBundleSlots(Object.fromEntries(activeBundle.slots.map(slot => {
+          const kept = stepCounts(slot, resized, 1);
+          return [slot.id, slot.choices.find(choice => kept[choice.id])?.id ?? null];
+        })));
+      }
+    }
+    setQty(next);
+  }
+  function countMenuChoice(slot, id, delta) {
+    const next = changeMenuCount(activeBundle, menuCounts, qty, slot, id, delta);
+    applyQuantity(next.qty, next.counts);
+    if (next.qty < 2) goTo(box => box.querySelector(`[data-step="menu-${slot.id}"]`));
   }
   function countOption(id, delta) {
     const next = changeCount(counted, optionCounts, qty, id, delta);
     setOptionCounts(next.counts);
-    setQty(next.qty);
+    applyQuantity(next.qty);
   }
   function toggleOption(group, id) {
     const others = personalChoices.filter(choice => !group.options.some(option => option.id === choice));
@@ -1450,7 +1491,7 @@ function ProductDetail({ open, product, recommendations, mode, activeVoucher, on
       .filter(Boolean);
     if (activeBundle) {
       optionLabels.push(t('pd.bundle') + ' · ' + activeBundle.name);
-      for (const slot of (activeBundle.slots || [])) {
+      if (!menuCounting) for (const slot of (activeBundle.slots || [])) {
         for (const cid of slotPicked(slot)) {
           const c = slot.choices.find((x) => x.id === cid);
           if (c) optionLabels.push(slot.label + ' · ' + menuChoiceLabel(c));
@@ -1484,8 +1525,11 @@ function ProductDetail({ open, product, recommendations, mode, activeVoucher, on
         // Libellé dérivé de la portion RÉSOLUE (portOpt) : cohérent avec le prix.
         name: offerPicked ? bundleOffer.name : (activeBundle?.menu_id ? `${activeBundle.menu_name} · ${product.name}` : product.name) + (selectedPortionLabel ? ', ' + selectedPortionLabel : ''),
         qty,
-        // One basket line per piece kind: the API takes one choice of options per line.
-        pieces: pieces.map(piece => ({ qty: piece.qty, price: unitTotal + pieceDelta(piece), labels: piece.options.map(option => ({ label: option.name })), ...pieceSelection(piece, product.personalization) })),
+        // One basket line per piece kind: the API takes one choice of options, and one drink per menu, on a line.
+        pieces: pieces.map(piece => ({ qty: piece.qty,
+          price: unitTotal + pieceDelta(piece) + (menuCounting ? piece.picks.reduce((sum, pick) => sum + (Number(pick.choice.delta) || 0), 0) : 0),
+          labels: [...(menuCounting ? piece.picks.map(pick => ({ label: pick.slot.label + ' · ' + menuChoiceLabel(pick.choice) })) : []), ...piece.options.map(option => ({ label: option.name }))],
+          ...(menuCounting ? menuPieceLine(activeBundle, piece.picks, product) : {}), ...pieceSelection(piece, product.personalization) })),
         options: [...optionLabels.map((label) => ({ label })), ...(pregnancyChosen ? [{ label: t('pregnancy.line') }] : [])],
         ...(pregnancyChosen ? { pregnancy_safe: true } : {}),
         /* Composition du menu par IDENTIFIANTS, en plus des libelles d'affichage.
@@ -1761,20 +1805,25 @@ function ProductDetail({ open, product, recommendations, mode, activeVoucher, on
                         const multi = slotIsMulti(slot);
                         const required = menuStepRequired(slot, b);
                         const extras = menuStepExtras(slot, b);
-                        const note = [multi && `${slotPicked(slot).length}/${slot.max_select}`, multi && required && t('menu.choose', { count: Math.max(1, slot.min_select || 1) }), !required && t('menu.optional')].filter(Boolean).join(', ');
+                        const taken = menuCounting ? stepTotal(slot, menuCounts, qty) : slotPicked(slot).length;
+                        const note = menuCounting ? (!required ? t('menu.optional') : taken < qty ? `${taken}/${qty}` : '') : [multi && `${slotPicked(slot).length}/${slot.max_select}`, multi && required && t('menu.choose', { count: Math.max(1, slot.min_select || 1) }), !required && t('menu.optional')].filter(Boolean).join(', ');
                         return (
                           <div key={slot.id} className="pdm-step" role="group" aria-label={slot.label} data-step={`menu-${slot.id}`}
-                            data-state={stepState(slotPicked(slot).length, { max: slot.max_select, required, min: slot.min_select })}>
+                            data-state={stepState(taken, menuCounting ? { max: qty, required, min: qty } : { max: slot.max_select, required, min: slot.min_select })}>
                             <div className="pdm-step__head">
                               <span className="pdm-step__label">{slot.label}</span>
                               <span className="pdm-step__note">{note}{extras.all > 0 && <span className="pdm-step__extra">{note && ', '}+{wsCurrency(extras.all)}</span>}</span>
                             </div>
-                            <div className="pdm-step__choices">
+                            {menuCounting ? <OptionCounters t={t} onChange={(id, delta) => countMenuChoice(slot, id, delta)}
+                              full={taken >= qty && (menuLead(b)?.id !== slot.id || qty >= (deliveryStockLeft ?? 99))}
+                              rows={slot.choices.map((c, i) => ({ id: c.id, name: menuChoiceLabel(c), img: c.img, delta: extras.each[i], count: stepCounts(slot, menuCounts, qty)[c.id] || 0 }))}/>
+                            : <div className="pdm-step__choices">
                               {slot.choices.map((c, i) => {
                                 const on = slotPicked(slot).includes(c.id);
                                 return (
                                   <button key={c.id} type="button" aria-pressed={on} className={(c.img ? 'pdm-step__choice' : 'pdm-step__choice pdm-step__choice--text') + (on ? ' is-on' : '')}
                                     {...wsTap(() => {
+                                      if (performance.now() - tilesBackAt.current < 400) return; // the tap was for a counter
                                       if (multi) toggleSlotMulti(slot.id, c.id, slot.max_select); else setSlot(slot.id, !required && on ? null : c.id);
                                       goAfter(`menu-${slot.id}`);
                                     })}>
@@ -1783,7 +1832,7 @@ function ProductDetail({ open, product, recommendations, mode, activeVoucher, on
                                   </button>
                                 );
                               })}
-                            </div>
+                            </div>}
                           </div>
                         );
                       })}
