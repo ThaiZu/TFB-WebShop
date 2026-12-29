@@ -1,3 +1,5 @@
+import { menusPerChoice } from './webshop-menu-share.js';
+
 // A menu whose steps are all optional would sell the plain product at the menu price:
 // its first step with something to choose (the drink) must then be chosen.
 export function menuStepRequired(slot, bundle) {
@@ -10,9 +12,10 @@ const delta = choice => Number(choice.delta) || 0;
 const least = slot => Math.max(1, slot.min_select || 1);
 
 // The supplement of a compulsory step is part of the price of the menu line, so the button never
-// asks for more than the line said. A step where more choices are allowed keeps its supplements apart.
+// asks for more than the line said. A step where more choices are allowed, or that several menus
+// share, keeps its supplements apart.
 function included(slot, bundle) {
-  if (!slot.choices?.length || !menuStepRequired(slot, bundle) || Math.max(1, slot.max_select || 1) > least(slot)) return 0;
+  if (!slot.choices?.length || menusPerChoice(slot) > 1 || !menuStepRequired(slot, bundle) || Math.max(1, slot.max_select || 1) > least(slot)) return 0;
   return Math.min(...slot.choices.map(delta));
 }
 
