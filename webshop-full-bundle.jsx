@@ -1029,11 +1029,11 @@ function ProductQuantityControl({ quantity, stockLimit, onChange, t, bulkQuantit
         <button type="button" className="pdm-qty__btn" {...wsTap(() => onChange(q => Math.min(q + 1, maximum)))}
           disabled={quantity >= maximum} aria-label={t('qty.inc')}>+</button>
       </div>
-      <div className="pdm-qty-subtract" role="group" aria-label={t('qty.dec')}>
+      {bulkQuantityEnabled && <div className="pdm-qty-subtract" role="group" aria-label={t('qty.dec')}>
         {[1, 5, 10].map(value => <button key={value} type="button" disabled={quantity <= 1}
           aria-label={t('qty.subtract', { count: value })}
           {...wsTap(() => onChange(q => Math.max(1, q - value)))}>−{value}</button>)}
-      </div>
+      </div>}
     </div>
   </>;
 }
