@@ -46,7 +46,8 @@ import { availablePortions, basketProductUnits, stockMessageKey } from './websho
 import { isMenuUnavailable, menuAvailabilityKey } from './webshop-menu-availability.js';
 import { quoteProblem } from './webshop-quote-problem.js';
 import { menuStepRequired, menuLinePrice, menuStepExtras, menuStepPending } from './webshop-menu-price.js';
-import { menuCountable, menuLead, stepCounts, stepTotal, resizeMenus, changeMenuCount, crossPieces, menuPieces, menuPieceLine } from './webshop-menu-count.js';
+import { shareMenuSteps } from './webshop-menu-share.js';
+import { menuCountable, menuLead, stepNeed, stepCounts, stepTotal, resizeMenus, changeMenuCount, crossPieces, menuPieces, menuPieceLine } from './webshop-menu-count.js';
 import { PwaInstallPrompt } from './webshop-pwa-install.jsx';
 
 const wsNumber = (value) => new Intl.NumberFormat(window.WSI18n.getLang(), { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(Number(value));
@@ -1217,7 +1218,7 @@ function ProductDetail({ open, product, recommendations, mode, activeVoucher, on
     if (menuCounting) for (const slot of activeBundle.slots) {
       const counts = stepCounts(slot, menuCounts, qty);
       menuChoices += slot.choices.reduce((sum, choice) => sum + (Number(choice.delta) || 0) * (counts[choice.id] || 0), 0)
-        + menuStepPending(slot, activeBundle, 0) * (qty - stepTotal(slot, menuCounts, qty));
+        + menuStepPending(slot, activeBundle, 0) * (stepNeed(slot, qty) - stepTotal(slot, menuCounts, qty));
     }
     else for (const slot of (activeBundle.slots || [])) {
       bundleDelta += menuStepPending(slot, activeBundle, slotPicked(slot).length);
@@ -1312,7 +1313,7 @@ function ProductDetail({ open, product, recommendations, mode, activeVoucher, on
   }
   if (activeBundle) {
     for (const slot of (activeBundle.slots || [])) {
-      if (menuStepRequired(slot, activeBundle) && (menuCounting ? stepTotal(slot, menuCounts, qty) < qty : slotPicked(slot).length < Math.max(1, slot.min_select || 1))) { valid = false; missingSlot = slot; break; }
+      if (menuStepRequired(slot, activeBundle) && (menuCounting ? stepTotal(slot, menuCounts, qty) < stepNeed(slot, qty) : slotPicked(slot).length < Math.max(1, slot.min_select || 1))) { valid = false; missingSlot = slot; break; }
     }
   }
 
@@ -1805,17 +1806,18 @@ function ProductDetail({ open, product, recommendations, mode, activeVoucher, on
                         const multi = slotIsMulti(slot);
                         const required = menuStepRequired(slot, b);
                         const extras = menuStepExtras(slot, b);
+                        const need = stepNeed(slot, qty);
                         const taken = menuCounting ? stepTotal(slot, menuCounts, qty) : slotPicked(slot).length;
-                        const note = menuCounting ? (!required ? t('menu.optional') : taken < qty ? `${taken}/${qty}` : '') : [multi && `${slotPicked(slot).length}/${slot.max_select}`, multi && required && t('menu.choose', { count: Math.max(1, slot.min_select || 1) }), !required && t('menu.optional')].filter(Boolean).join(', ');
+                        const note = menuCounting ? (!required ? t('menu.optional') : taken < need ? `${taken}/${need}` : '') : [multi && `${slotPicked(slot).length}/${slot.max_select}`, multi && required && t('menu.choose', { count: Math.max(1, slot.min_select || 1) }), !required && t('menu.optional')].filter(Boolean).join(', ');
                         return (
                           <div key={slot.id} className="pdm-step" role="group" aria-label={slot.label} data-step={`menu-${slot.id}`}
-                            data-state={stepState(taken, menuCounting ? { max: qty, required, min: qty } : { max: slot.max_select, required, min: slot.min_select })}>
+                            data-state={stepState(taken, menuCounting ? { max: need, required, min: need } : { max: slot.max_select, required, min: slot.min_select })}>
                             <div className="pdm-step__head">
                               <span className="pdm-step__label">{slot.label}</span>
                               <span className="pdm-step__note">{note}{extras.all > 0 && <span className="pdm-step__extra">{note && ', '}+{wsCurrency(extras.all)}</span>}</span>
                             </div>
                             {menuCounting ? <OptionCounters t={t} onChange={(id, delta) => countMenuChoice(slot, id, delta)}
-                              full={taken >= qty && (menuLead(b)?.id !== slot.id || qty >= (deliveryStockLeft ?? 99))}
+                              full={taken >= need && (menuLead(b)?.id !== slot.id || qty >= (deliveryStockLeft ?? 99))}
                               rows={slot.choices.map((c, i) => ({ id: c.id, name: menuChoiceLabel(c), img: c.img, delta: extras.each[i], count: stepCounts(slot, menuCounts, qty)[c.id] || 0 }))}/>
                             : <div className="pdm-step__choices">
                               {slot.choices.map((c, i) => {
@@ -6857,7 +6859,7 @@ function ShopFrame({ variant }) {
     const controller = new AbortController();
     window.WSCatalog.listBundles({ productId: detailProductId, shopId: shop.id, date, lang, mode, signal: controller.signal })
       .then(bundles => {
-        if (!controller.signal.aborted) setDetailMenus({ key: menuContextKey, bundles: Array.isArray(bundles) ? bundles : [] });
+        if (!controller.signal.aborted) setDetailMenus({ key: menuContextKey, bundles: Array.isArray(bundles) ? shareMenuSteps(detailProductId, bundles) : [] });
       })
       .catch(() => {
         if (!controller.signal.aborted) setDetailMenus({ key: menuContextKey, bundles: [], error: true });
