@@ -68,7 +68,7 @@
 .ws-form > .ws-dayrow { margin: 0; }
 .ws-order-summary__items { margin-top: 14px; }
 .ws-guest-email__send {
-  min-height: 50px; width: 100%; border: 1px solid var(--color-primary); border-radius: 10px; background: var(--color-surface);
+  min-height: 55px; width: 100%; border: 1px solid var(--color-primary); border-radius: 10px; background: var(--color-surface);
   color: var(--color-primary); font: 500 14px var(--font-ui); cursor: pointer;
 }
 .ws-guest-email__send:disabled { opacity: .5; cursor: default; }

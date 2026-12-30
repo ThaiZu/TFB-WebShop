@@ -89,7 +89,7 @@ export function OrderConfirmation({ orderRef, total, shop, onClose, onRecover })
   const onKeyDown = event => {
     if(event.key === 'Escape')onClose();
     if(event.key !== 'Tab')return;
-    const elements = [...dialog.current.querySelectorAll('button:not(:disabled)')];
+    const elements = [...dialog.current.querySelectorAll('button:not(:disabled),input:not(:disabled)')];
     const first=elements[0], last=elements[elements.length-1];
     if(event.shiftKey && (document.activeElement === first || document.activeElement === dialog.current)){event.preventDefault();last?.focus();}
     else if(!event.shiftKey && document.activeElement === last){event.preventDefault();first?.focus();}
@@ -100,7 +100,7 @@ export function OrderConfirmation({ orderRef, total, shop, onClose, onRecover })
     {order ? <OrderSummary order={order} total={total} shop={shop}/> : error
       ? <div role="alert"><p>{t('acc.orders.detailError')}</p><button className="ws-linkbtn" onClick={()=>setRevision(value=>value+1)}>{t('stock.refresh')}</button></div>
       : <p role="status">{t('common.loading2')}</p>}
-    {order?.canEmailConfirmation === true && window.WSOrders.isGuestOrder(orderRef) && <GuestEmail orderRef={orderRef}/>}
+    {order?.canEmailConfirmation === true && window.WSOrders.isGuestOrder(orderRef) && <GuestEmail key={orderRef} orderRef={orderRef}/>}
     {onRecover && window.WSOrders.isGuestOrder(orderRef) && <RecoverPoints onClick={() => {onClose(); onRecover(orderRef);}}/>}
     <footer className="ws-order-confirmation__footer"><button type="button" className="ws-cta" onClick={onClose}>{t('confirmation.continue')}</button></footer>
   </section></div>;

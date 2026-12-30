@@ -1398,6 +1398,8 @@
   "confirmation.emailTitle": "De bevestiging ontvangen",
   "confirmation.emailField": "E-mail (optioneel)",
   "confirmation.emailPlaceholder": "naam@voorbeeld.be",
+  "confirmation.emailPrivacy": "We gebruiken dit adres alleen voor dit bericht en voegen het niet toe aan je account.",
+  "confirmation.emailUnavailable": "Deze e-mail kan niet meer worden verstuurd.",
   "confirmation.emailSend": "Versturen",
   "cart.day.offer": "De aanbieding waar het bij hoorde is ook verwijderd.",
   "cart.day.short": "Er is die dag niet genoeg {names}: verlaag het aantal.",

@@ -1398,6 +1398,8 @@
   "confirmation.emailTitle": "Recevoir la confirmation",
   "confirmation.emailField": "E-mail (facultatif)",
   "confirmation.emailPlaceholder": "nom@exemple.be",
+  "confirmation.emailPrivacy": "Cette adresse sert uniquement à cet envoi. Elle ne sera pas ajoutée à votre compte.",
+  "confirmation.emailUnavailable": "L’envoi de cet e-mail n’est plus disponible.",
   "confirmation.emailSend": "Envoyer",
   "cart.day.offer": "L’offre dont il faisait partie a été retirée aussi.",
   "cart.day.short": "Il ne reste pas assez de {names} ce jour-là : réduisez la quantité.",

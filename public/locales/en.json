@@ -1398,6 +1398,8 @@
   "confirmation.emailTitle": "Get your confirmation",
   "confirmation.emailField": "Email (optional)",
   "confirmation.emailPlaceholder": "name@example.be",
+  "confirmation.emailPrivacy": "We’ll use this address only for this message. We won’t add it to your account.",
+  "confirmation.emailUnavailable": "This email can no longer be sent.",
   "confirmation.emailSend": "Send",
   "cart.day.offer": "The offer it was part of has also been removed.",
   "cart.day.short": "There aren’t enough {names} available that day. Reduce the quantity.",

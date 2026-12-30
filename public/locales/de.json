@@ -1398,6 +1398,8 @@
   "confirmation.emailTitle": "Bestätigung erhalten",
   "confirmation.emailField": "E-Mail (optional)",
   "confirmation.emailPlaceholder": "name@beispiel.be",
+  "confirmation.emailPrivacy": "Diese Adresse wird nur für diesen Versand verwendet und nicht in Ihrem Konto gespeichert.",
+  "confirmation.emailUnavailable": "Diese E-Mail kann nicht mehr gesendet werden.",
   "confirmation.emailSend": "Senden",
   "cart.day.offer": "Das zugehörige Angebot wurde ebenfalls entfernt.",
   "cart.day.short": "Für diesen Tag sind nicht genug {names} verfügbar. Reduzieren Sie die Menge.",

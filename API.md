@@ -952,26 +952,25 @@ Any other response is shown to the customer as a failed send.
 
 ### POST /webshop/orders/:orderRef/email-confirmation
 
-Send the confirmation of an order placed without an account to an address the customer types on the
-confirmation screen. Not implemented by the live API yet (2026-12-23).
+After Stripe payment, show the optional form only if the guest order GET returns
+`canEmailConfirmation: true`. Send `X-Webshop-Order-Token` for that specific order.
+Omit cookies and Authorization. Use JSON with exactly one field.
 
-The field is shown only when the order returned after checkout or payment has `canEmailConfirmation: true`.
-Return it only for an order of the current guest session.
-
-**Request**
 ```json
 { "email": "client@example.com" }
 ```
 
-The server must check that the order belongs to the guest session, validate the address, use it for this
-message only, and limit the number of e-mails per order.
+The API accepts one successful request within 24 hours of order creation, up to three
+attempts with a 60-second cooldown after failure. The typed address is used only for
+delivery. Keep it out of storage, analytics, URLs and logs.
 
-**Response 200** (only once the mail server has accepted the message)
-```json
-{ "ok": true }
-```
-
-Any other response is shown to the customer as a failed send.
+- HTTP 200 with `{"ok":true}` means SMTP accepted the message, including an automatic
+  confirmation already sent to that address. An automatic confirmation to a different
+  address remains independent.
+- HTTP 429 includes `retryAfter` in seconds. Show a countdown without automatic retries.
+- HTTP 409 means the action is unavailable. Clear the address on success or unavailability.
+- HTTP 403, 422 and 503 indicate access, input and delivery errors respectively.
+  Never expose internal errors or any saved account details.
 
 ---
 

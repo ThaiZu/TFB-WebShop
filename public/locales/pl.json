@@ -1398,6 +1398,8 @@
   "confirmation.emailTitle": "Otrzymaj potwierdzenie",
   "confirmation.emailField": "E-mail (opcjonalnie)",
   "confirmation.emailPlaceholder": "nazwa@przyklad.pl",
+  "confirmation.emailPrivacy": "Użyjemy adresu tylko do tej wysyłki. Nie zapiszemy go na Twoim koncie.",
+  "confirmation.emailUnavailable": "Wysyłka tego potwierdzenia nie jest już dostępna.",
   "confirmation.emailSend": "Wyślij",
   "cart.day.offer": "Usunięto też ofertę, do której należał.",
   "cart.day.short": "Tego dnia nie ma wystarczającej ilości: {names}. Zmniejsz ilość.",

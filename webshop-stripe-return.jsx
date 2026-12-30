@@ -110,7 +110,7 @@ export function StripePaymentStatus({ orderRef, onUpdated, shop, onRecover, show
     {!error && !busy && status && <div className={'ws-order-result' + (status === 'paid' ? ' ws-order-result--paid' : '')} role="status"><span className="ws-order-result__icon" aria-hidden="true">{status === 'paid' ? '✓' : '…'}</span><div>{status === 'paid' && <strong>{t('confirmation.thanks')}</strong>}<p>{t(status === 'paid' && window.WSOrders.isGuestOrder(orderRef) ? 'quick.paid' : 'stripe.status.' + status)}</p></div></div>}
     {showSummary && order && <OrderSummary order={order} shop={shop} total={Number.isFinite(payment?.amountMinor) ? payment.amountMinor / 100 : order.total}/>}
     {!busy && !error && status === 'paid' && order?.canEmailConfirmation === true && window.WSOrders.isGuestOrder(orderRef)
-      && <GuestEmail orderRef={orderRef}/>}
+      && <GuestEmail key={orderRef} orderRef={orderRef}/>}
     {onRecover && !busy && !error && status === 'paid' && window.WSOrders.isGuestOrder(orderRef)
       && <RecoverPoints onClick={onRecover}/>}
     <div className="ws-payment-actions">
