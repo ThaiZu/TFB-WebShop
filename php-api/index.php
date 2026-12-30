@@ -3080,6 +3080,10 @@ function dispatch($m, $p) {
         }
         $unit = $unitP;
       }
+      // Ne pas transformer une fraction en unité entière avant le calcul des cadeaux.
+      if (!erp_whole_quantity($it['qty'] ?? 1) && erp_promos_enabled()) {
+        json_out(['error' => 'Quantité invalide. Indiquez un nombre entier positif.'], 422);
+      }
       $qty = max(1, (int) ($it['qty'] ?? 1));
       /* SUPPLÉMENTS DE FORMULE. Le panier affiche « + 5,00 € » pour un choix
          majoré, mais la commande ne facturait que le prix du produit
@@ -3154,7 +3158,7 @@ function dispatch($m, $p) {
     $subtotal = round($subtotal, 2);
 
     // 2. Même règle que le catalogue, appliquée aux prix réels du panier.
-    $promo = cross_portion_discount(cross_portion_rule($shop), $lines, $subtotal);
+    $promo = cross_portion_discount(cross_portion_rule($shop, $lines, $subtotal), $lines, $subtotal);
 
     // 2-bis. Remise webshop paramétrée par boutique — colonnes non garanties
     // par les migrations : absentes → pas de remise (jamais un 500).

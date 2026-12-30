@@ -1056,7 +1056,7 @@ function OptionCounters({ rows, full, disabled, onChange, t }) {
 // Lines of the opened sheet in the quote that previews its offers.
 const previewLineId = (productId, portionId, index) => `promotion-preview-${productId}-${portionId ?? 0}${index ? `-${index}` : ''}`;
 
-function ProductDetail({ open, product, recommendations, mode, activeVoucher, onClose, onAdd, onPromotionPreview, promotionSuggestions: allPromotionSuggestions = [], promotionOffers = [], gaugePreview = null, promotionBasket = [], upcomingPromotionSuggestions = [], promotionLocked = false, promotionPreviewPending = false, optionsLoading = false, promotionProducts = [], stock, basketUnits = 0 }) {
+function ProductDetail({ open, product, recommendations, mode, activeVoucher, onClose, onAdd, onPromotionPreview, promotionSuggestions: allPromotionSuggestions = [], promotionOffers = [], gaugePreview = null, promotionBasket = [], upcomingPromotionSuggestions = [], promotionLocked = false, promotionPreviewPending = false, onRetryPromotion, optionsLoading = false, promotionProducts = [], stock, basketUnits = 0 }) {
   const { t, lang } = wsUseT();
   const voucherPortions=voucherProductPortions(activeVoucher,product);
   const [note, setNote] = useState('');
@@ -1886,7 +1886,7 @@ function ProductDetail({ open, product, recommendations, mode, activeVoucher, on
               const limit = deliveryStockLeft ?? 99;
               const complete = offer.pool.length === 1 && offer.pool[0].key === openedKey && !(counting && Number(counted.min_select) > 0) && qty + state.missing <= limit ? () => changeQuantity(q => Math.min(q + state.missing, limit)) : null;
               return <section className="pdm-gauge" key={offer.id} aria-label={offerLabel(offer, t)}>
-                <PromotionGauge offer={offer} filled={state.filled} saving={state.saving} money={wsCurrency} icon={<PromotionGiftIcon/>} onComplete={complete} t={t}/>
+                {!onRetryPromotion && <PromotionGauge offer={offer} filled={state.filled} saving={Math.max(0, state.saving - promotionSaving(gaugePreview?.basketQuote, offer.id))} money={wsCurrency} icon={<PromotionGiftIcon/>} onComplete={complete} t={t}/>}
                 {options.length > 0 && <PromotionProducts t={t} counts={promotionPicks} disabled={adding}
                   options={options.map(option => ({ ...option, max: pickMax(option), priceLabel: Math.abs(option.price - unit) >= 0.005 ? wsCurrency(option.price) : null }))}
                   onAdd={option => setPromotionPicks(current => ({ ...current, [option.key]: (current[option.key] || 0) + 1 }))}
@@ -1970,6 +1970,11 @@ function ProductDetail({ open, product, recommendations, mode, activeVoucher, on
               <strong>{wsCurrency(Number(rewardChoice.additional_cost_gross || 0))}</strong>
             </div>}
           <div className="pdm-foot">
+            {onRetryPromotion && !activeBundle && !offerPicked && (
+              <div className="pdm-delivery-notice" role="alert">
+                {t('error.promotionPreview')} <button type="button" className="ws-linkbtn" onClick={onRetryPromotion}>{t('loyalty.retry')}</button>
+              </div>
+            )}
             {deliveryBlocked && (
               <div className="pdm-delivery-notice pdm-delivery-notice--blocked"> {wsText("ui.collectOnly")} </div>
             )}
@@ -2094,6 +2099,14 @@ function wsArrondi(x) { return Math.round(x * 100) / 100; }
 function wsMoney(value) {
   const amount = Number(value);
   return Number.isFinite(amount) ? amount : 0;
+}
+
+// A product preview may already earn a discount before the basket has any lines.
+function scheduleQuoteRefresh(quote, refresh) {
+  const delay = Date.parse(quote?.next_recalculation_at) - Date.parse(quote?.server_time);
+  if (!Number.isFinite(delay)) return;
+  const timer = setTimeout(refresh, Math.max(1000, Math.min(delay, 2147483647)));
+  return () => clearTimeout(timer);
 }
 
 // Checkout may quote the basket twice: once while the customer edits it and
@@ -2355,7 +2368,7 @@ function PromotionReceiptProgress({ promotion, t }) {
   </span>;
 }
 
-function Basket({ drawer, hidePrices, contextLabel, officeName, shop, mode, basket, quoteState, onClose, onCheckout, onRemove, onEditTray, onQty, onNote, orderNote, setOrderNote, deliveryFeeResult,
+function Basket({ drawer, onRetryQuote, hidePrices, contextLabel, officeName, shop, mode, basket, quoteState, onClose, onCheckout, onRemove, onEditTray, onQty, onNote, orderNote, setOrderNote, deliveryFeeResult,
                   date, slotTime, onCrossAdd, onDate, onShop, promotionOffers = [], onPromotionPick, products = [] }) {
   // Display the authoritative API quote for this cart.
   const { t } = wsUseT();
@@ -2448,6 +2461,8 @@ function Basket({ drawer, hidePrices, contextLabel, officeName, shop, mode, bask
                 <div className="ws-line__offer">{l.composition_snapshot?.find(item => item.item_id === quoteState.itemId)?.name} {wsMessage(quoteState.error)}</div>}
               {isMenuUnavailable(quoteState.error) && quoteState.unavailableMenuLineKey === wsQuoteLineKey(l, basket.indexOf(l)) &&
                 <div className="ws-line__offer">{t('menu.dateUnavailableLine')}</div>}
+              {groupedPromotion && (quoteState.missingGroup ? quoteState.missingGroup === l.promotion_group : quoteState.missingPromotionId === Number(l.promotion_id)) &&
+                <div className="ws-line__offer">{t('co.offerGone')}</div>}
               {promotionNote && <div className="ws-line__offer">{promotionNote}</div>}
               {pricesReady && !hidePrices && !allFree && (groupedPromotion || promotionOnLines) && reduction >= 0.005 && <div className="ws-line__offer">{t('cart.promotionDiscount', { amount: wsCurrency(reduction) })}</div>}
               {row.weekdayDiscount > 0 && (
@@ -2569,7 +2584,9 @@ function Basket({ drawer, hidePrices, contextLabel, officeName, shop, mode, bask
       </div>
       </>)}
       {quoteState.status === 'loading' && <p className="ws-basket__empty">{wsText("ui.updatingPrices")}</p>}
-      {['error','voucherError'].includes(quoteState.status) && <p className="ws-basket__empty" role="alert">{wsMessage(quoteState.error)}</p>}
+      {['error','voucherError'].includes(quoteState.status) && <p className="ws-basket__empty" role="alert">{quoteState.retryable ? t('error.quote') : wsMessage(quoteState.error)}
+        {onRetryQuote && quoteProblem(quoteState)?.retry && <button type="button" className="ws-linkbtn" onClick={onRetryQuote}>{t('loyalty.retry')}</button>}
+      </p>}
       <div className="ws-basket__bar">
         {!hidePrices && <div className="ws-basket__total">
           <span className="ws-basket__total-amount">{pricesReady ? `${wsCurrency(total)}` : '—'}</span>
@@ -4695,7 +4712,7 @@ function CheckoutWizard({ open, onClose, shop, mode, basket, quoteState, user, o
                           quickEnabled, orderNote = '', setOrderNote,
                           voucherInput, setVoucherInput, voucherApplied, setVoucherApplied,
                           office, tour, date, onDate,
-                          deliveryFeeResult, deliveryFeeErr, officeSites, selectedSiteId, setSelectedSiteId, onQuoteChanged }) {
+                          deliveryFeeResult, deliveryFeeErr, officeSites, selectedSiteId, setSelectedSiteId, onQuoteChanged, onPromotionRejected }) {
   const { t } = wsUseT();
   const {clear: clearDietary} = useDietary();
   const [step, setStep] = useState(1);
@@ -4850,6 +4867,11 @@ function CheckoutWizard({ open, onClose, shop, mode, basket, quoteState, user, o
   const total = T.total;
 
   // What the last payment attempt said about the voucher goes with it.
+  function rejectedPromotion(code) {
+    return code?.startsWith('WEBSHOP_PROMOTION_GROUP_') || code === 'WEBSHOP_SELECTED_PROMOTION_UNAVAILABLE'
+      || code === 'WEBSHOP_MULTIPLE_PROMOTION_SELECTIONS';
+  }
+
   function changeVoucher(value) { setPayErr(null); setVoucherApplied(value); }
   // The account window shows the chosen time, so the customer sees that the order is kept.
   function openLogin(tab) {
@@ -4956,6 +4978,9 @@ function CheckoutWizard({ open, onClose, shop, mode, basket, quoteState, user, o
         setPayErr(t(quickError(ex.code)));
       } else if (ex.code === 'WEBSHOP_SLOT_UNAVAILABLE' || ex.code === 'WEBSHOP_SLOT_REQUIRED') {
         setSlot(null); setStep(slotStep); setPayErr(t('error.slotUnavailable'));
+      } else if (rejectedPromotion(ex.code) && ex.orderRejected !== false) {
+        setPayKey(newPayKey());
+        onPromotionRejected(ex);
       } else if (ex.code === 'WEBSHOP_QUOTE_CHANGED' && ex.quote) {
         onQuoteChanged?.(ex.quote); setPayErr(t('officeAccess.priceChanged'));
       } else if (ex.code === 'WEBSHOP_SHOP_DISABLED') {
@@ -4998,6 +5023,10 @@ function CheckoutWizard({ open, onClose, shop, mode, basket, quoteState, user, o
         setPendingOrder(null); setSlot(null);
         setStep(slotStep);
         setPayErr(t('error.slotUnavailable'));
+      } else if (error.orderRejected && rejectedPromotion(error.code)) {
+        setPendingOrder(null);
+        setPayKey(newPayKey());
+        onPromotionRejected(error);
       } else if (error.code === 'WEBSHOP_QUOTE_CHANGED' && error.quote) {
         setPendingOrder(null); onQuoteChanged?.(error.quote); setPayErr(t('officeAccess.priceChanged'));
       } else if (error.code === 'WEBSHOP_SHOP_DISABLED') {
@@ -5551,7 +5580,9 @@ function CheckoutStep3({ quick, basket, subtotal, totaux, total, payment, setPay
                          deliveryFee, deliveryFeeResult, deliveryFeeErr, customerId, quoteState,
                          paymentMethods, shoppingContext, companyBilling, deliveryDate }) {
   const { t } = wsUseT();
-  const allowVoucher = !quick && shoppingContext?.mode !== 'office_offer';
+  // The API rejects a voucher combined with an explicitly selected set.
+  // Keep the remove action reachable when restoring an existing code.
+  const allowVoucher = !quick && shoppingContext?.mode !== 'office_offer' && (!wsHasPromotionSelection(basket) || voucherApplied?.ok);
   const voucherLoading = quoteState?.status === 'loading';
   const displayRows = wsBasketDisplayRows(basket, quoteState?.quote || null);
   // paymentMethods vient du wizard (prop) : plus de second appel à /payment-methods.
@@ -5947,6 +5978,7 @@ function ShopFrame({ variant }) {
       upcomingSuggestions: current.contextKey === contextKey ? current.upcomingSuggestions : [],
     }));
     const controller = new AbortController();
+    let cancelExpiry;
     const timer = setTimeout(() => {
       const previewLines = (pieces.length ? pieces : [{ qty: Number(quantity) }]).map((piece, index) => ({
         ...piece, line: previewLineId(productId, id_product_portion, index), productId: Number(productId),
@@ -5957,6 +5989,7 @@ function ShopFrame({ variant }) {
         shoppingContext: context, deliveryDate: date, signal: controller.signal })
         .then(quote => {
           if (requestId !== detailPromotionRequest.current) return;
+          cancelExpiry = scheduleQuoteRefresh(quote, () => setQuoteRevision(value => value + 1));
           const targetPortion = id_product_portion == null ? null : Number(id_product_portion);
           const forProduct = suggestions => (Array.isArray(suggestions) ? suggestions : []).filter(suggestion => (suggestion.items || []).some(item =>
             Number(item.id_product) === Number(productId)
@@ -5978,6 +6011,7 @@ function ShopFrame({ variant }) {
     }, 250);
     return () => {
       clearTimeout(timer);
+      cancelExpiry?.();
       controller.abort();
       if (requestId === detailPromotionRequest.current) ++detailPromotionRequest.current;
     };
@@ -6000,16 +6034,14 @@ function ShopFrame({ variant }) {
       })
       .catch((error) => {
         if (controller.signal.aborted) return;
-        setQuoteState((current) => ({ status: 'error', quote: current.quote, itemId: error?.details?.item_id, error: isMenuUnavailable(error?.code) || compositionError(error?.code) ? error.code : (error?.message || wsText("error.quote")), unavailableMenuLineKey: error?.details?.line_key, key: quoteKey }));
+        setQuoteState((current) => ({ status: 'error', quote: current.quote, retryable: error?.retryable, missingPromotionId: error?.missingPromotionId, missingGroup: error?.missingGroup, itemId: error?.details?.item_id, error: isMenuUnavailable(error?.code) || compositionError(error?.code) ? error.code : (error?.message || wsText("error.quote")), unavailableMenuLineKey: error?.details?.line_key, key: quoteKey }));
       });
     return () => controller.abort();
   }, [quoteKey]);
   React.useEffect(() => {
-    if (quoteResult.status !== 'ready' || !quoteResult.quote?.next_recalculation_at) return;
-    const delay = Date.parse(quoteResult.quote.next_recalculation_at) - Date.parse(quoteResult.quote.server_time);
-    if (!Number.isFinite(delay)) return;
-    const timer = setTimeout(() => setQuoteRevision(value => value + 1), Math.max(1000, Math.min(delay, 2147483647)));
-    return () => clearTimeout(timer);
+    if (quoteResult.status === 'ready') {
+      return scheduleQuoteRefresh(quoteResult.quote, () => setQuoteRevision(value => value + 1));
+    }
   }, [quoteResult]);
   const [switcherOpen, setSwitcherOpen] = useState(false);
 
@@ -6500,7 +6532,7 @@ function ShopFrame({ variant }) {
   const { offers: gaugeOffers, suggestions: shopSuggestions } = useGaugeOffers({
     enabled: gaugeEnabled && !catalogueLoading, contextKey: [shopId, mode, date instanceof Date ? date.toDateString() : date, user?.id || null, quoteRevision],
     products: allProducts, context: normaliseShoppingContext(browseContext),
-    quote: (lines, promotionPreviewLineKey, signal) => window.WSQuote.quote({ shopId, mode, publicOnly:!user, basket: lines, promotionPreviewLineKey,
+    quote: (lines, promotionPreviewLineKey, signal) => window.WSQuote.quote({ shopId, mode, publicOnly:!user, basket: lines, discovery: true, promotionPreviewLineKey,
       shoppingContext: normaliseShoppingContext(browseContext), deliveryDate: date, signal }),
   });
   // Each offer with the products this shop sells that day and that one tap can add.
@@ -7511,7 +7543,7 @@ function ShopFrame({ variant }) {
           <CookieConsent />
         </main>
 
-        <Basket hidePrices={hidePrices} contextLabel={basket.length ? contextLabel : null} officeName={userOffice?.name || ''} shop={cartShop} products={allProducts} mode={mode} basket={orderBasket} quoteState={quoteState} onCheckout={handleCheckout} onRemove={handleRemove} onEditTray={editTray} onQty={handleQty} onNote={handleNote} orderNote={orderNote} setOrderNote={setOrderNote} deliveryFeeResult={deliveryFeeResult} date={date} slotTime={crossSlotTime} onCrossAdd={offerExtras && inlineBasket && !cartDrawerOpen ? handleCrossAdd : undefined} onDate={handleDate} promotionOffers={promotionOffers} onPromotionPick={gaugeEnabled ? handlePromotionPick : undefined} onShop={() => { setCartDrawerOpen(false); openShopSwitcher(); }}/>
+        <Basket hidePrices={hidePrices} contextLabel={basket.length ? contextLabel : null} officeName={userOffice?.name || ''} shop={cartShop} products={allProducts} mode={mode} basket={orderBasket} quoteState={quoteState} onRetryQuote={() => setQuoteRevision(value => value + 1)} onCheckout={handleCheckout} onRemove={handleRemove} onEditTray={editTray} onQty={handleQty} onNote={handleNote} orderNote={orderNote} setOrderNote={setOrderNote} deliveryFeeResult={deliveryFeeResult} date={date} slotTime={crossSlotTime} onCrossAdd={offerExtras && inlineBasket && !cartDrawerOpen ? handleCrossAdd : undefined} onDate={handleDate} promotionOffers={promotionOffers} onPromotionPick={gaugeEnabled ? handlePromotionPick : undefined} onShop={() => { setCartDrawerOpen(false); openShopSwitcher(); }}/>
       </div>
 
       {/* Mobile navigation with direct access to the customer loyalty QR. */}
@@ -7549,7 +7581,7 @@ function ShopFrame({ variant }) {
             <button className="ws-drawer__close" onClick={() => setCartDrawerOpen(false)} aria-label={t('common.close2')}>×</button>
             <div className="ws-drawer__handle" aria-hidden="true"/>
             <h2 className="ws-basket__title ws-drawer__heading">{t('cart.title')}</h2>
-            <Basket drawer hidePrices={hidePrices} contextLabel={basket.length ? contextLabel : null} officeName={userOffice?.name || ''} shop={cartShop} products={allProducts} mode={mode} basket={orderBasket} quoteState={quoteState} onCheckout={handleCheckout} onRemove={handleRemove} onEditTray={editTray} onQty={handleQty} onNote={handleNote} orderNote={orderNote} setOrderNote={setOrderNote} date={date} slotTime={crossSlotTime} onCrossAdd={offerExtras ? handleCrossAdd : undefined} onDate={handleDate} promotionOffers={promotionOffers} onPromotionPick={gaugeEnabled ? handlePromotionPick : undefined} onShop={() => { setCartDrawerOpen(false); openShopSwitcher(); }}/>
+            <Basket drawer hidePrices={hidePrices} contextLabel={basket.length ? contextLabel : null} officeName={userOffice?.name || ''} shop={cartShop} products={allProducts} mode={mode} basket={orderBasket} quoteState={quoteState} onRetryQuote={() => setQuoteRevision(value => value + 1)} onCheckout={handleCheckout} onRemove={handleRemove} onEditTray={editTray} onQty={handleQty} onNote={handleNote} orderNote={orderNote} setOrderNote={setOrderNote} date={date} slotTime={crossSlotTime} onCrossAdd={offerExtras ? handleCrossAdd : undefined} onDate={handleDate} promotionOffers={promotionOffers} onPromotionPick={gaugeEnabled ? handlePromotionPick : undefined} onShop={() => { setCartDrawerOpen(false); openShopSwitcher(); }}/>
           </div>
         </div>
       )}
@@ -7608,12 +7640,19 @@ function ShopFrame({ variant }) {
         promotionProducts={allProducts} promotionOffers={promotionOffers} promotionBasket={basket}
         gaugePreview={Number(detailPromotionPreview.productId) === Number(detailProduct?.id) && detailPromotionPreview.gauge
           && (!basket.length || quoteState.status === 'ready')
-          ? { ...detailPromotionPreview.gauge, basketSaving: basket.length ? promotionSaving(quoteState.quote) : 0 } : null}
+          ? { ...detailPromotionPreview.gauge, basketQuote: basket.length ? quoteState.quote : null, basketSaving: basket.length ? promotionSaving(quoteState.quote) : 0 } : null}
+        onRetryPromotion={Number(detailPromotionPreview.productId) === Number(detailProduct?.id) && detailPromotionPreview.status === 'error'
+          ? () => setQuoteRevision(value => value + 1) : null}
         promotionPreviewPending={Number(detailPromotionPreview.productId) === Number(detailProduct?.id) && detailPromotionPreview.status === 'loading'}
         optionsLoading={Number(detailOptionsState.productId) === Number(detailProduct?.id) && ((trayRequired && trayDefinition === undefined) || (canLoadDetailMenus && !currentDetailMenus) || !detailOptionsState.promotionsReady || detailOptionsState.personalizationReady===false)}
         stock={detailProduct ? allProducts.find(p => p.id === detailProduct.id)?.availability : null} basketUnits={detailProduct && Number(cartShopId) === Number(shopId) && sameShoppingContext(cartContext, browseContext) ? basketProductUnits(detailProduct.editTray ? basket.filter(line => line.line !== detailProduct.editTray.line) : basket, detailProduct.id) : 0}/>
       <AllergenWindow open={allergensOpen} onClose={closeAllergens}/>
       <CheckoutWizard quickEnabled={quickEnabled} orderNote={orderNote} setOrderNote={setOrderNote} open={checkoutOpen} onClose={() => { setCheckoutOpen(false); if (basket.length && !inlineBasket) setCartDrawerOpen(true); }} shop={cartShop} mode={mode} basket={orderBasket} quoteState={quoteState} user={user} onLogin={(tab, slot = null) => { setAuthInitialTab(tab === 'register' ? 'register' : 'login'); setAuthCheckout({slot}); setAuthOpen(true); }} onPlaced={handlePlaced} onQuoteChanged={() => setQuoteRevision(value => value + 1)}
+        onPromotionRejected={error => {
+          setQuoteState({ status: 'error', quote: null, error: error.code, missingPromotionId: error.missingPromotionId, missingGroup: error.missingGroup, key: quoteKey });
+          setCheckoutOpen(false);
+          if (!inlineBasket) setCartDrawerOpen(true);
+        }}
         voucherInput={voucherInput} setVoucherInput={setVoucherInput}
         voucherApplied={voucherApplied} setVoucherApplied={setVoucherApplied}
         office={userOffice} tour={userTour} date={date} onDate={handleDate}

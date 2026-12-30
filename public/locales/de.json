@@ -752,6 +752,7 @@
   "ui.deferred": "Auf Rechnung (spätere Zahlung)",
   "ui.directPayment": "Sofortzahlung",
   "ui.qrUnavailable": "QR-Code nicht verfügbar. Öffnen Sie direkt",
+  "error.promotionPreview": "Aktionen konnten nicht geprüft werden. Der angezeigte Preis enthält keine Rabatte.",
   "error.quote": "Der Warenkorb kann derzeit nicht berechnet werden. Aktualisieren Sie die Preise.",
   "error.orderUnavailable": "Bestelldienst nicht verfügbar. Ihre Bestellung wurde nicht gespeichert.",
   "error.payment": "Fehler bei der Zahlung. Bitte versuchen Sie es erneut.",

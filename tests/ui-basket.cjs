@@ -17,6 +17,9 @@ function quote(body, kind) {
   const items = body.products.map(l => ({line_key:l.line_key,id_product:l.id_product,quantity:String(l.quantity),unit_gross_price:money(prices[l.id_product]),free_quantity:'0.00000000',off:0}));
   const gross = items.reduce((sum, i) => sum + prices[i.id_product] * i.quantity, 0), abricot = items.find(i => i.id_product === 2);
   const extra = {};
+  const pair = body.products.filter(l => l.promotion_group === 'offer-7');
+  if (pair.length === 2) extra.applied_promotions = [{id_promotion:7,source:'AUTOMATIC',display_name:'2 tartes au choix',
+    items:pair.map(l => ({line_key:l.line_key}))}];
   if (kind === 'gift' && abricot?.quantity >= 2) { abricot.off = 6.9; abricot.free_quantity = '1.00000000'; }
   if (kind === 'percent') items[0].off = 3.38;
   if (kind === 'personal') { items.forEach(i => { i.off = prices[i.id_product] * i.quantity / 2; }); extra.discount_selection = {personal_discount_value:money(gross / 2),personal_discount_percent:'50'}; }

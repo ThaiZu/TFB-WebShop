@@ -752,6 +752,7 @@
   "ui.deferred": "Płatność odroczona",
   "ui.directPayment": "Płatność od razu",
   "ui.qrUnavailable": "Kod QR jest niedostępny. Otwórz bezpośrednio",
+  "error.promotionPreview": "Nie udało się sprawdzić promocji. Widoczna cena nie uwzględnia rabatów.",
   "error.quote": "Wycena koszyka jest niedostępna. Odśwież wycenę.",
   "error.orderUnavailable": "Obsługa zamówień jest niedostępna. Zamówienie nie zostało zapisane.",
   "error.payment": "Wystąpił błąd płatności. Spróbuj ponownie.",

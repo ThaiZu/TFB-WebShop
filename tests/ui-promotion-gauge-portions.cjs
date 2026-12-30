@@ -88,7 +88,7 @@ async function run(browser, width) {
     if (width < 1024) await page.goBack();
     await page.locator('.ws-card:not(.ws-category-card)',{hasText:'Flan'}).first().locator('.ws-card__name').click();
     await page.locator('.pdm-cta').waitFor();
-    await has('.pdm .ws-gauge__head span', '−6,90 € · 4/5'); // the basket already holds a complete set
+    await has('.pdm .ws-gauge__head span', '4/5'); // the previous set's saving must not appear on the next cake
     assert.equal(await page.locator('.pdm-promotion').count(), 0);
     assert.deepEqual(errors, []);
   } finally { await context.close(); }

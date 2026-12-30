@@ -752,6 +752,7 @@
   "ui.deferred": "Op rekening (uitgesteld)",
   "ui.directPayment": "Direct betalen",
   "ui.qrUnavailable": "QR-code niet beschikbaar: open rechtstreeks",
+  "error.promotionPreview": "Acties konden niet worden gecontroleerd. De getoonde prijs is zonder kortingen.",
   "error.quote": "De winkelmand kan niet worden berekend. Vernieuw de prijsberekening.",
   "error.orderUnavailable": "Bestelservice niet beschikbaar. Uw bestelling is niet opgeslagen.",
   "error.payment": "Betalen is mislukt. Probeer opnieuw.",

@@ -19,8 +19,10 @@ Ustalając powód rabatu dla konkretnego zamówienia, skorzystaj z [zapytań dia
 
 ### Jak sprawdzić promocję w koszyku
 
+[Raport z trzech rund audytu i procedura testów](docs/audyt-promocji-webshop.md)
+
 1. W żądaniu `/webshop/cart/quote` sprawdź sklep, datę, pozycje, porcje i ilości. Pole `promotion_preview_line_key` oznacza podgląd. Sugestia może pokazywać kwotę brakującą do progu. Przyznany rabat sprawdzaj w `applied_promotions`, pozycjach oraz `totals`.
-2. Po zmianie składu na karcie produktu poczekaj na wycenę dla nowego wyboru. Wskaźnik liczby sztuk może reagować od razu. Kwota oszczędności i liczba gratisów wymagają aktualnej odpowiedzi. Przy zmianie okna promocji koszyk korzysta z `next_recalculation_at` oraz `server_time`.
+2. Po zmianie składu na karcie produktu poczekaj na wycenę dla nowego wyboru. Wskaźnik liczby sztuk może reagować od razu. Kwota oszczędności i liczba gratisów wymagają aktualnej odpowiedzi. Przy zmianie okna promocji koszyk i otwarta karta produktu korzystają z `next_recalculation_at` oraz `server_time`.
 3. Dla oferty automatycznej 2+1 na te same produkty po 5 € sprawdź kolejno 2, 3 i 4 sztuki. Bez innych obniżek oczekuj 10 €, 10 € i 15 €. Przy 3 sztukach w kanale tylko POS, bez wymaganego kodu lub z progiem 100 € oczekuj 15 €. Porównaj `gross_after_discount` z ceną w koszyku, uwzględniając osobne koszty dostawy przy zamawianiu.
 4. Regresje obejmują [podgląd i gratisy](tests/ui-promotion-gauge.cjs), [próg paragonu](tests/ui-promotion-receipt-threshold.cjs) oraz [kilka ofert w zamówieniu](tests/ui-multiple-promotion-groups.cjs). Testy przeglądarkowe używają kontrolowanych odpowiedzi API.
 

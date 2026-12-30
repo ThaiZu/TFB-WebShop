@@ -752,6 +752,7 @@
   "ui.deferred": "Sur compte (différée)",
   "ui.directPayment": "Paiement direct",
   "ui.qrUnavailable": "QR indisponible : ouvrez directement",
+  "error.promotionPreview": "Promotions non vérifiées. Le prix affiché est hors remises.",
   "error.quote": "Le calcul du panier est indisponible. Actualisez les prix.",
   "error.orderUnavailable": "Service de commande indisponible, commande non enregistrée.",
   "error.payment": "Erreur lors du paiement. Veuillez réessayer.",

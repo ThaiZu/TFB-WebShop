@@ -60,6 +60,32 @@ foreach ([
 $category = ['category_targets'=>[['id_category'=>7,'portion_scope'=>'ANY']]];
 expectDiscount('category target', 5, ['trigger'=>$category,'reward'=>$category], 3,
   [['id'=>222,'cat_id'=>7,'unit'=>5,'qty'=>3]]);
+expectDiscount('fraction cannot round up', 0, [], 3, [['id'=>101,'unit'=>5,'qty'=>2.4]]);
+expectDiscount('fraction cannot be truncated', 0, [], 3, [['id'=>101,'unit'=>5,'qty'=>3.001]]);
+expectDiscount('small fractions cannot create a gift', 0, [], 3, array_fill(0,3,['id'=>101,'unit'=>5,'qty'=>0.01]));
+expectDiscount('negative price', 0, [], 3, [['id'=>101,'unit'=>-5,'qty'=>3]]);
+expectDiscount('invalid cap', 0, ['max_applications_per_transaction'=>0]);
+expectDiscount('negative cap', 0, ['max_applications_per_transaction'=>-1]);
+expectDiscount('large cart', 5, ['is_repeatable'=>false], 10000000);
+
+// Deliberately unsorted. Higher priority offers can miss either the receipt or the quantity.
+$offers = [
+  8 => ['priority'=>2, 'name'=>'later'] + $promo,
+  4 => ['priority'=>2, 'name'=>'first'] + $promo,
+  2 => ['priority'=>4, 'name'=>'large', 'minimum_receipt_gross'=>30] + $promo,
+  1 => ['priority'=>3, 'name'=>'bulk', 'trigger'=>['quantity'=>4]+$pool] + $promo,
+];
+$get = static function ($path, $ttl) use ($offers) {
+  if ($ttl !== 0) throw new RuntimeException('Stale offer cache');
+  if (str_contains($path, '?')) return ['items'=>array_map(fn($id)=>['id'=>$id]+$offers[$id],array_keys($offers))];
+  $id = (int)basename($path);
+  return ['data'=>['id'=>$id]+$offers[$id]];
+};
+foreach ([3=>'first', 5=>'bulk', 6=>'large', 1=>null] as $qty=>$expected) {
+  $found = erp_cross_portion_rule(2, [['id'=>101,'unit'=>5,'qty'=>$qty]], $qty*5, $get);
+  if (($found['label'] ?? null) !== $expected) throw new RuntimeException("Wrong priority for quantity $qty");
+  $n++;
+}
 $local = ['buy'=>2,'free'=>1,'threshold'=>2,'source'=>'local'];
 if (cross_portion_discount($local, [['id'=>1,'qty'=>4,'unit'=>5,'cross'=>true]], 20) !== 10.0) {
   throw new RuntimeException('Local rule changed');

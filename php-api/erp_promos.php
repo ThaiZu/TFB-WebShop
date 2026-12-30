@@ -158,17 +158,22 @@ function erp_promo_rule(array $p, int $shopId, DateTimeImmutable $now): ?array {
   $buy = (int)($trigger['quantity'] ?? 0);
   $free = (int)($reward['quantity'] ?? 0);
   $min = $p['minimum_receipt_gross'] ?? 0;
+  $limit = $p['max_applications_per_transaction'] ?? null;
+  if ($limit !== null && !filter_var($limit, FILTER_VALIDATE_INT, ['options'=>['min_range'=>1]])) return null;
+  $repeat = filter_var($p['is_repeatable'] ?? false, FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE);
+  if ($repeat === null) return null;
   if ($buy < 1 || $free < 1 || $buy != $trigger['quantity'] || $free != $reward['quantity']
       || !is_numeric($min) || $min < 0) return null;
   return $pool + [
     'buy'=>$buy, 'free'=>$free, 'threshold'=>$buy + $free,
     'label'=>$p['name'] ?? "$buy achetés → $free offert(s)", 'source'=>'erp',
     'minimum_receipt_gross'=>(float)$min,
-    'max_applications_per_transaction'=>empty($p['is_repeatable']) ? 1 : ($p['max_applications_per_transaction'] ?? null),
+    'max_applications_per_transaction'=>$repeat ? $limit : 1,
   ];
 }
 
-function erp_cross_portion_rule($shopId) {
+function erp_cross_portion_rule($shopId, ?array $lines = null, float $subtotal = 0, ?callable $get = null) {
+  $get ??= 'erp_admin_get';
   $shopId = (int)$shopId;
   if ($shopId <= 0) return null;
   $tz = 'Europe/Brussels';
@@ -178,18 +183,22 @@ function erp_cross_portion_rule($shopId) {
   try { $zone = new DateTimeZone($tz); } catch (Throwable $e) { return null; }
   // Ne pas facturer une offre désactivée pendant la durée du cache disque.
   $path = 'admin/promotions/buy-x-get-y';
-  $data = erp_admin_get($path . '?status=ACTIVE&limit=100&id_shop=' . $shopId, 0);
+  $data = $get($path . '?status=ACTIVE&limit=100&id_shop=' . $shopId, 0);
   if (!is_array($data)) return null;
   $items = array_is_list($data) ? $data : ($data['items'] ?? $data['data'] ?? null);
   if (!is_array($items)) return null;
+  // Même ordre que PromotionCalculationService::promotionOrder, y compris les ex æquo.
+  usort($items, static fn($a, $b) => ((int)($b['priority'] ?? 0) <=> (int)($a['priority'] ?? 0))
+    ?: ((int)($a['id'] ?? 0) <=> (int)($b['id'] ?? 0)));
   $now = new DateTimeImmutable('now', $zone);
   foreach ($items as $item) {
     if (!is_array($item) || empty($item['id']) || !erp_promo_active($item, $shopId, $now)) continue;
-    // Ce modèle ne gère qu'une règle, la première par priorité décroissante.
-    $detail = erp_admin_get($path . '/' . (int)$item['id'], 0);
+    if ($lines !== null && round($subtotal * 100) < round((float)($item['minimum_receipt_gross'] ?? 0) * 100)) continue;
+    $detail = $get($path . '/' . (int)$item['id'], 0);
     $detail = $detail['data'] ?? $detail;
     if (!is_array($detail) || (int)($detail['id'] ?? 0) !== (int)$item['id']) return null;
-    return erp_promo_rule($detail, $shopId, new DateTimeImmutable('now', $zone));
+    $rule = erp_promo_rule($detail, $shopId, new DateTimeImmutable('now', $zone));
+    if ($rule && ($lines === null || cross_portion_discount($rule, $lines, $subtotal) > 0)) return $rule;
   }
   return null;
 }
@@ -203,9 +212,9 @@ function erp_promos_enabled() {
 
 /* RÉSOLVEUR UNIQUE — appelé par l'affichage ET par la facturation.
  * ERP si activé, sinon ws_pricing_rules. Rend null si aucune. */
-function cross_portion_rule($shopId) {
+function cross_portion_rule($shopId, ?array $lines = null, float $subtotal = 0) {
   if (erp_promos_enabled()) {
-    $r = erp_cross_portion_rule($shopId);
+    $r = erp_cross_portion_rule($shopId, $lines, $subtotal);
     if ($r) return $r;
     // ERP activé mais muet : on ne retombe PAS en silence sur une autre règle
     // — deux promos différentes selon l'humeur du réseau serait pire que rien.
@@ -237,21 +246,38 @@ function cross_portion_eligible(array $regle, $productId, $catId, $subCatId, $fl
 }
 
 
+function erp_whole_quantity($qty): bool {
+  return is_numeric($qty) && (int)$qty == $qty && $qty > 0;
+}
+
 /* Le sous-total TTC vient exclusivement des prix résolus côté serveur. */
 function cross_portion_discount(?array $rule, array $lines, float $subtotal): float {
   if (!$rule || $rule['buy'] <= 0 || $rule['free'] <= 0
       || round($subtotal * 100) < round(($rule['minimum_receipt_gross'] ?? 0) * 100)) return 0;
-  $units = [];
+  // Conserver les quantités par ligne sans allouer un tableau par unité.
+  $eligible = [];
+  $quantity = 0;
   foreach ($lines as $line) {
     if (!cross_portion_eligible($rule, $line['id'], $line['cat_id'] ?? 0, $line['sub_cat_id'] ?? 0, $line['cross'] ?? false)) continue;
-    for ($i = 0; $i < $line['qty']; $i++) $units[] = $line['unit'];
+    $qty = $line['qty'];
+    if (!erp_whole_quantity($qty) || !is_numeric($line['unit']) || $line['unit'] < 0) continue;
+    $eligible[] = $line;
+    $quantity += (int)$qty;
   }
-  if (count($units) < $rule['threshold']) return 0;
+  if ($quantity < $rule['threshold']) return 0;
   // ERP : X achetés ET Y offerts dans le panier. La règle locale garde sa tranche historique.
   $size = $rule['source'] === 'erp' ? $rule['buy'] + $rule['free'] : $rule['buy'];
-  $times = intdiv(count($units), $size);
+  $times = intdiv($quantity, $size);
   $limit = (int)($rule['max_applications_per_transaction'] ?? 0);
   if ($limit > 0) $times = min($times, $limit);
-  sort($units, SORT_NUMERIC);
-  return round(array_sum(array_slice($units, 0, $times * $rule['free'])), 2);
+  $remaining = $times * $rule['free'];
+  usort($eligible, fn($a, $b) => $a['unit'] <=> $b['unit']);
+  $discount = 0;
+  foreach ($eligible as $line) {
+    $count = min((int)$line['qty'], $remaining);
+    $discount += $count * $line['unit'];
+    $remaining -= $count;
+    if (!$remaining) break;
+  }
+  return max(0, min(round($subtotal, 2), round($discount, 2)));
 }

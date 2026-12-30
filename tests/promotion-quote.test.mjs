@@ -144,13 +144,13 @@ test('product sheet waits for promotions and menu options before exposing config
   assert.match(source, /canLoadDetailMenus && !currentDetailMenus/);
   assert.match(source, /pdm-options-loading/);
 });
-function render(status, voucher) {
+function render(status, voucher, overrides = {}) {
   return renderToStaticMarkup(React.createElement(context.CheckoutStep3, {
     basket: [{ line: 1, name: 'Fixture', qty: 1 }], subtotal: 10, totaux: {}, total: 8.5,
     payment: 'shop', setPayment() {}, shopId: 2, mode: 'collect', voucherInput: 'SAVE',
     setVoucherInput() {}, voucherApplied: { ok: true, voucher: { code: 'SAVE' } }, setVoucherApplied() {},
     voucherDiscount: 1.5, quoteState: { status, quote: quote(voucher), error: 'error.codeInvalid' },
-    paymentMethods: [], shoppingContext: { mode: 'standard' }, profile: 'guest',
+    paymentMethods: [], shoppingContext: { mode: 'standard' }, profile: 'guest', ...overrides,
   }));
 }
 test('checkout shows applied voucher only after successful current quote', () => {
@@ -160,6 +160,12 @@ test('checkout shows applied voucher only after successful current quote', () =>
     assert.doesNotMatch(html, /ws-co-voucher__badge/);
     assert.match(html, /ws-co-voucher__remove/);
   }
+});
+test('explicit offer hides the code field, but an existing code can still be removed', () => {
+  const basket = [{line:1, name:'Fixture', qty:1, promotion_id:7, promotion_group:'set-7'}];
+  assert.match(render('ready', null, {voucherApplied:null}), /ws-co-voucher__input/);
+  assert.doesNotMatch(render('ready', null, {basket,voucherApplied:null}), /ws-co-voucher__input/);
+  assert.match(render('error', null, {basket}), /ws-co-voucher__remove/);
 });
 function apiFixture(result) {
   const calls = [];
@@ -183,6 +189,7 @@ test('voucher preview sends no client price and never redeems or reserves', asyn
 });
 test('quote pins the automatic promotion already selected in the basket', async () => {
   const { api, calls } = apiFixture({
+    applied_promotions: [{ id_promotion: 13 }],
     items: [{ line_key: 'web-sandwich', unit_gross_price: '10.00', total_gross_value_after_discount: '8.50' }],
     totals: { gross_before_discount: '10.00', discount: '1.50', gross_after_discount: '8.50' },
   });
@@ -420,8 +427,8 @@ test('multiple selections retain group and line identity in quote, checkout and 
   ];
   const result={items:basket.map(l=>({line_key:'web-'+l.line,total_gross_value_after_discount:'12.00',item_discount_value:'3.00'})),
     totals:{gross_before_discount:'30.00',gross_after_discount:'24.00',discount:'6.00'},applied_promotions:[
-      {source:'AUTOMATIC',display_name:'Cookies',items:[{line_key:'web-a'}]},
-      {source:'AUTOMATIC',display_name:'Cougnou',items:[{line_key:'web-b'}]}]};
+      {id_promotion:56,source:'AUTOMATIC',display_name:'Cookies',items:[{line_key:'web-a'}]},
+      {id_promotion:57,source:'AUTOMATIC',display_name:'Cougnou',items:[{line_key:'web-b'}]}]};
   const {api,calls}=apiFixture(result);await api.quote({shopId:2,basket});
   const body=JSON.parse(calls[0].request.body);
   assert.equal(body.selected_automatic_promotion_id,undefined);
@@ -478,4 +485,32 @@ test('two trays keep the same per-tray selection in quote and order, without cli
   }
   assert.notDeepEqual(context.wsCheckoutQuoteComparable({items:[quotedLine]}),
     context.wsCheckoutQuoteComparable({items:[{...quotedLine,composition_selection:{...selection,version:3}}]}));
+});
+
+test('checkout cannot charge a selected set if only the other offer was applied', async () => {
+  const basket = [1,2].map(n => ({line:n, productId:n, qty:3, promotion_group:'set-'+n, promotion_id:n}));
+  const priced = {
+    totals: {gross_before_discount:'30.00', discount:'5.00', gross_after_discount:'25.00'},
+    items: basket.map(line => ({line_key:'web-'+line.line, total_gross_value_after_discount:line.line===1?'10.00':'15.00'})),
+    applied_promotions:[{id_promotion:1}],
+  };
+  await assert.rejects(apiFixture(priced).api.quote({shopId:2,basket}), {code:'WEBSHOP_PROMOTION_GROUP_NOT_APPLICABLE'});
+  const earned = {...priced, earned_vouchers:[{id_promotion:2}]};
+  assert.equal((await apiFixture(earned).api.quote({shopId:2,basket})).totals.gross_after_discount,'25.00');
+});
+
+test('two instances of one offer require both groups when the response reports selections', async () => {
+  const basket = [1,2].map(n => ({line:n, productId:n, qty:3, promotion_group:'set-'+n, promotion_id:7}));
+  const request = {shopId:2,basket};
+  const priced = {
+    totals:{gross_before_discount:'30.00', discount:'10.00', gross_after_discount:'20.00'},
+    items:basket.map(line => ({line_key:'web-'+line.line, total_gross_value_after_discount:'10.00'})),
+  };
+  const error = {code:'WEBSHOP_PROMOTION_GROUP_NOT_APPLICABLE', missingPromotionId:7};
+  await assert.rejects(apiFixture(priced).api.quote(request), error);
+  priced.applied_promotions = [{id_promotion:7}];
+  priced.promotion_selections = basket.map(l => ({id_promotion:7,promotion_group:l.promotion_group,line_keys:['web-'+l.line]}));
+  assert.equal((await apiFixture(priced).api.quote(request)).totals.gross_after_discount,'20.00');
+  priced.promotion_selections[1].line_keys = ['web-1'];
+  await assert.rejects(apiFixture(priced).api.quote(request), {...error, missingGroup:'set-2'});
 });

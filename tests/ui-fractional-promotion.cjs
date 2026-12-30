@@ -11,7 +11,15 @@ for(const width of [1440,390]){
   if(url.pathname.endsWith('/shops'))body=[{id:2,name:'Test shop',default_lang:'pl',languages:'pl,fr,nl',collect_enabled:1,delivery_enabled:1}];
   else if(url.pathname.endsWith('/products/available'))body=[{id:1410018,name:'Quiche',id_category:14100,is_active:1,webshop_active:1,click_and_collect:1,office_delivery:1,is_divisible:0,is_piece_based:1,category:{id:14100,name:'Quiche',groups:[]},webshop:{price_gross:'13.90',allergen_codes:[]},portions:[{id:2,portion_type:'ONE_HALF',is_active:1,is_ready_for_sale:1,shop_price_gross:'10.00'},{id:3,portion_type:'ONE_QUARTER',is_active:1,is_ready_for_sale:1,shop_price_gross:'12.00'}],availability_periods:[],webshop_availability:{status:'not_enforced',inventory_enforced:false,quantity_available:null}}];
   else if(url.pathname.endsWith('/products/10/menus'))body=[{id:2,base_portion_id:60,menu_id:1,version:3,menu_name:'Lunch',name:'Food and drink',base_total:9,price_modifier:1,slots:[{id:3,label:'Drink',required:true,kind:'single',min_select:1,max_select:1,choices:[{id:4,product_id:20,label:'Cola',delta:0,img:null}]}]}];
-  else if(url.pathname.endsWith('/cart/quote')){const p=req.postDataJSON();quotes.push(p);const last=p.products.at(-1);const offer=suggestions[last.id_product_portion===2?'ONE_HALF':last.id_product_portion===3?'ONE_QUARTER':'WHOLE'];body={items:p.products.map(l=>({...l,unit_gross_price:'13.90',total_gross_value_after_discount:'13.90'})),totals:{gross_before_discount:'13.90',gross_after_discount:'13.90',discount:'0.00'},applied_promotions:[],promotion_suggestions:[offer]};}
+  else if(url.pathname.endsWith('/cart/quote')){const p=req.postDataJSON();quotes.push(p);const last=p.products.at(-1);const offer=suggestions[last.id_product_portion===2?'ONE_HALF':last.id_product_portion===3?'ONE_QUARTER':'WHOLE'];const selected=p.products.some(l=>l.promotion_group);
+   const items=p.products.map(l=>{
+    const unit=l.id_product_portion===2?10:l.id_product_portion===3?12:13.9;
+    const discount=selected&&l.id_product_portion===3?12:0;
+    return {...l,unit_gross_price:unit.toFixed(2),item_discount_value:discount.toFixed(2),total_gross_value_after_discount:(unit*l.quantity-discount).toFixed(2)};
+   });
+   const gross=items.reduce((sum,l)=>sum+Number(l.unit_gross_price)*l.quantity,0),discount=selected?12:0;
+   body={items,totals:{gross_before_discount:gross.toFixed(2),gross_after_discount:(gross-discount).toFixed(2),discount:discount.toFixed(2)},
+    applied_promotions:selected?[{id_promotion:17,discount_total:'12.00',items:items.map(l=>({line_key:l.line_key}))}]:[],promotion_suggestions:[offer]};}
   else if(url.pathname.endsWith('/config')||url.pathname.endsWith('/brand'))body={};
   else if(url.pathname.endsWith('/availability/slots'))body=[{id:1,label:'12:00 – 14:00',start:'12:00',end:'14:00',available:true}];
   else if(url.pathname.endsWith('/payment-methods'))body=[{method:'stripe',family:'stripe',label:'Online'}];

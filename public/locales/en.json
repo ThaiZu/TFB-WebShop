@@ -752,6 +752,7 @@
   "ui.deferred": "On account (pay later)",
   "ui.directPayment": "Pay now",
   "ui.qrUnavailable": "QR code unavailable. Go directly to",
+  "error.promotionPreview": "Could not check promotions. The price shown excludes discounts.",
   "error.quote": "We couldn’t calculate your basket total. Refresh the prices.",
   "error.orderUnavailable": "The ordering service is unavailable. Your order hasn’t been saved.",
   "error.payment": "There was a problem with your payment. Please try again.",
