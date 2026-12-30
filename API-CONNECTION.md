@@ -139,3 +139,7 @@ W tej samej karcie można mieć kilka oczekujących zamówień. Wpis `ws.pending
 Przycisk wznowienia otwiera sprawdzenie statusu. Wyłącznie osobne działanie klienta może ponowić checkout. Odpowiedź `failed` z POST `/webshop/orders/{ref}/stripe-status` wymaga zgodnej referencji, dodatniej kwoty w centach i waluty EUR. Statusy `processing` i `pending` oraz brak jednoznacznej odpowiedzi blokują ponowienie. Po HTTP 409 sprawdzamy anulowanie przez autoryzowany GET zamówienia. Potwierdzone anulowanie i rozliczenie usuwają z listy tylko tę referencję.
 
 Testy `tests/ui-guest-payment-recovery.cjs` i `tests/ui-guest-confirmation.cjs` używają lokalnego buildu wskazanego przez FIDELITY_BUILD, przygotowanego z SITE_BASE=/ i VITE_API_BASE_URL=https://api.example.invalid/api/v1. Odpowiedzi operatora i API są symulowane.
+
+Przy wznowieniu płatności gościa kwota w centach musi zgadzać się z polem `total` zamówienia. Dla `not_started` dopuszczalny jest brak kwoty próby. Niezgodność waluty, metody płatności lub informacji o opłaceniu blokuje ponowienie i formularz e-mail do czasu odświeżenia spójnych danych.
+
+W nowych zamówieniach wraz z pozycjami w tej samej karcie zapisywana jest suma przyjęta przez API podczas zakupu. Jest ona dodatkowo porównywana z sumą zwracaną po powrocie z płatności. Starsze wpisy bez sumy zachowują kontrolę zgodności odpowiedzi API.

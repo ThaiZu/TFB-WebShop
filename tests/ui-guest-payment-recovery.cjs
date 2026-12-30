@@ -43,6 +43,10 @@ async function run(browser,width) {
   });
   await page.route('**/stripe-status',async route=>{
    const ref=await check(route.request()); calls++;
+   if(['changed-total','unknown-order','fractional-cent'].includes(mode))return route.fulfill({json:{
+     status:'paid',orderRef:ref,amountMinor:mode==='changed-total'?99900:1000,currency:'eur'}});
+   if(mode.startsWith('conflict-'))return route.fulfill({json:{status:mode.slice(9),orderRef:ref,
+     amountMinor:mode==='conflict-paid'?1000:9999,currency:mode==='conflict-paid'?'usd':'eur'}});
    if(mode.startsWith('invalid'))return route.fulfill({json:{status:'failed',orderRef:mode==='invalid-ref'?B:ref,amountMinor:mode==='invalid-amount'?0:1000,currency:mode==='invalid-currency'?'usd':'eur'}});
    if(mode.startsWith('409'))return route.fulfill({status:409,json:{error:'WEBSHOP_STRIPE_ORDER_MISMATCH'}});
    return route.fulfill({json:{status:paid.has(ref)?'paid':mode,orderRef:ref,amountMinor:1000,currency:'eur'}});
@@ -50,7 +54,7 @@ async function run(browser,width) {
   for (const ref of [A,B])await page.route('**/orders/'+ref,async route=>{
     await check(route.request()); reread.push(ref);
     if(mode==='409-forbidden') return route.fulfill({status:403,json:{}});
-    return route.fulfill({json:{orderRef:mode==='409-wrong'?B:ref,total:10,mode:'collect',status:['409-cancel','409-wrong'].includes(mode)?'cancelled':'new',slot:{label:'15:00 – 15:30',dateTime:'2026-12-22 15:00:00'},payment:{method:'stripe',status:paid.has(ref)?'paid':'pending'},canEmailConfirmation:paid.has(ref)}});
+    return route.fulfill({json:{orderRef:mode==='409-wrong'?B:ref,total:mode==='changed-total'?999:mode==='fractional-cent'?10.001:10,mode:'collect',status:mode==='unknown-order'?'unknown':['409-cancel','409-wrong'].includes(mode)?'cancelled':'new',slot:{label:'15:00 – 15:30',dateTime:'2026-12-22 15:00:00'},payment:{method:'stripe',status:paid.has(ref)?'paid':'pending'},canEmailConfirmation:paid.has(ref)}});
   });
   await submit(A); await resume.waitFor(); assert.deepEqual(await pending(),[A]);
   await page.evaluate(r=>sessionStorage.setItem('ws.pendingPay',JSON.stringify({orderRef:r})),A);
@@ -89,6 +93,14 @@ async function run(browser,width) {
     assert.equal(reread.length,before);assert.deepEqual(await pending(),[A]);assert.deepEqual(posts,[A,B]);
     await done(); await resume.waitFor();
     console.log('PASS',width,mode,'kept pending without retry');
+  }
+  for(mode of ['conflict-failed','conflict-unpaid','conflict-paid','changed-total','unknown-order','fractional-cent']){
+    if(['conflict-paid','changed-total','unknown-order','fractional-cent'].includes(mode))paid.add(A);
+    await resume.click();
+    await loc('.ws-stripe-status [role=alert]').filter({hasText:A}).waitFor();await none();
+    assert.deepEqual(await pending(),[A]);assert.deepEqual(posts,[A,B]);
+    await done(); await resume.waitFor();paid.delete(A);
+    console.log('PASS',width,mode,'inconsistent order blocks retry and confirmation');
   }
   mode='failed';await resume.press('Enter');await retry.waitFor();
   await result.filter({hasText:'Płatność nie powiodła się'}).waitFor();await screenshot('async-failed');

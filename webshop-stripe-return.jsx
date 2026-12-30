@@ -1,3 +1,5 @@
+import { acceptedTotalMinor } from './webshop-order-lines.js';
+import { orderStatusName } from './webshop-order-status.js';
 import { analyticsPurchase } from './webshop-analytics.js';
 import { ClosedGuestOrder, closedGuestStatus, OrderSummary, RecoverPoints } from './webshop-order-confirmation.jsx';
 import { GuestEmail } from './webshop-guest-email.jsx';
@@ -102,10 +104,21 @@ export function StripePaymentStatus({ orderRef, onUpdated, shop, onRecover, show
         // A quick order is paid in full via Stripe. Never show a success
         // or offer a second payment when the two responses disagree.
         const closed = closedGuestStatus(result);
-        if (!closed && window.WSOrders.isGuestOrder(orderRef) && status.status === 'paid' &&
-            (result.payment?.status !== 'paid' || (Number.isSafeInteger(status.amountMinor) &&
-              result.total != null && Math.round(Number(result.total) * 100) !== status.amountMinor))) {
-          throw new Error('Inconsistent guest payment');
+        if (!closed && window.WSOrders.isGuestOrder(orderRef)) {
+          const cents = Math.round(Number(result.total) * 100);
+          const accepted = acceptedTotalMinor(orderRef);
+          const missingAmount = status.status === 'not_started' && status.amountMinor == null;
+          if (!Number.isFinite(result.total) || !Number.isSafeInteger(cents) || cents <= 0 ||
+              Math.abs(result.total * 100 - cents) > 1e-6 ||
+              (accepted !== null && accepted !== cents) ||
+              orderStatusName(result.status) === 'unknown' ||
+              (!missingAmount && status.amountMinor !== cents) ||
+              (status.currency !== undefined && status.currency !== 'eur') ||
+              result.payment?.method !== 'stripe' ||
+              !['pending', 'paid'].includes(result.payment.status) ||
+              (status.status === 'paid') !== (result.payment.status === 'paid')) {
+            throw new Error('Inconsistent guest payment');
+          }
         }
         if (!alive) return;
         setPayment(status); setOrder(result); setBusy(false);

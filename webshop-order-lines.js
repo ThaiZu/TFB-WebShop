@@ -17,16 +17,29 @@ export function orderLines(rows) {
   });
 }
 
-export function saveOrderLines(ref, lines) {
+export function saveOrderLines(ref, lines, total) {
   if (!ref || !lines?.length) return;
-  memory.set(ref, lines);
-  try { sessionStorage.setItem(KEY + ref, JSON.stringify(lines)); } catch { /* memory copy is enough */ }
+  // Use the accepted quote, since discounts may make the sum of display rows different.
+  const snapshot = { lines, totalMinor: Number.isFinite(total) ? Math.round(total * 100) : null };
+  memory.set(ref, snapshot);
+  try { sessionStorage.setItem(KEY + ref, JSON.stringify(snapshot)); } catch { /* memory copy is enough */ }
+}
+
+function readSnapshot(ref) {
+  if (memory.has(ref)) return memory.get(ref);
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(KEY + ref));
+    if (Array.isArray(saved)) return {lines: saved}; // Existing tabs before quote totals.
+    if (Array.isArray(saved?.lines)) return saved;
+  } catch { /* storage unavailable */ }
+  return null;
 }
 
 export function readOrderLines(ref) {
-  try {
-    const lines = JSON.parse(sessionStorage.getItem(KEY + ref));
-    if (Array.isArray(lines)) return lines;
-  } catch { /* fall back to memory */ }
-  return memory.get(ref) || [];
+  return readSnapshot(ref)?.lines || [];
+}
+
+export function acceptedTotalMinor(ref) {
+  const value = readSnapshot(ref)?.totalMinor;
+  return Number.isSafeInteger(value) ? value : null;
 }

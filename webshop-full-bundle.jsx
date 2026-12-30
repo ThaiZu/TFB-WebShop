@@ -5050,7 +5050,7 @@ function CheckoutWizard({ open, onClose, shop, mode, basket, quoteState, user, o
   async function finishOrder(attempt, result) {
     clearDietary();
     setQuickSession(null);
-    if (attempt.quickSession) saveOrderLines(result.orderRef, attempt.lines);
+    if (attempt.quickSession) saveOrderLines(result.orderRef, attempt.lines, result.total);
     if (attempt.quickSession) result = {...result, recoveryPhone:quickPhone(contact)};
     const {slot, payment, total, paymentMethods, freeVoucherOrder} = attempt;
     /* PAIEMENT EN LIGNE (famille « stripe », servie par /payment-methods).
