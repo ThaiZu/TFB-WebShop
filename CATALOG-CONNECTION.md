@@ -2,8 +2,21 @@
 
 The storefront loads `/api/v1/shops/{id}/products/available` with
 `webshop_active=1`, `alias_type=webshop`, `lang_code`, the selected `date`, and
-`include=webshop,portions,availability_periods`. No catalogue database connection
-or separate category/assortment request is used.
+`include=webshop,portions,availability_periods,webshop_availability` (plus `loyalty`
+when loyalty is asked for). No catalogue database connection or separate
+category/assortment request is used.
+
+`webshop_availability` carries the stock the webshop may still sell: a `status`, a
+`quantity_available`, or `not_enforced` when the shop does not count that product.
+`webshop-stock.js` normalises it; a row without `inventory_initialized_at` reads as
+`uninitialized`.
+
+Which channels a product is sold in is a separate pair of row flags,
+`click_and_collect` for collection and `office_delivery` for delivery. Each channel
+needs the consent of both the network and the shop; the row the API returns already
+reflects both, and a product left with no channel is not sold. The basket quote and
+the order check this again, so a page left open can still show an offer that is gone
+until it is refreshed — the service then answers `PRODUCT_NOT_AVAILABLE_IN_WEBSHOP`.
 
 `webshop-catalog-adapter.js` maps one response to products, unique categories,
 category groups and all webshop-visible availability periods. Category groups

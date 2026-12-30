@@ -1414,6 +1414,7 @@
   "promotion.gauge.complete": "Compléter l’offre",
   "promotion.gauge.remove": "Retirer un {name}",
   "co.offerGone": "Une offre du panier n’est plus valable. Changez de jour ou retirez-la du panier.",
+  "co.productGone": "Un produit du panier n’est plus proposé par cette boutique, ou pas dans ce mode de retrait. Retirez-le du panier ou actualisez la page.",
   "co.voucherOff": "Retirer le bon",
   "sum.promotion": "Promotion",
   "quick.checkPayment": "Vérifier ou reprendre le paiement",

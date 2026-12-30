@@ -88,3 +88,16 @@ test('confirmation and payment recovery name the order history tab in each langu
   }
  }
 });
+
+test('every service message maps to a key the dictionaries carry', () => {
+ // Un code de service absent de messageKeys, ou qui vise une clé inexistante, retombe sur « error.unexpected » :
+ // le client lit « une erreur est survenue » au lieu de la raison. Les deux cas sont vérifiés ici.
+ const source = fs.readFileSync(new URL('webshop-i18n.jsx', root), 'utf8');
+ const literal = source.slice(source.indexOf('const messageKeys = {') + 'const messageKeys = '.length);
+ const messageKeys = JSON.parse(literal.slice(0, literal.indexOf('\n};') + 2));
+ assert.ok(Object.keys(messageKeys).length > 50, 'messageKeys a bien été lu');
+ for (const [message, key] of Object.entries(messageKeys)) {
+  assert.ok(key in dictionaries.fr, 'clé manquante pour ' + message + ' : ' + key);
+ }
+ assert.equal(messageKeys.PRODUCT_NOT_AVAILABLE_IN_WEBSHOP, 'co.productGone');
+});
