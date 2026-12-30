@@ -139,6 +139,8 @@ jobs:
 
       - name: Promotions cumulatives
         run: php php-api/tests/promo_cumulative_test.php
+      - name: Promotions ERP du panier historique
+        run: php php-api/tests/erp_promos_test.php
 
       - name: Rendu des e-mails
         run: php php-api/tests/mail_render_test.php

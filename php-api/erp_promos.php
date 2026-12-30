@@ -8,8 +8,7 @@
  * jeton ADMIN. Le jeton d'intégration du webshop est un jeton CONSULTANT
  * (perms: consultant.system_config_manage) — vérifié : 200 sur products et
  * recipes, 403 sur /admin/*. Il faut donc une seconde identité, posée dans
- * ws_param.erp_admin_phone / erp_admin_password. Absente → cette source est
- * inerte et la règle locale (ws_pricing_rules) continue de s'appliquer.
+ * ws_param.erp_admin_phone / erp_admin_password. Sans ces paramètres, aucune offre ERP.
  *
  * RÈGLE D'OR : la MÊME fonction sert l'affichage (/pricing/promos/cross-portion)
  * et la FACTURATION (POST /orders). Deux résolutions séparées finiraient par
@@ -19,7 +18,7 @@
  *  - une récompense qui n'est pas « 100 % de remise » : notre modèle ne sait
  *    dire que « offert ». Une promo à -50 % serait affichée comme un cadeau ;
  *  - une promo hors de sa fenêtre de validité, ou hors de cette boutique ;
- *  - une réponse illisible : on rend null et la règle locale reprend la main,
+ *  - une réponse illisible : on rend null sans remise de secours,
  *    au lieu d'annoncer une promo dont on ne sait rien.
  * ========================================================================== */
 
@@ -87,69 +86,112 @@ function erp_admin_get($path, $ttl = 120) {
   return $d;
 }
 
-/* La promo « x achetés → y offert(s) » applicable À CETTE BOUTIQUE, ou null.
- * Forme rendue (celle que le front et la facturation consomment déjà) :
- *   ['buy','free','threshold','label','productIds','categoryIds','excluded','source'] */
-function erp_cross_portion_rule($shopId) {
-  static $cache = [];
-  $shopId = (int) $shopId;
-  if (array_key_exists($shopId, $cache)) return $cache[$shopId];
-  $d = erp_admin_get('admin/promotions/buy-x-get-y', 120);
-  $lst = is_array($d) ? (array_is_list($d) ? $d : ($d['items'] ?? $d['data'] ?? null)) : null;
-  if (!is_array($lst)) return $cache[$shopId] = null;
+/* Adaptateur historique. Le site Vite utilise /webshop/cart/quote.
+ * Ici, seules les offres automatiques applicables en ligne sont évaluées. */
+function erp_promo_active(array $p, int $shopId, DateTimeImmutable $now): bool {
+  if ($shopId <= 0 || ($p['status'] ?? '') !== 'ACTIVE'
+      || ($p['activation_mode'] ?? '') !== 'AUTOMATIC'
+      || !in_array($p['sales_channel_scope'] ?? 'BOTH', ['WEB_SHOP', 'BOTH'], true)
+      || ($p['reward_delivery_mode'] ?? 'IMMEDIATE') !== 'IMMEDIATE') return false;
 
-  $now = time();
-  $retenues = [];
-  foreach ($lst as $p) {
-    if (!is_array($p)) continue;
-    if (strtoupper((string) ($p['status'] ?? '')) !== 'ACTIVE') continue;
-    // Fenêtre de validité (null = toujours).
-    foreach ([['valid_from', 1], ['valid_to', -1]] as [$k, $sens]) {
-      if (!empty($p[$k])) {
-        $t = strtotime((string) $p[$k]);
-        if ($t && (($sens > 0 && $now < $t) || ($sens < 0 && $now > $t))) continue 2;
+  $scope = $p['shop_scope_type'] ?? '';
+  if ($scope === 'SELECTED_SHOPS') {
+    // GROUP_CONCAT dans la liste, tableau dans la fiche.
+    $ids = $p['shop_ids'] ?? [];
+    if (is_string($ids)) $ids = explode(',', $ids);
+    if (!is_array($ids) || !in_array((string)$shopId, array_map('strval', $ids), true)) return false;
+  } elseif ($scope !== 'ALL_SHOPS') return false;
+
+  try {
+    foreach (['valid_from', 'valid_to'] as $key) {
+      if (empty($p[$key])) continue;
+      $date = new DateTimeImmutable($p[$key], $now->getTimezone());
+      $errors = DateTimeImmutable::getLastErrors();
+      if (!empty($errors['warning_count']) || !empty($errors['error_count']) || ($key === 'valid_from' ? $now < $date : $now >= $date)) return false;
+    }
+  } catch (Throwable $e) { return false; }
+  $windows = $p['schedule'] ?? [];
+  if (!is_array($windows)) return false;
+  $time = $now->format('H:i:s');
+  foreach ($windows as $window) {
+    if ((int)($window['day_of_week'] ?? 0) === (int)$now->format('N')
+        && !empty($window['time_from']) && !empty($window['time_to'])
+        && $window['time_from'] <= $time && $time < $window['time_to']) return true;
+  }
+  return $windows === [];
+}
+
+// Une portion précise n'est pas identifiable par le panier historique.
+function erp_promo_pool(array $side): ?array {
+  $pool = [];
+  foreach (['productIds'=>'product', 'categoryIds'=>'category', 'excluded'=>'excluded_product'] as $key=>$name) {
+    $targets = $side[$name.'_targets'] ?? $side[$name.'_ids'] ?? [];
+    if (!is_array($targets)) return null;
+    $ids = [];
+    foreach ($targets as $target) {
+      if (is_array($target)) {
+        if (isset($target['id_product_portion']) || isset($target['product_portion_id'])
+            || ($target['portion_scope'] ?? 'ANY') !== 'ANY') return null;
+        $target = $key === 'categoryIds' ? ($target['id_category'] ?? null) : ($target['id_product'] ?? null);
       }
+      if (!filter_var($target, FILTER_VALIDATE_INT, ['options'=>['min_range'=>1]])) return null;
+      $ids[] = (int)$target;
     }
-    // Portée boutique.
-    $scope = strtoupper((string) ($p['shop_scope_type'] ?? 'ALL_SHOPS'));
-    if ($scope !== 'ALL_SHOPS') {
-      $ids = array_map('intval', (array) ($p['shop_ids'] ?? []));
-      if (!in_array($shopId, $ids, true)) continue;
-    }
-    $retenues[] = $p;
+    sort($ids);
+    $pool[$key] = $ids;
   }
-  if (!$retenues) return $cache[$shopId] = null;
-  // Priorité la plus haute d'abord (l'ERP la porte explicitement).
-  usort($retenues, fn ($a, $b) => ((int) ($b['priority'] ?? 0)) <=> ((int) ($a['priority'] ?? 0)));
-  $p = $retenues[0];
+  return $pool['productIds'] || $pool['categoryIds'] ? $pool : null;
+}
 
-  // Détail : la liste ne porte que des compteurs, le périmètre est sur la fiche.
-  $det = erp_admin_get('admin/promotions/buy-x-get-y/' . (int) $p['id'], 120);
-  if (is_array($det) && isset($det['data']) && is_array($det['data'])) $det = $det['data'];
-  if (!is_array($det) || !isset($det['trigger'], $det['reward'])) return $cache[$shopId] = null;
-
-  $rw = $det['reward'];
-  // « Offert » et rien d'autre : notre modèle ne sait pas dire « -50 % ».
-  if (strtoupper((string) ($rw['type'] ?? '')) !== 'PERCENTAGE_DISCOUNT'
-      || abs(((float) ($rw['value'] ?? 0)) - 100.0) > 0.001) {
-    if (function_exists('erp_notes'))
-      erp_notes('ERP promo « ' . ($p['name'] ?? '?') . ' » ignorée : récompense non « offert » ('
-                . ($rw['type'] ?? '?') . ' ' . ($rw['value'] ?? '?') . ')');
-    return $cache[$shopId] = null;
-  }
-  $buy  = (int) ($det['trigger']['quantity'] ?? 0);
-  $free = (int) ($rw['quantity'] ?? 0);
-  if ($buy < 1 || $free < 1) return $cache[$shopId] = null;
-
-  return $cache[$shopId] = [
-    'buy' => $buy, 'free' => $free, 'threshold' => $buy,
-    'label' => (string) ($p['name'] ?? ($buy . ' achetés → ' . $free . ' offert(s)')),
-    // Périmètre : c'est LUI qui décide quelles lignes du panier comptent.
-    'productIds'  => array_map('intval', (array) ($det['trigger']['product_ids'] ?? [])),
-    'categoryIds' => array_map('intval', (array) ($det['trigger']['category_ids'] ?? [])),
-    'excluded'    => array_map('intval', (array) ($det['trigger']['excluded_product_ids'] ?? [])),
-    'source' => 'erp',
+function erp_promo_rule(array $p, int $shopId, DateTimeImmutable $now): ?array {
+  if (!erp_promo_active($p, $shopId, $now)) return null;
+  $trigger = $p['trigger'] ?? null;
+  $reward = $p['reward'] ?? null;
+  if (!is_array($trigger) || !is_array($reward)
+      || ($trigger['quantity_unit'] ?? 'ITEM') !== 'ITEM'
+      || ($reward['delivery_mode'] ?? 'IMMEDIATE') !== 'IMMEDIATE'
+      || ($reward['selection_strategy'] ?? 'CHEAPEST') !== 'CHEAPEST') return null;
+  $type = $reward['type'] ?? '';
+  if ($type !== 'FREE' && !($type === 'PERCENTAGE_DISCOUNT' && (float)($reward['value'] ?? 0) === 100.0)) return null;
+  $pool = erp_promo_pool($trigger);
+  if (!$pool || $pool !== erp_promo_pool($reward)) return null;
+  $buy = (int)($trigger['quantity'] ?? 0);
+  $free = (int)($reward['quantity'] ?? 0);
+  $min = $p['minimum_receipt_gross'] ?? 0;
+  if ($buy < 1 || $free < 1 || $buy != $trigger['quantity'] || $free != $reward['quantity']
+      || !is_numeric($min) || $min < 0) return null;
+  return $pool + [
+    'buy'=>$buy, 'free'=>$free, 'threshold'=>$buy + $free,
+    'label'=>$p['name'] ?? "$buy achetés → $free offert(s)", 'source'=>'erp',
+    'minimum_receipt_gross'=>(float)$min,
+    'max_applications_per_transaction'=>empty($p['is_repeatable']) ? 1 : ($p['max_applications_per_transaction'] ?? null),
   ];
+}
+
+function erp_cross_portion_rule($shopId) {
+  $shopId = (int)$shopId;
+  if ($shopId <= 0) return null;
+  $tz = 'Europe/Brussels';
+  if (function_exists('col_exists') && col_exists('shops', 'timezone')) {
+    $tz = row("SELECT timezone FROM shops WHERE id=?", [$shopId])['timezone'] ?? $tz;
+  }
+  try { $zone = new DateTimeZone($tz); } catch (Throwable $e) { return null; }
+  // Ne pas facturer une offre désactivée pendant la durée du cache disque.
+  $path = 'admin/promotions/buy-x-get-y';
+  $data = erp_admin_get($path . '?status=ACTIVE&limit=100&id_shop=' . $shopId, 0);
+  if (!is_array($data)) return null;
+  $items = array_is_list($data) ? $data : ($data['items'] ?? $data['data'] ?? null);
+  if (!is_array($items)) return null;
+  $now = new DateTimeImmutable('now', $zone);
+  foreach ($items as $item) {
+    if (!is_array($item) || empty($item['id']) || !erp_promo_active($item, $shopId, $now)) continue;
+    // Ce modèle ne gère qu'une règle, la première par priorité décroissante.
+    $detail = erp_admin_get($path . '/' . (int)$item['id'], 0);
+    $detail = $detail['data'] ?? $detail;
+    if (!is_array($detail) || (int)($detail['id'] ?? 0) !== (int)$item['id']) return null;
+    return erp_promo_rule($detail, $shopId, new DateTimeImmutable('now', $zone));
+  }
+  return null;
 }
 
 /* La source des promos est-elle l'ERP ? ws_param.promos_source = 'erp'. */
@@ -160,7 +202,7 @@ function erp_promos_enabled() {
 }
 
 /* RÉSOLVEUR UNIQUE — appelé par l'affichage ET par la facturation.
- * ERP si activé et lisible, sinon ws_pricing_rules. Rend null si aucune. */
+ * ERP si activé, sinon ws_pricing_rules. Rend null si aucune. */
 function cross_portion_rule($shopId) {
   if (erp_promos_enabled()) {
     $r = erp_cross_portion_rule($shopId);
@@ -192,4 +234,24 @@ function cross_portion_eligible(array $regle, $productId, $catId, $subCatId, $fl
     foreach ([(int) $catId, (int) $subCatId] as $c) if ($c && in_array($c, $regle['categoryIds'], true)) return true;
   }
   return false;
+}
+
+
+/* Le sous-total TTC vient exclusivement des prix résolus côté serveur. */
+function cross_portion_discount(?array $rule, array $lines, float $subtotal): float {
+  if (!$rule || $rule['buy'] <= 0 || $rule['free'] <= 0
+      || round($subtotal * 100) < round(($rule['minimum_receipt_gross'] ?? 0) * 100)) return 0;
+  $units = [];
+  foreach ($lines as $line) {
+    if (!cross_portion_eligible($rule, $line['id'], $line['cat_id'] ?? 0, $line['sub_cat_id'] ?? 0, $line['cross'] ?? false)) continue;
+    for ($i = 0; $i < $line['qty']; $i++) $units[] = $line['unit'];
+  }
+  if (count($units) < $rule['threshold']) return 0;
+  // ERP : X achetés ET Y offerts dans le panier. La règle locale garde sa tranche historique.
+  $size = $rule['source'] === 'erp' ? $rule['buy'] + $rule['free'] : $rule['buy'];
+  $times = intdiv(count($units), $size);
+  $limit = (int)($rule['max_applications_per_transaction'] ?? 0);
+  if ($limit > 0) $times = min($times, $limit);
+  sort($units, SORT_NUMERIC);
+  return round(array_sum(array_slice($units, 0, $times * $rule['free'])), 2);
 }

@@ -1778,6 +1778,8 @@ function dispatch($m, $p) {
     $r = cross_portion_rule(qp('shopId'));
     json_out($r ? ['active' => true, 'buy' => (int) $r['buy'], 'free' => (int) $r['free'],
                    'threshold' => (int) $r['threshold'], 'scope' => 'crossPortion',
+                   'minimum_receipt_gross' => $r['minimum_receipt_gross'] ?? null,
+                   'max_applications_per_transaction' => $r['max_applications_per_transaction'] ?? null,
                    'label' => $r['label'], 'source' => $r['source']]
                 : ['active' => false]);
   }
@@ -3151,26 +3153,8 @@ function dispatch($m, $p) {
     if (!count($lines)) json_out(['error' => 'aucun produit valide'], 400);
     $subtotal = round($subtotal, 2);
 
-    /* 2. Promo croisée X+Y : les Y les moins chers offerts par tranche de X.
-       MÊME résolveur que l'affichage (cross_portion_rule) — c'est ce qui
-       garantit que le montant annoncé au panier est celui qu'on débite. Le
-       périmètre vient de la règle : drapeau ws_products.cross_portion pour la
-       règle locale, listes produits/catégories pour la règle ERP. */
-    $promo = 0;
-    $rule = cross_portion_rule($shop);
-    if ($rule && (int) $rule['buy'] > 0) {
-      $units = [];
-      foreach ($lines as $l) {
-        if (!cross_portion_eligible($rule, $l['id'] ?? 0, $l['cat_id'] ?? 0, $l['sub_cat_id'] ?? 0, $l['cross'])) continue;
-        for ($k = 0; $k < $l['qty']; $k++) $units[] = $l['unit'];
-      }
-      if (count($units) >= (int) $rule['threshold']) {
-        sort($units); // les moins chers d'abord
-        $freeCount = intdiv(count($units), (int) $rule['buy']) * (int) $rule['free'];
-        for ($k = 0; $k < $freeCount && $k < count($units); $k++) $promo += $units[$k];
-      }
-    }
-    $promo = round($promo, 2);
+    // 2. Même règle que le catalogue, appliquée aux prix réels du panier.
+    $promo = cross_portion_discount(cross_portion_rule($shop), $lines, $subtotal);
 
     // 2-bis. Remise webshop paramétrée par boutique — colonnes non garanties
     // par les migrations : absentes → pas de remise (jamais un 500).

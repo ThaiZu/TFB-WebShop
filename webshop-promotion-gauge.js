@@ -16,10 +16,19 @@ function offeredShare(item) {
   return type === 'WHOLE' ? 1 : portionFactors[portionTypes[type]?.[0]] || 0;
 }
 
+// Public suggestions may omit scope metadata. Never advertise an explicitly restricted
+// offer as automatic. Voucher redemption and upcoming offers have their own flows.
+export function automaticWebOffers(suggestions) {
+  return (Array.isArray(suggestions) ? suggestions : []).filter(item => item
+    && (item.activation_mode ?? 'AUTOMATIC') === 'AUTOMATIC'
+    && ['BOTH', 'WEB_SHOP'].includes(item.sales_channel_scope ?? 'BOTH')
+    && (item.status ?? 'ACTIVE') === 'ACTIVE' && item.is_active_now !== false);
+}
+
 // Offers the gauge can explain: a number of items, then the reward straight away.
 // Everything else (sets, vouchers, minimum amounts) keeps its card.
 export function gaugeCandidates(suggestions) {
-  return (Array.isArray(suggestions) ? suggestions : []).flatMap(item => {
+  return automaticWebOffers(suggestions).flatMap(item => {
     const share = item.trigger?.quantity_unit === 'ITEM' ? null : offeredShare(item);
     const need = whole(share ? whole(item.trigger.quantity) / share : item.trigger?.quantity), gift = whole(item.reward?.quantity);
     if (item.promotion_type !== 'BUY_X_GET_Y' || share === 0 || item.reward?.delivery_mode === 'VOUCHER'
@@ -63,7 +72,7 @@ export async function loadGaugeOffers({ quote, seeds, products, context, onList 
     const line = { line: 'gauge-list', productId: seed.id, qty: 1, id_product_portion: seed.id_product_portion ?? null, shopping_context: context };
     try { answer = await quote([line], line.line); break; } catch (error) { if (!error?.code) throw error; }
   }
-  onSuggestions(answer?.promotion_suggestions || []);
+  onSuggestions(automaticWebOffers(answer?.promotion_suggestions));
   const offers = gaugeCandidates(answer?.promotion_suggestions);
   const accepts = async (part, linesOf = proofLines) => {
     try { await quote(linesOf(part, context)); return true; }

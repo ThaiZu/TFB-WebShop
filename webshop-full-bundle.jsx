@@ -8,7 +8,7 @@ import {countedGroup, countedPieces, plainCount, changeCount, optionsCombine, pi
 import {needsChoice, promotedProducts, allergyCheck, plainLine} from './webshop-quick-add.js';
 import {DietaryProvider, DietaryOptions, DietaryWarning, BasketDietaryWarning, AllergenMark, CardAllergens, AllergenButton, AllergenWindow, useDietary} from './webshop-dietary.jsx';
 import {useGaugeOffers, PromotionGauge, PromotionProducts} from './webshop-promotion-gauge.jsx';
-import {optionKey, offerCovers, countForOffer, gaugeState, basketGauge, promotionSaving, offerLabel} from './webshop-promotion-gauge.js';
+import {automaticWebOffers, optionKey, offerCovers, countForOffer, gaugeState, basketGauge, promotionSaving, offerLabel} from './webshop-promotion-gauge.js';
 import {planVoucherBasket} from './webshop-voucher-basket.js';
 import {PersonalLoyalty} from './webshop-personal-loyalty.jsx';
 import { searchProducts } from './webshop-product-search.js';
@@ -1055,8 +1055,6 @@ function OptionCounters({ rows, full, disabled, onChange, t }) {
 
 // Lines of the opened sheet in the quote that previews its offers.
 const previewLineId = (productId, portionId, index) => `promotion-preview-${productId}-${portionId ?? 0}${index ? `-${index}` : ''}`;
-// Pieces that may count for an offer.
-const offerPieces = pieces => pieces.reduce((sum, piece) => sum + (piece.personalization_selection && !piece.personalization_combines ? 0 : piece.qty), 0);
 
 function ProductDetail({ open, product, recommendations, mode, activeVoucher, onClose, onAdd, onPromotionPreview, promotionSuggestions: allPromotionSuggestions = [], promotionOffers = [], gaugePreview = null, promotionBasket = [], upcomingPromotionSuggestions = [], promotionLocked = false, promotionPreviewPending = false, optionsLoading = false, promotionProducts = [], stock, basketUnits = 0 }) {
   const { t, lang } = wsUseT();
@@ -1292,13 +1290,13 @@ function ProductDetail({ open, product, recommendations, mode, activeVoucher, on
   const picksTotal = picks.reduce((sum, pick) => sum + pick.option.price * pick.qty, 0);
   const composition = product ? [...promotionBasket, ...pieces.map((piece, index) => ({ line: previewLineId(product.id, portOpt?.id_product_portion, index), productId: product.id, id_product_portion: portOpt?.id_product_portion ?? null, portion: portOpt?.v, qty: piece.qty, ...pieceSelection(piece, product.personalization) })),
     ...picks.map(pick => ({ line: `promotion-pick-${pick.option.key}`, pick: pick.option.key, productId: pick.option.productId, id_product_portion: pick.option.id_product_portion, portion: pick.option.portion, qty: pick.qty }))] : [];
-  // While a new quote is on its way, the previous saving stays unless products were taken out.
+  // Equal counts can still have different prices or eligibility. Only use this exact preview.
   const showSaving = product?.has_composition
     ? tray?.valid && !product.editTray && gaugePreview?.trayKey === trayKey
     : gaugeOffers.length || (counting && !activeBundle && !deliveryBlocked && optionsCombine(product.personalization)
-      && gaugePreview?.piecesKey === piecesKey && !picksCount);
+      && !picksCount);
   const gaugeQuote = showSaving && gaugePreview?.quote && gaugePreview.portionId === (portOpt?.id_product_portion ?? null)
-    && offerPieces(pieces.map(piece => ({ ...piece, ...pieceSelection(piece, product.personalization) }))) + picksCount >= gaugePreview.count ? gaugePreview.quote : null;
+    && gaugePreview.piecesKey === piecesKey && gaugePreview.picksKey === picksKey ? gaugePreview.quote : null;
   // Units of one product across the sheet, so that the tiles never go past its stock.
   const pickMax = option => availablePortions(option.product.availability, option.portion,
     basketProductUnits(composition.filter(line => line.pick !== option.key), option.productId));
@@ -1340,7 +1338,7 @@ function ProductDetail({ open, product, recommendations, mode, activeVoucher, on
     return onPromotionPreview?.({
       productId: product.id,
       quantity: qty,
-      piecesKey,
+      piecesKey, picksKey,
       id_product_portion: portOpt?.id_product_portion ?? null,
       pieces: pieces.map(piece => ({ qty: piece.qty, ...pieceSelection(piece, product.personalization),
         ...(tray ? { composition_selection: tray.selection } : {}) })),
@@ -2366,7 +2364,7 @@ function Basket({ drawer, hidePrices, contextLabel, officeName, shop, mode, bask
   const T = wsQuoteTotals(pricesReady ? quoteState.quote : null, deliveryFee)
     || { sousTotal: 0, croise: 0, remise: 0, bon: 0, frais: 0, total: 0 };
   const displayRows = wsBasketDisplayRows(basket, pricesReady ? quoteState.quote : null);
-  const gauge = typeof onPromotionPick === 'function' && !hidePrices ? basketGauge(promotionOffers, basket, quoteState.quote, wsQuoteLineKey) : null;
+  const gauge = typeof onPromotionPick === 'function' && !hidePrices ? basketGauge(promotionOffers, basket, pricesReady ? quoteState.quote : null, wsQuoteLineKey) : null;
   const gaugeOptions = (gauge?.offer.options || []).map(option => ({ ...option,
     max: availablePortions(option.product.availability, option.portion, basketProductUnits(basket, option.productId)) }));
   const preview = pricesReady ? quoteState.quote.loyalty_preview : null;
@@ -2404,8 +2402,8 @@ function Basket({ drawer, hidePrices, contextLabel, officeName, shop, mode, bask
           const promotionNote = pricesReady && row.promotion ? wsPromotionBasketNote(row.promotion, t) : null;
           const { name, portion } = groupedPromotion ? { name: displayName, portion: '' } : splitPortion(l);
           const lineIds = row.lines.map((line) => line.line);
-          // Units given by an offer get their own line. The last quote keeps them in place while the prices are updated.
-          const given = groupedPromotion ? 0 : freeUnits((quoteState.quote?.items || []).find((item) => item.line_key === wsQuoteLineKey(l, basket.indexOf(l))));
+          // Only the current quote can mark units as free.
+          const given = !pricesReady || groupedPromotion ? 0 : freeUnits((quoteState.quote?.items || []).find((item) => item.line_key === wsQuoteLineKey(l, basket.indexOf(l))));
           const gifts = given < row.quantity ? given : 0;
           const allFree = pricesReady && !groupedPromotion && row.price === 0 && row.promotionDiscount > 0;
           const reduction = row.promotionDiscount - gifts * (row.price + row.promotionDiscount + row.weekdayDiscount) / row.quantity;
@@ -5929,10 +5927,10 @@ function ShopFrame({ variant }) {
       ? { ...current, [option]: true }
       : current);
   }, []);
-  const previewPromotionsForDetail = React.useCallback(({ productId, quantity, id_product_portion, piecesKey, pieces = [], picks = [] }) => {
+  const previewPromotionsForDetail = React.useCallback(({ productId, quantity, id_product_portion, piecesKey, picksKey, pieces = [], picks = [] }) => {
     const requestId = ++detailPromotionRequest.current;
     const context = normaliseShoppingContext(browseContext);
-    const contextKey = JSON.stringify([shopId, mode, lang, basket, date, context, productId, id_product_portion, user?.id]);
+    const contextKey = JSON.stringify([shopId, mode, lang, basket, date, context, productId, id_product_portion, user?.id, quoteRevision]);
     const key = JSON.stringify([contextKey, quantity, pieces, picks]);
     const empty = { key, contextKey, productId: Number(productId), suggestions: [], upcomingSuggestions: [], gauge: null };
     const standardCart = basket.length === 0 || (cartContext.mode === 'standard' && Number(cartShopId) === Number(shopId));
@@ -5947,7 +5945,6 @@ function ShopFrame({ variant }) {
       ...empty, status: 'loading',
       suggestions: current.contextKey === contextKey ? current.suggestions : [],
       upcomingSuggestions: current.contextKey === contextKey ? current.upcomingSuggestions : [],
-      gauge: current.contextKey === contextKey ? current.gauge : null,
     }));
     const controller = new AbortController();
     const timer = setTimeout(() => {
@@ -5967,9 +5964,9 @@ function ShopFrame({ variant }) {
           ));
           setDetailPromotionPreview({
             ...empty, status: 'ready',
-            suggestions: forProduct(quote?.promotion_suggestions || quote?.bundle_suggestions),
+            suggestions: forProduct(automaticWebOffers(quote?.promotion_suggestions || quote?.bundle_suggestions)),
             upcomingSuggestions: forProduct(quote?.upcoming_promotion_suggestions),
-            gauge: { quote, piecesKey, trayKey: JSON.stringify(pieces[0]?.composition_selection), portionId: id_product_portion ?? null, count: offerPieces(previewLines) + picks.reduce((sum, pick) => sum + pick.qty, 0) },
+            gauge: { quote, piecesKey, picksKey, trayKey: JSON.stringify(pieces[0]?.composition_selection), portionId: id_product_portion ?? null },
           });
           markDetailOptionReady(productId, 'promotionsReady');
         })
@@ -5984,7 +5981,7 @@ function ShopFrame({ variant }) {
       controller.abort();
       if (requestId === detailPromotionRequest.current) ++detailPromotionRequest.current;
     };
-  }, [shopId, mode, lang, basket, date, browseContext, cartContext.mode, cartShopId, user?.id, voucherApplied?.ok, markDetailOptionReady]);
+  }, [shopId, mode, lang, basket, date, browseContext, cartContext.mode, cartShopId, user?.id, voucherApplied?.ok, markDetailOptionReady, quoteRevision]);
   React.useEffect(() => {
     if (!basket.length) { setQuoteState({ status: 'idle', quote: null, error: '' }); return; }
     if (!shopId || !window.WSQuote || typeof window.WSQuote.quote !== 'function') {
@@ -6501,7 +6498,7 @@ function ShopFrame({ variant }) {
   const gaugeEnabled = !!shopId && browseContext.mode === 'standard' && !voucherApplied?.ok && !!window.WSQuote?.quote
     && (basket.length === 0 || (cartContext.mode === 'standard' && Number(cartShopId) === Number(shopId)));
   const { offers: gaugeOffers, suggestions: shopSuggestions } = useGaugeOffers({
-    enabled: gaugeEnabled && !catalogueLoading, contextKey: [shopId, mode, date instanceof Date ? date.toDateString() : date, user?.id || null],
+    enabled: gaugeEnabled && !catalogueLoading, contextKey: [shopId, mode, date instanceof Date ? date.toDateString() : date, user?.id || null, quoteRevision],
     products: allProducts, context: normaliseShoppingContext(browseContext),
     quote: (lines, promotionPreviewLineKey, signal) => window.WSQuote.quote({ shopId, mode, publicOnly:!user, basket: lines, promotionPreviewLineKey,
       shoppingContext: normaliseShoppingContext(browseContext), deliveryDate: date, signal }),
@@ -7610,6 +7607,7 @@ function ShopFrame({ variant }) {
         recommendations={offerExtras && !detailProduct?.editTray && !detailProduct?.is_weighted ? {shopId, date, time:crossSlotTime, basket, onPick:handleCrossAdd} : undefined}
         promotionProducts={allProducts} promotionOffers={promotionOffers} promotionBasket={basket}
         gaugePreview={Number(detailPromotionPreview.productId) === Number(detailProduct?.id) && detailPromotionPreview.gauge
+          && (!basket.length || quoteState.status === 'ready')
           ? { ...detailPromotionPreview.gauge, basketSaving: basket.length ? promotionSaving(quoteState.quote) : 0 } : null}
         promotionPreviewPending={Number(detailPromotionPreview.productId) === Number(detailProduct?.id) && detailPromotionPreview.status === 'loading'}
         optionsLoading={Number(detailOptionsState.productId) === Number(detailProduct?.id) && ((trayRequired && trayDefinition === undefined) || (canLoadDetailMenus && !currentDetailMenus) || !detailOptionsState.promotionsReady || detailOptionsState.personalizationReady===false)}

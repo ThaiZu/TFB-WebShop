@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { gaugeCandidates, acceptedEntries, loadGaugeOffers, countForOffer, gaugeState, basketGauge, promotionSaving, offerLabel, optionKey, offerCovers } from '../webshop-promotion-gauge.js';
+import { automaticWebOffers, gaugeCandidates, acceptedEntries, loadGaugeOffers, countForOffer, gaugeState, basketGauge, promotionSaving, offerLabel, optionKey, offerCovers } from '../webshop-promotion-gauge.js';
 
 const suggestion = (over = {}) => ({ id_promotion: 2, name: '4 Quarts + 1', promotion_type: 'BUY_X_GET_Y', is_available: true, minimum_receipt_gross: null,
   trigger: { quantity: 4, quantity_unit: 'ITEM' }, reward: { delivery_mode: 'IMMEDIATE', type: 'FREE', quantity: 1 },
@@ -158,4 +158,13 @@ test('the gauge does not wait for the check, which can only correct it', async (
     await new Promise(resolve => setTimeout(resolve, 5));
     assert.equal(seen.length, shown, 'nothing comes after the confirmed list');
   }
+});
+
+test('automatic webshop offers respect the channel and activation without hiding threshold cards', () => {
+  const valid = [suggestion(), suggestion({ sales_channel_scope: 'WEB_SHOP', activation_mode: 'AUTOMATIC' }),
+    suggestion({ sales_channel_scope: 'BOTH', minimum_receipt_gross: '100.00', is_available: false })];
+  const excluded = [{ activation_mode: 'VOUCHER_ONLY' }, { sales_channel_scope: 'POS' },
+    { status: 'DRAFT' }, { is_active_now: false }].map(suggestion);
+  assert.deepEqual(automaticWebOffers([...valid, ...excluded]), valid);
+  assert.equal(gaugeCandidates([...valid, ...excluded]).length, 2);
 });

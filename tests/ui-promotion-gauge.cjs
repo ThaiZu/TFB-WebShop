@@ -54,6 +54,8 @@ async function run(browser, width) {
     else if (url.pathname.endsWith('/cart/quote')) {
       const body = route.request().postDataJSON(); sent.push(body);
       while (state.hold && body.products.some(line => String(line.line_key).startsWith('web-gauge-'))) await new Promise(ok => setTimeout(ok, 50));
+      if (state.previewGate && body.promotion_preview_line_key) await state.previewGate;
+      if (state.cartGate && !body.promotion_preview_line_key) await state.cartGate;
       data = quote(body, state);
       if (!data) return route.fulfill({status:422,json:{status:'error',description:'WEBSHOP_PROMOTION_GROUP_INCOMPLETE'}});
     }
@@ -94,8 +96,18 @@ async function run(browser, width) {
     assert.equal(await page.locator('.pdm .ws-gauge__gift.is-on').count(), 1);
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'no page overflow');
     await page.locator('.pdm .ws-gauge__products').evaluate(n => n.scrollIntoView({block:'center'}));
+    // Same count, different composition. No discount until the API prices this selection.
+    let release;
+    state.previewGate = new Promise(resolve => { release = resolve; });
+    try {
+      await tile('Cherry').locator('.ws-gauge__less').click();
+      await page.locator('.pdm-qty__btn').last().click();
+      assert.equal(await text(page.locator('.pdm .pdm-cta__total')), '33,90 €');
+      assert.doesNotMatch(await text(page.locator('.pdm .ws-gauge__head')), /−6,30/);
+    } finally { release(); }
+    await has('.pdm .pdm-cta__total', '27,60 €');
     // back to 3 products, then to the basket
-    await tile('Cherry').locator('.ws-gauge__less').click();
+    await page.locator('.pdm-qty__btn').first().click();
     await tile('Cherry').locator('.ws-gauge__less').click();
     await has('.pdm .ws-gauge__head span', '3/5');
     await page.locator('.pdm-cta').click();
@@ -118,6 +130,17 @@ async function run(browser, width) {
     await has('.ws-basket .ws-basket__total-amount', '27,00 €');
     const last = sent.at(-1);
     assert.ok(last.products.every(line => !line.promotion_group), 'ordinary lines: the API applies the offer');
+    // While repricing, a previous gift must not reduce the displayed paid quantity.
+    state.cartGate = new Promise(resolve => { release = resolve; });
+    try {
+      await basket.locator('.ws-line', {hasText:'Apricot'}).locator('.ws-line__stepper button').first().click();
+      await has('.ws-basket .ws-gauge__head span', '4/5');
+      assert.equal(await basket.locator('.ws-line--gift').count(), 0);
+      assert.equal(await text(basket.locator('.ws-line', {hasText:'Cherry'}).locator('.ws-line__stepper span')), '2');
+    } finally { release(); }
+    await has('.ws-basket .ws-basket__total-amount', '26,40 €');
+    await add('Apricot');
+    await has('.ws-basket .ws-line--gift .ws-line__price--free', 'Offert');
     // Two single cherries: the free one alone on its line reads « Offert ».
     await basket.locator('.ws-line',{hasText:'Cherry'}).getByRole('button',{name:'−'}).or(basket.locator('.ws-line',{hasText:'Cherry'}).locator('.ws-line__stepper button').first()).first().click();
     await has('.ws-basket .ws-gauge__head span', '4/5');

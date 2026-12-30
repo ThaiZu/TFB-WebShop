@@ -45,6 +45,7 @@ for(const width of [1440,390]){
   return route.fulfill({json:body});
  });
  const page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));await page.goto(base+'?shop=2&category=category%3A14100');
+ await page.addLocatorHandler(page.locator('.ws-cookie-panel'), () => page.locator('.ws-cookie-actions button').last().click());
  await page.locator('.ws-card .ws-card__name').first().click();
  const card=page.locator('.pdm-promotion__card');
  await page.locator('.pdm-qty__btn').last().click();
@@ -95,11 +96,10 @@ for(const width of [1440,390]){
  assert.match(await rewardChooser.innerText(),/Gratis/);
  assert.equal(await rewardChooser.locator('del').count(),2,'regular catalogue prices are crossed out');
  const quotesBeforeReward=quotes.length;
- await rewardChooser.getByRole('radio').first().focus();
- await page.keyboard.press('End');
+ await rewardChooser.getByRole('radio').first().press('End');
  await rewardChooser.locator('[role=radio][aria-checked=true]').filter({hasText:'Tarte fraise'}).waitFor();
  assert.equal(await rewardChooser.getByRole('radio').last().getAttribute('aria-checked'),'true');
- await page.keyboard.press('Home');
+ await rewardChooser.getByRole('radio').last().press('Home');
  await rewardChooser.locator('[role=radio][aria-checked=true]').filter({hasText:'Tarte abricot'}).waitFor();
  assert.equal(await rewardChooser.getByRole('radio').first().getAttribute('aria-checked'),'true');
  await rewardChooser.getByRole('radio').filter({hasText:'Tarte fraise'}).click();
@@ -116,7 +116,9 @@ for(const width of [1440,390]){
  await page.locator('.pdm-cta').click();
  await page.waitForFunction(()=>!document.querySelector('.pdm-cta'));
  if(width<600)await page.locator('.ws-tabbar__btn--cart').click();
- const composition=basket.locator('.ws-line--promotion .ws-line__opt');
+ // Product labels next to the comment inputs are separate from the hidden composition.
+ const composition=basket.locator('.ws-line--promotion .ws-line__opt').filter({hasText:/^×/});
+ assert.equal(await composition.count(),2);
  assert.match(await composition.first().textContent(),/1\/4/);
  assert.match(await composition.last().textContent(),/1\/4 Tarte fraise/);
  assert.equal(await composition.first().isVisible(),false,'promotional composition remains in the DOM but is hidden');
