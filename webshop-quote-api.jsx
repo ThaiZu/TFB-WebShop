@@ -23,6 +23,7 @@ import { basketShoppingContext, normaliseShoppingContext } from './webshop-offic
         id_product: line.productId,
         shopping_context: normaliseShoppingContext(line.shopping_context || context),
         quantity: amount(line.qty),
+        ...(line.composition_selection ? { composition_selection: line.composition_selection } : {}),
         ...(line.personalization_selection ? {personalization_selection: line.personalization_selection} : {}),
         ...(line.menu_selection ? { menu_selection: line.menu_selection } : {}),
         ...(line.weight_grams != null ? { weight_grams: line.weight_grams } : {}),

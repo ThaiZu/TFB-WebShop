@@ -41,7 +41,7 @@ export function useSuggestions({shopId, mode, date, time, basket = [], productId
       || availablePortions(product.availability) === 0) continue;
     seen.add(product.id);
     result.push({...item, product, date:day, productId:product.id, price:Number(item.price),
-      complex:!!(product.has_menu_options || product.has_personalization || product.portions
+      complex:!!(product.has_composition || product.has_menu_options || product.has_personalization || product.portions
         || product.options?.length || product.upsells?.length || product.bundleOffer)});
     if (result.length === 2) break;
   }

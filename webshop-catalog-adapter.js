@@ -70,7 +70,10 @@ export function adaptShopCatalogue(rows, { mode, date } = {}) {
         parent.subs.push(category);
       }
     }
-    const portionOptions = (enabled(row.is_divisible) ? [] : row.portions).flatMap((portion) => {
+    // The quote accepts a composition only for a whole tray. Keep fractional
+    // portions out of both the product sheet and voucher defaults.
+    const hasComposition = enabled(row.has_composition);
+    const portionOptions = (hasComposition || enabled(row.is_divisible) ? [] : row.portions).flatMap((portion) => {
       const type = portionTypes[portion.portion_type];
       const amount = number(portion.shop_price_gross);
       if (!type || !enabled(portion.is_active) || !enabled(portion.is_ready_for_sale) || amount === null || amount < 0 || (amount === 0 && !officeOffer)) return [];
@@ -114,6 +117,7 @@ export function adaptShopCatalogue(rows, { mode, date } = {}) {
       office_whole_available: row.office_whole_available !== false,
       availability: normaliseAvailability(row.webshop_availability, row.inventory_initialized_at),
       has_menu_options: enabled(row.has_menu_options),
+      has_composition: hasComposition,
       has_personalization: enabled(row.has_personalization),
     });
   }

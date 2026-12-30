@@ -1,3 +1,5 @@
+import { orderOptionLabel } from './webshop-product-labels.js';
+import { trayLabel } from './webshop-composition.js';
 import { orderStatusName, paymentStatusName } from './webshop-order-status.js';
 import { StripePaymentStatus } from './webshop-stripe-return.jsx';
 import { useEffect, useState } from 'react';
@@ -68,7 +70,8 @@ export function PurchaseDetails({ order, onBack }) {
       {detail.items.map(line => <article key={line.id} className="ws-acc__card">
         <strong>{line.name}</strong>
         {line.weightGrams != null && <p>{line.weightGrams} g</p>}
-        {Array.isArray(line.options) && line.options.length > 0 && <ul>{line.options.map((option, index) => <li key={index}>{option.label || option.name || ''}</li>)}</ul>}
+        {line.composition_snapshot?.length > 0 && <small>{t('tray.each')} · {trayLabel(line.composition_snapshot)}</small>}
+        {!line.composition_snapshot?.length && Array.isArray(line.options) && line.options.length > 0 && <ul>{line.options.map((option, index) => <li key={index}>{orderOptionLabel(option)}</li>)}</ul>}
         {line.note && <p className="ws-saved-note" data-private="" data-clarity-mask="true">{line.note}</p>}
         <dl className="ws-purchase-values">
           <div><dt>{t('acc.orders.quantity')}</dt><dd>{Number(line.quantity).toLocaleString(locale)}</dd></div>

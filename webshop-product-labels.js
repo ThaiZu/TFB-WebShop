@@ -9,6 +9,14 @@ export function menuChoiceLabel(choice) {
   return withPortion(choice.label || choice.choice_label || choice.product_name, choice.portion_display_label);
 }
 
+// Saved personalization uses the group name and the chosen value as separate fields.
+export function orderOptionLabel(option) {
+  if (option?.option_id && typeof option.value === 'string') {
+    return [option.name, option.value].filter(Boolean).join(' · ');
+  }
+  return option?.label || option?.name || '';
+}
+
 // A language change fetches a fresh quote. Rebuild only the presentation of
 // each line, keeping the customer's original selection and the API prices.
 export function displayBasketLine(line, product, item, formulaTitle) {

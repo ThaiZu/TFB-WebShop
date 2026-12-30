@@ -34,8 +34,8 @@ export function resizeMenus(bundle, counts, from, to) {
 }
 
 // One more or less of a choice. A free menu is filled first; once all are, the lead step adds or removes one.
-export function changeMenuCount(bundle, counts, qty, slot, id, delta) {
-  const own = stepCounts(slot, counts, qty), total = sum(own), lead = menuLead(bundle)?.id === slot.id;
+export function changeMenuCount(bundle, counts, qty, slot, id, delta, adjustable = true) {
+  const own = stepCounts(slot, counts, qty), total = sum(own), lead = adjustable && menuLead(bundle)?.id === slot.id;
   if (delta > 0 && total >= qty && !lead || delta < 0 && !own[id]) return { counts, qty };
   const next = Math.max(1, total >= qty && lead ? qty + delta : qty);
   return { qty: next, counts: { ...resizeMenus(bundle, counts, qty, next), [slot.id]: { ...own, [id]: (own[id] || 0) + delta } } };

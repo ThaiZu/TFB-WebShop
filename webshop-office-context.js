@@ -32,7 +32,7 @@ export function shoppingContextLabel(context, t, fallback) {
 // Labels do not tell us whether an option is paid: reject any supplied configuration.
 export function hasUnsupportedOfficeConfiguration(line) {
   return Boolean((Array.isArray(line?.options) ? line.options.length : line?.options)
-    || line?.bundleId || line?.bundleOfferId || line?.bundle_id || line?.bundle_offer_id
+    || line?.composition_selection || line?.bundleId || line?.bundleOfferId || line?.bundle_id || line?.bundle_offer_id
     || (line?.bundleSlots && Object.keys(line.bundleSlots).length)
     || Number(line?.offerDiscount) > 0);
 }

@@ -1,3 +1,5 @@
+import { orderOptionLabel } from './webshop-product-labels.js';
+import { trayLabel } from './webshop-composition.js';
 import { announceVoucherAwards, voucherAwardCount } from './webshop-voucher-notifications.js';
 import { analyticsPurchase } from './webshop-analytics.js';
 import { useEffect, useState, useRef } from 'react';
@@ -52,7 +54,8 @@ export function OrderSummary({ order, total, shop }) {
       <div><strong>{line.name}</strong>
         <small>{Number(line.quantity).toLocaleString(locale)} × {money(line.unitGrossPrice)}</small>
         {line.weightGrams != null && <small>{line.weightGrams} g</small>}
-        {Array.isArray(line.options) && line.options.map((option,i) => <small key={i}>{option.label || option.name}</small>)}
+        {line.composition_snapshot?.length > 0 && <small>{t('tray.each')} · {trayLabel(line.composition_snapshot)}</small>}
+        {!line.composition_snapshot?.length && Array.isArray(line.options) && line.options.map((option,i) => <small key={i}>{orderOptionLabel(option)}</small>)}
         {line.note && <small className="ws-saved-note" data-private="" data-clarity-mask="true">{line.note}</small>}
         {Number(line.discountValue)>0 && <small>{t('acc.orders.discount')}: −{money(line.discountValue)}</small>}
       </div><strong>{money(line.totalGross)}</strong>

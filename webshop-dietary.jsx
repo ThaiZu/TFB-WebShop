@@ -118,7 +118,7 @@ export function BasketDietaryWarning({t, lines}) {
   const products = new Set();
   for (const line of lines) {
     const product = byId.get(String(line.productId));
-    products.add(product);
+    products.add(line.composition_selection ? {allergens:line.tray_allergens} : product);
     for (const id of line.menu_product_ids || []) products.add(byId.get(String(id)));
     const offer = product?.bundleOffer;
     if (line.bundleOfferId && String(offer?.id) === String(line.bundleOfferId)) {

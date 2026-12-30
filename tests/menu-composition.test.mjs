@@ -61,3 +61,10 @@ test('localized quote refreshes menu, formula, steps and choice portions only fo
   assert.equal(displayBasketLine(line,null,{},'Menü'),line);
   assert.equal(line.options[0].label,'Formule · Déjeuner');
 });
+
+test('order details show the chosen personalization for each menu and keep legacy labels', async () => {
+  const {orderOptionLabel} = await import('../webshop-product-labels.js');
+  assert.equal(orderOptionLabel({option_id:23, schema_version:1, name:'Garniture', value:'+ Salade'}), 'Garniture · + Salade');
+  assert.equal(orderOptionLabel({label:'Boisson · Eau'}), 'Boisson · Eau');
+  assert.equal(orderOptionLabel({name:'Sans sauce'}), 'Sans sauce');
+});

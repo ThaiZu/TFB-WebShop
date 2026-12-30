@@ -1,3 +1,4 @@
+import { compositionError } from '../webshop-composition.js';
 import { quoteProblem } from '../webshop-quote-problem.js';
 import { isMenuUnavailable } from '../webshop-menu-availability.js';
 import {test} from 'node:test';
@@ -27,7 +28,7 @@ function setup({method='voucher',rejectFirst=true}={}) {
   place:async payload=>{calls.push(JSON.parse(JSON.stringify(payload)));if(failure){const error=failure;failure=null;throw error;}return {orderRef:'WEB-TEST',total:method==='voucher'?0:1,paymentType:method,paymentStatus:method==='voucher'?'paid':'pending'};},
   pay:async ref=>{payments.push(ref);return {status:'paid'};}}};
  const clears=[];
- const context={useDietary:()=>({clear:()=>clears.push(true)}),isMenuUnavailable,quoteProblem,React,useState,useEffect:()=>{},window,basketShoppingContext,normaliseShoppingContext,orderNoteRoom,orderNoteWithPregnancy,
+ const context={useDietary:()=>({clear:()=>clears.push(true)}),isMenuUnavailable, compositionError,quoteProblem,React,useState,useEffect:()=>{},window,basketShoppingContext,normaliseShoppingContext,orderNoteRoom,orderNoteWithPregnancy,
   wsUseT:()=>({t:key=>key}),wsText:key=>key,wsMessage:v=>v,wsCurrency:String,wsNumber:String,
   wsQuoteTotals:q=>q?{bon:0,sousTotal:Number(q.totals.gross_after_discount),total:Number(q.totals.gross_after_discount)}:null,
   wsQuoteLineKey:line=>'web-'+line.line,wsCheckoutQuoteComparable:q=>q,wsSelectedAutomaticPromotionId:()=>null,wsTap:fn=>({onClick:fn}),usePaymentMethods:()=>[{id:'stripe',method:'stripe',family:'stripe',label:'Card'}],
@@ -132,4 +133,16 @@ test('steps: time before account for pickup, site before time for office deliver
   assert.deepEqual(labels(delivery), ['1. co.step1', '2. co.step2', '3. co.step3']);
   assert.ok(delivery.find(n => n.type === 'CheckoutStep1'));
   assert.ok(!delivery.find(n => n.type === 'CheckoutStep2'));
+});
+
+test('tray rejection prevents payment and keeps the selected quantities available for correction', async () => {
+  const h = setup({ method:'stripe', rejectFirst:false });
+  const selection = {version:1,items:[{item_id:4,quantity:20}]};
+  h.props.basket[0].composition_selection = selection;
+  h.setFailure(Object.assign(new Error('Unavailable'), {code:'COMPOSITION_UNAVAILABLE', orderRejected:true}));
+  await h.submit();
+  assert.deepEqual(h.calls[0].basket[0].composition_selection,selection);
+  assert.ok(h.find(n => n.children.includes('COMPOSITION_UNAVAILABLE')));
+  assert.deepEqual(h.props.basket[0].composition_selection,selection);
+  assert.deepEqual(h.payments,[]);
 });

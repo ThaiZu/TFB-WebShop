@@ -1,3 +1,4 @@
+import { compositionError } from '../webshop-composition.js';
 import { isMenuUnavailable } from '../webshop-menu-availability.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -302,7 +303,7 @@ test('item-count promotions keep their existing description', () => {
   assert.equal(promotionSummaryContext.wsFractionalPromotionRule({ ...fractionalOffer, trigger: { quantity: 1, quantity_unit: 'ITEM' } }, fractionalProduct, promotionTranslate), null);
 });
 
-const basketContext = { ...context, splitPortion, freeUnits, reductionsOnLines, shortAddress, useBasketGlide: () => {}, BasketPhoto: () => null, OrderNote: () => null, DayRow: () => null, wsLongDay: String, isMenuUnavailable, ICONS: { back: null, pin: null }, wsTap: () => ({}) };
+const basketContext = { ...context, splitPortion, freeUnits, reductionsOnLines, shortAddress, useBasketGlide: () => {}, BasketPhoto: () => null, OrderNote: () => null, DayRow: () => null, wsLongDay: String, isMenuUnavailable, compositionError, ICONS: { back: null, pin: null }, wsTap: () => ({}) };
 vm.runInNewContext(transformSync(extract('Basket'), { loader: 'jsx' }).code, basketContext);
 function renderBasketPricing(status) {
   const old = { items: [{ line_key: 'web-1', total_gross_value_after_discount: '59.60' }], totals: { gross_before_discount: '59.60', gross_after_discount: '59.60', discount: '0.00' } };
@@ -459,4 +460,22 @@ test('a translated promotion uses catalogue portion labels for both the trigger 
     {id_product:12,id_product_portion:null,product_portion_type:'WHOLE',quantity:1},
   ]},catalogue[0],promotionTranslate,null,catalogue);
   assert.equal(summary,'1 × Ćwiartka Tarta · 1 × Duży Sok');
+});
+
+test('two trays keep the same per-tray selection in quote and order, without client supplements or a client snapshot', async () => {
+  const selection = {version:2,items:[{item_id:3,quantity:12},{item_id:5,quantity:8}]};
+  const basket = [{line:1,productId:10,qty:2,price:0.01,composition_selection:selection,composition_snapshot:[{name:'Thon'}]}];
+  const { api, calls } = apiFixture(quote(null));
+  await api.quote({ shopId: 2, basket });
+  const quotedLine = JSON.parse(calls[0].request.body).products[0];
+  const mapping = source.match(/basket: (basket\.map\(\(l, index\) => .*\)),/)[1];
+  const [orderedLine] = vm.runInNewContext(mapping, { basket, normaliseShoppingContext, wsQuoteLineKey: context.wsQuoteLineKey });
+  for (const line of [quotedLine, orderedLine]) {
+    assert.equal(line.quantity ?? line.qty,2);
+    assert.deepEqual(line.composition_selection,selection);
+    assert.equal(line.composition_snapshot,undefined);
+    assert.equal(line.price,undefined);
+  }
+  assert.notDeepEqual(context.wsCheckoutQuoteComparable({items:[quotedLine]}),
+    context.wsCheckoutQuoteComparable({items:[{...quotedLine,composition_selection:{...selection,version:3}}]}));
 });

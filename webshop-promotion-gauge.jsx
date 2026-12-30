@@ -11,7 +11,7 @@ export function useGaugeOffers({ enabled, contextKey, products, quote, context }
   React.useEffect(() => {
     if (!key) return;
     const controller = new AbortController();
-    const seeds = products.filter(product => !product.has_personalization && !product.is_weighted && Number(product.price) > 0)
+    const seeds = products.filter(product => !product.has_composition && !product.has_personalization && !product.is_weighted && Number(product.price) > 0)
       .map(product => ({ id: product.id, id_product_portion: product.portionOptions?.[0]?.id_product_portion ?? null }));
     // The page comes first: the offers are read once it is idle.
     const timer = setTimeout(() => {
