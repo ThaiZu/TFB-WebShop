@@ -84,15 +84,22 @@ export function OrderConfirmation({ orderRef, total, shop, onClose, onRecover })
   const t = window.WSI18n.t;
   const [order,setOrder] = useState(null);
   const [error,setError] = useState(false);
+  const [pending,setPending] = useState(false);
   const [revision,setRevision] = useState(0);
   const dialog = useRef(null);
   useEffect(() => {
     let alive = true;
-    setOrder(null); setError(false);
+    setOrder(null); setError(false); setPending(false);
     Promise.resolve().then(() => window.WSOrders.get(orderRef)).then(result => {
       if (result?.orderRef !== orderRef || (!window.WSOrders.isGuestOrder(orderRef) && !Array.isArray(result.items))) throw new Error('Order details unavailable');
+      // A quick order is paid in full before it is confirmed. A payment still
+      // settling is not a failure: say so and never show a paid order.
       if (window.WSOrders.isGuestOrder(orderRef) && !closedGuestStatus(result) && result.payment?.status !== 'paid') {
-        throw new Error('Unconfirmed payment');
+        if (!['pending', 'processing'].includes(String(result.payment?.status || '').toLowerCase())) {
+          throw new Error('Unconfirmed payment');
+        }
+        if (alive) setPending(true);
+        return;
       }
       if (alive) {
         setOrder(result);
@@ -121,7 +128,10 @@ export function OrderConfirmation({ orderRef, total, shop, onClose, onRecover })
     <div className="ws-office-heading"><h2 id="ws-order-confirmation-title">{t(guest && (!order || closed) ? 'acc.orders.status' : 'order.confirmed')}</h2><button type="button" aria-label={t('common.close2')} onClick={onClose}>×</button></div>
     {closed ? <ClosedGuestOrder status={closed} orderRef={orderRef}/> : <>
     {(!guest || order) && <div className="ws-order-result ws-order-result--paid" role="status"><span className="ws-order-result__icon" aria-hidden="true">✓</span><div><strong>{t('confirmation.thanks')}</strong><p>{t(guest ? 'quick.paid' : 'confirmation.saved')}</p></div></div>}
-    {order ? <OrderSummary order={order} total={total} shop={shop}/> : error
+    {pending ? <div className="ws-order-result" role="status"><span className="ws-order-result__icon" aria-hidden="true">…</span>
+        <div><strong>{t('stripe.status.pending')}</strong><p>{t('confirmation.reference')} {orderRef}</p>
+        <button className="ws-linkbtn" onClick={()=>setRevision(value=>value+1)}>{t('stock.refresh')}</button></div></div>
+      : order ? <OrderSummary order={order} total={total} shop={shop}/> : error
       ? <div role="alert"><p>{t('acc.orders.detailError')} {orderRef}</p><button className="ws-linkbtn" onClick={()=>setRevision(value=>value+1)}>{t('stock.refresh')}</button></div>
       : <p role="status">{t('common.loading2')}</p>}
     <GuestEmail key={orderRef} orderRef={orderRef} order={order}/>

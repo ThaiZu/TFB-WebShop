@@ -6798,10 +6798,13 @@ function ShopFrame({ variant }) {
     if (!pendingContextLine) return;
     setVoucherApplied(null); setVoucherInput(''); setBasket(pendingContextLine); analyticsEvent('add_to_cart', pendingContextLine); setPendingContextLine(null);
   }
-  function canAddProduct(productId, qty, portion) {
+  // replacedLine: a basket line this add replaces. Its own units are already in
+  // the basket and must not be counted against the stock the new line needs.
+  function canAddProduct(productId, qty, portion, replacedLine = null) {
     const product = allProducts.find(item => String(item.id) === String(productId));
     if (!product || catalogueLoading) { setStockErr(wsText('stock.unavailable')); return false; }
-    const available = availablePortions(product.availability, portion, Number(cartShopId) === Number(shopId) && sameShoppingContext(cartContext, browseContext) ? basketProductUnits(basket, productId) : 0);
+    const counted = replacedLine == null ? basket : basket.filter(line => line.line !== replacedLine);
+    const available = availablePortions(product.availability, portion, Number(cartShopId) === Number(shopId) && sameShoppingContext(cartContext, browseContext) ? basketProductUnits(counted, productId) : 0);
     if (available !== null && qty > available) {
       setStockErr(wsText(product.availability.status === 'uninitialized' ? 'stock.uninitialized' : 'stock.quantityChanged'));
       return false;
@@ -7011,7 +7014,9 @@ function ShopFrame({ variant }) {
       }
     }
     const product = allProducts.find((p) => p.id === line.productId);
-    if (!canAddProduct(line.productId, line.qty || 1, line.portion)) return false;
+    // A tray edit replaces its own basket line instead of adding to it.
+    const replacedLine = line.composition_selection && line.line != null ? line.line : null;
+    if (!canAddProduct(line.productId, line.qty || 1, line.portion, replacedLine)) return false;
     const lineId = line.line != null ? line.line : `${Date.now()}-${crypto.randomUUID().slice(0, 8)}`;
     const candidate = {
       ...line,
@@ -7608,7 +7613,7 @@ function ShopFrame({ variant }) {
           ? { ...detailPromotionPreview.gauge, basketSaving: basket.length ? promotionSaving(quoteState.quote) : 0 } : null}
         promotionPreviewPending={Number(detailPromotionPreview.productId) === Number(detailProduct?.id) && detailPromotionPreview.status === 'loading'}
         optionsLoading={Number(detailOptionsState.productId) === Number(detailProduct?.id) && ((trayRequired && trayDefinition === undefined) || (canLoadDetailMenus && !currentDetailMenus) || !detailOptionsState.promotionsReady || detailOptionsState.personalizationReady===false)}
-        stock={detailProduct ? allProducts.find(p => p.id === detailProduct.id)?.availability : null} basketUnits={detailProduct && Number(cartShopId) === Number(shopId) && sameShoppingContext(cartContext, browseContext) ? basketProductUnits(basket, detailProduct.id) : 0}/>
+        stock={detailProduct ? allProducts.find(p => p.id === detailProduct.id)?.availability : null} basketUnits={detailProduct && Number(cartShopId) === Number(shopId) && sameShoppingContext(cartContext, browseContext) ? basketProductUnits(detailProduct.editTray ? basket.filter(line => line.line !== detailProduct.editTray.line) : basket, detailProduct.id) : 0}/>
       <AllergenWindow open={allergensOpen} onClose={closeAllergens}/>
       <CheckoutWizard quickEnabled={quickEnabled} orderNote={orderNote} setOrderNote={setOrderNote} open={checkoutOpen} onClose={() => { setCheckoutOpen(false); if (basket.length && !inlineBasket) setCartDrawerOpen(true); }} shop={cartShop} mode={mode} basket={orderBasket} quoteState={quoteState} user={user} onLogin={(tab, slot = null) => { setAuthInitialTab(tab === 'register' ? 'register' : 'login'); setAuthCheckout({slot}); setAuthOpen(true); }} onPlaced={handlePlaced} onQuoteChanged={() => setQuoteRevision(value => value + 1)}
         voucherInput={voucherInput} setVoucherInput={setVoucherInput}

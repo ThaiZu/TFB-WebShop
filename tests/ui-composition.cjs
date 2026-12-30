@@ -126,8 +126,74 @@ async function scenario(browser, width) {
   await context.close();
   console.log('PASS tray selection, quote, reload and edit at '+width);
 }
+/* Editing a tray REPLACES its basket line, it does not add a second one. Its own
+   units were counted against the stock it needed, so a tray holding the whole
+   remaining stock reported « Stock épuisé » and could never be edited again. */
+async function editAtStockLimit(browser, width) {
+  const context=await browser.newContext({ignoreHTTPSErrors:true, viewport:{width,height:960}, serviceWorkers:'block'});
+  const errors=[], quotes=[];
+  const definition={version:1, name:'Composition', min_pieces:2, max_pieces:2, items:[
+    {id:21, id_product:401, name:'Thon', max_quantity:null, is_available:true, price_delta:'0.00', allergen_codes:[], lead_time:0},
+    {id:22, id_product:402, name:'Club', max_quantity:null, is_available:true, price_delta:'0.00', allergen_codes:[], lead_time:0}]};
+  await context.route('**/*',async route=>{
+    const req=route.request(), url=new URL(req.url());
+    if(!url.pathname.includes('/api/v1/')) return staticBuild(route,build);
+    let body=[];
+    if(url.pathname.endsWith('/shops')) body=[{id:2,name:'Test shop',default_lang:'fr',languages:'pl,fr,nl',collect_enabled:1}];
+    else if(url.pathname.endsWith('/products/available')) body=[{id:10,name:'Plateau de mini sandwiches',id_category:3,is_active:1,webshop_active:1,click_and_collect:1,is_divisible:0,is_piece_based:1,has_composition:true,
+      category:{id:3,name:'Food',groups:[]},webshop:{price_gross:'50.00',allergen_codes:[]},portions:[],availability_periods:[],
+      inventory_initialized_at:'2026-01-01 08:00:00',webshop_availability:{status:'available',inventory_enforced:true,quantity_available:2}}];
+    else if(url.pathname.endsWith('/composition')) body=definition;
+    else if(url.pathname.endsWith('/cart/quote')) {
+      const payload=req.postDataJSON();
+      quotes.push(payload);
+      const items=payload.products.map(l=>({...l,
+        composition_snapshot:(l.composition_selection?.items||[]).map(row=>({...row,id_product:0,allergen_codes:[],name:definition.items.find(i=>i.id===row.item_id).name})),
+        unit_gross_price:'50.00', total_gross_value_after_discount:(50*l.quantity).toFixed(2)}));
+      const total=items.reduce((sum,line)=>sum+Number(line.total_gross_value_after_discount),0).toFixed(2);
+      body={items,totals:{gross_before_discount:total,gross_after_discount:total,discount:'0.00'},applied_promotions:[],promotion_suggestions:[]};
+    }
+    else if(url.pathname.endsWith('/config')||url.pathname.endsWith('/brand')) body={};
+    else if(url.pathname.endsWith('/availability/slots')) body=[{id:1,label:'12:00 – 14:00',start:'12:00',end:'14:00',available:true}];
+    return route.fulfill({json:body});
+  });
+  const page=await context.newPage();
+  page.setDefaultTimeout(5000);
+  page.on('pageerror',e=>{errors.push(e.message); console.error(e);});
+  await page.goto('https://webshop.tfbuddy.local/?shop=2&category=all');
+  await page.locator('.ws-cookie-panel button').first().click();
+  const cta=page.locator('.pdm-cta');
+  const plus=name=>page.locator('.pdm-tray .pdm-options__row').filter({hasText:name}).locator('button').last();
+  const minus=name=>page.locator('.pdm-tray .pdm-options__row').filter({hasText:name}).locator('button').first();
+  await page.locator('.ws-card .ws-add').first().click();
+  await page.locator('.pdm-tray').waitFor();
+  await plus('Thon').click();
+  await plus('Club').click();
+  await page.locator('.pdm-foot .pdm-qty__btn').last().click();   // two trays: the whole stock
+  assert.match(await cta.innerText(),/100[,.]00/);
+  await cta.click();
+  await page.waitForSelector('.pdm',{state:'hidden'});
+  if(await page.locator('.ws-tabbar__btn--cart').isVisible()) await page.locator('.ws-tabbar__btn--cart').click();
+  await page.locator('.ws-line__edit-tray:visible').first().click();
+  await page.locator('.pdm-tray').waitFor();
+  assert.equal(await page.locator('.pdm-delivery-notice',{hasText:'Stock épuisé'}).count(),0);
+  assert.match(await cta.innerText(),/Enregistrer/);
+  assert.equal(await cta.isDisabled(),false);
+  await minus('Thon').click();
+  await plus('Club').click();
+  await cta.click();
+  await page.waitForSelector('.pdm',{state:'hidden'});
+  await page.locator('.ws-line__edit-tray:visible').first().waitFor();
+  await page.waitForTimeout(500);
+  assert.equal(quotes.at(-1).products.length,1);
+  assert.equal(quotes.at(-1).products[0].quantity,2);
+  assert.deepEqual(quotes.at(-1).products[0].composition_selection,{version:1,items:[{item_id:22,quantity:2}]});
+  assert.deepEqual(errors,[]);
+  await context.close();
+  console.log('PASS tray edit at the stock limit at '+width);
+}
 (async()=>{
   const browser=await chromium.launch({executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE||undefined, headless:true,args:['--no-sandbox']});
-  try { for(const width of [390,1440]) await scenario(browser,width); }
+  try { for(const width of [390,1440]) { await scenario(browser,width); await editAtStockLimit(browser,width); } }
   finally {await browser.close();}
 })().catch(error=>{console.error(error);process.exit(1);});
