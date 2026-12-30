@@ -14,6 +14,7 @@ export function traySummary(definition, counts) {
     const limit = item.max_quantity ?? definition.max_pieces;
     return { ...item, count, limit, blocked: !item.is_available || count >= limit };
   });
+  const unavailable = rows.reduce((capacity, row) => capacity + (row.is_available ? row.limit : 0), 0) < definition.min_pieces;
   const chosen = rows.filter(row => row.count > 0);
   const total = chosen.reduce((sum, row) => sum + row.count, 0);
   const missing = Math.max(0, definition.min_pieces - total);
@@ -23,8 +24,8 @@ export function traySummary(definition, counts) {
     items: chosen.map(row => ({ item_id: row.id, quantity: row.count })).sort((a, b) => a.item_id - b.item_id)
   };
   return {
-    rows, total, missing, selection, valid: !missing && !excess && total <= definition.max_pieces,
-    full: total >= definition.max_pieces, excess,
+    rows, total, missing, selection, unavailable, valid: !unavailable && !missing && !excess && total <= definition.max_pieces,
+    full: unavailable || total >= definition.max_pieces, excess,
     leadTime: Math.max(0, ...chosen.map(row => Number(row.lead_time) || 0)),
     delta: chosen.reduce((sum, row) => sum + Math.round(100 * Number(row.price_delta)) * row.count, 0) / 100,
     allergens: chosen.flatMap(row => Array.isArray(row.allergen_codes) ? row.allergen_codes : [null]),

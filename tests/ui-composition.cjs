@@ -104,6 +104,13 @@ async function scenario(browser, width) {
   await page.getByText(/La composition a changé/).last().waitFor();
   await page.locator('.ws-line__edit-tray:visible').first().click();
   await page.locator('.pdm-tray').waitFor();
+  await row('Thon').locator('button').first().click();
+  await page.locator('.pdm-close').click();
+  await page.waitForSelector('.pdm',{state:'hidden'});
+  await page.locator('.ws-line__edit-tray:visible').first().waitFor();
+  assert.match(await page.locator('.ws-line__opt:visible').first().innerText(),/12 × Thon, 8 × Club/);
+  await page.locator('.ws-line__edit-tray:visible').first().click();
+  await page.locator('.pdm-tray').waitFor();
   assert.match(await cta.innerText(),/108[,.]00/);
   await row('Thon').locator('button').first().click();
   assert.equal(await cta.isDisabled(),true);
@@ -111,7 +118,7 @@ async function scenario(browser, width) {
   assert.match(await cta.innerText(),/109[,.]00/);
   await cta.click();
   await page.waitForSelector('.pdm',{state:'hidden'});
-  await basket();
+  await page.locator('.ws-line__edit-tray:visible').first().waitFor();
   await page.waitForTimeout(500);
   assert.equal(quotes.at(-1).products.length,1);
   assert.deepEqual(quotes.at(-1).products[0].composition_selection,{version:2,items:[{item_id:11,quantity:11},{item_id:12,quantity:9}]});

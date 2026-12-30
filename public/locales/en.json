@@ -927,6 +927,7 @@
   "stock.unavailable": "We can’t confirm whether some products are available at this shop. Please contact the shop to check.",
   "stock.uninitialized": "The shop hasn’t confirmed stock for this product yet. Contact the shop to check availability.",
   "stock.futureUnconfirmed": "Check with the shop to confirm this product is available on that date.",
+  "stock.limitReached": "You’ve reached the maximum available quantity.",
   "stock.quantityChanged": "The quantity you requested exceeds the current stock. Reduce the quantity or choose another date.",
   "stock.refresh": "Refresh",
   "officeAccess.accessDenied": "You don’t have access to this office’s catalogue. Contact the shop to check that your account is linked to the office.",

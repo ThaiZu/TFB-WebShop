@@ -90,6 +90,14 @@ async function scenario(browser,width) {
   await page.locator('.pdm').waitFor({state:'detached'});
   await page.waitForTimeout(500);
   assert.deepEqual(quotes.at(-1).products.map(p=>[p.quantity,p.personalization_selection.option_ids,p.menu_selection.steps[0].choice_ids]),[[1,[21],[31]],[1,[22],[32]]]);
+  // A standalone configured menu must survive before any promotion line exists.
+  const menuCalls=quotes.length;
+  await page.reload();
+  await page.locator('.ws-cookie-panel button').first().click();
+  await page.locator('.ws-card .ws-add').first().waitFor();
+  await page.waitForTimeout(500);
+  assert.ok(quotes.length > menuCalls);
+  assert.deepEqual(quotes.at(-1).products.map(p=>p.menu_selection.steps[0].choice_ids),[[31],[32]]);
   await open('Cinnamon');
   await plus('Salade frisée');
   await plus('Salade frisée');
@@ -103,6 +111,16 @@ async function scenario(browser,width) {
   await page.waitForTimeout(500);
   assert.deepEqual(quotes.at(-1).products.filter(p=>p.id_product===11).map(p=>[p.quantity,p.personalization_selection?.option_ids]),[[1,undefined],[2,[21]],[2,[22]]]);
   if(await page.locator('.ws-tabbar__btn--cart').isVisible()) await page.locator('.ws-tabbar__btn--cart').click();
+  const before=quotes.at(-1).products;
+  const calls=quotes.length;
+  await page.reload();
+  await page.locator('.ws-cookie-panel button').first().click();
+  await page.locator('.ws-card .ws-add').first().waitFor();
+  if(await page.locator('.ws-tabbar__btn--cart').isVisible()) await page.locator('.ws-tabbar__btn--cart').click();
+  await page.locator('.ws-line__opt:visible').first().waitFor();
+  await page.waitForTimeout(500);
+  assert.ok(quotes.length > calls);
+  assert.deepEqual(quotes.at(-1).products,before);
   const labels=await page.locator('.ws-line__opt:visible').allInnerTexts();
   assert.ok(labels.some(label=>label.includes('Cola')));
   assert.ok(labels.some(label=>label.includes('Eau')));

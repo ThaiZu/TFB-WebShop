@@ -927,6 +927,7 @@
   "stock.unavailable": "Die Verfügbarkeit einiger Produkte in diesem Geschäft konnte nicht bestätigt werden. Bitte fragen Sie im Geschäft nach.",
   "stock.uninitialized": "Das Geschäft hat den Bestand dieses Produkts noch nicht bestätigt. Bitte fragen Sie dort nach der Verfügbarkeit.",
   "stock.futureUnconfirmed": "Bitte klären Sie mit dem Geschäft, ob dieses Produkt am gewählten Datum verfügbar ist.",
+  "stock.limitReached": "Die maximal verfügbare Menge ist erreicht.",
   "stock.quantityChanged": "Die gewünschte Menge übersteigt den verfügbaren Bestand. Verringern Sie die Menge oder wählen Sie ein anderes Datum.",
   "stock.refresh": "Aktualisieren",
   "officeAccess.accessDenied": "Sie haben keinen Zugriff auf den Katalog dieses Büros. Lassen Sie die Verknüpfung Ihres Kontos mit dem Büro vom Geschäft prüfen.",

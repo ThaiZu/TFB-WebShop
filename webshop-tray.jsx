@@ -36,7 +36,8 @@ export function TraySelector({ definition, tray, setCounts, changed, Counters, t
           : <span className="is-filled" style={{ flex: '0 0 ' + Math.min(100, 100 * tray.total / max) + '%' }}/>}
       </div>
       {changed && <p role="status">{t('tray.changed')}</p>}
-      {tray.excess && <p role="alert">{t('tray.invalid')}</p>}
+      {tray.unavailable && <p role="alert">{t('tray.unavailable')}</p>}
+      {!tray.unavailable && tray.excess && <p role="alert">{t('tray.invalid')}</p>}
       <Counters t={t} rows={rows} full={tray.full}
         onChange={(id, delta) => setCounts(counts => changeTray(definition, counts, id, delta))}/>
     </div>

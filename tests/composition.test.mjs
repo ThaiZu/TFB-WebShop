@@ -13,6 +13,11 @@ const tray = {
     { id: 3, id_product: 303, name: 'Brie', price_delta: '0.10', max_quantity: null, is_available: false, allergen_codes: null }
   ]
 };
+test('when available products cannot meet the minimum the whole tray is unavailable', () => {
+  const limited = { ...tray, items: [tray.items[0], tray.items[2]] };
+  assert.equal(traySummary(limited, {}).unavailable, true);
+  assert.equal(traySummary({ ...limited, min_pieces: 12 }, {}).unavailable, false);
+});
 test('limits are per tray and the definition may use a range', () => {
   assert.equal(traySummary(null, {}), null);
   assert.equal(traySummary({version:0, items:[]}, {}), null);

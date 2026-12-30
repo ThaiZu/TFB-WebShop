@@ -927,6 +927,7 @@
   "stock.unavailable": "We kunnen de beschikbaarheid van sommige producten in deze winkel niet bevestigen. Neem contact op met de winkel om dit na te vragen.",
   "stock.uninitialized": "De winkel heeft de voorraad van dit product nog niet bevestigd. Neem contact op met de winkel om de beschikbaarheid na te vragen.",
   "stock.futureUnconfirmed": "De beschikbaarheid van dit product op deze datum moet nog met de winkel worden bevestigd.",
+  "stock.limitReached": "De maximaal beschikbare hoeveelheid is bereikt.",
   "stock.quantityChanged": "De gevraagde hoeveelheid is groter dan de huidige beschikbaarheid. Verlaag de hoeveelheid of kies een andere datum.",
   "stock.refresh": "Vernieuwen",
   "officeAccess.accessDenied": "U hebt geen toegang tot de catalogus van dit kantoor. Neem contact op met de winkel om de koppeling van uw account aan het kantoor te controleren.",

@@ -1295,7 +1295,8 @@ function ProductDetail({ open, product, recommendations, mode, activeVoucher, on
   // While a new quote is on its way, the previous saving stays unless products were taken out.
   const showSaving = product?.has_composition
     ? tray?.valid && !product.editTray && gaugePreview?.trayKey === trayKey
-    : gaugeOffers.length;
+    : gaugeOffers.length || (counting && !activeBundle && !deliveryBlocked && optionsCombine(product.personalization)
+      && gaugePreview?.piecesKey === piecesKey && !picksCount);
   const gaugeQuote = showSaving && gaugePreview?.quote && gaugePreview.portionId === (portOpt?.id_product_portion ?? null)
     && offerPieces(pieces.map(piece => ({ ...piece, ...pieceSelection(piece, product.personalization) }))) + picksCount >= gaugePreview.count ? gaugePreview.quote : null;
   // Units of one product across the sheet, so that the tiles never go past its stock.
@@ -1339,6 +1340,7 @@ function ProductDetail({ open, product, recommendations, mode, activeVoucher, on
     return onPromotionPreview?.({
       productId: product.id,
       quantity: qty,
+      piecesKey,
       id_product_portion: portOpt?.id_product_portion ?? null,
       pieces: pieces.map(piece => ({ qty: piece.qty, ...pieceSelection(piece, product.personalization),
         ...(tray ? { composition_selection: tray.selection } : {}) })),
@@ -1467,6 +1469,7 @@ function ProductDetail({ open, product, recommendations, mode, activeVoucher, on
     if (deliveryBlocked) return t('pd.notForDelivery');
     if (uninitialized) return t('stock.checkAvailability');
     if (deliveryStockLeft === 0) return t('pd.outOfStock');
+    if (tray?.unavailable) return t('tray.unavailable');
     if (tray?.missing) return t(tray.missing === 1 ? 'tray.last' : 'tray.remaining', {count:tray.missing});
     if (!valid) return t(/boisson|drank|drink|nap[oó]j/i.test(missingSlot?.label || '') ? 'pd.chooseDrink' : 'pd.chooseOptions');
     if (product.editTray) return t('tray.save');
@@ -1972,11 +1975,9 @@ function ProductDetail({ open, product, recommendations, mode, activeVoucher, on
             {deliveryBlocked && (
               <div className="pdm-delivery-notice pdm-delivery-notice--blocked"> {wsText("ui.collectOnly")} </div>
             )}
-            {/* Le NOMBRE d'unités restantes n'est plus affiché (retiré le 23/08,
-                comme le compteur des vignettes avant lui) : c'est une donnée
-                interne de stock, pas une information client. Seul l'état
-                bloquant reste visible : « Épuisé », et la quantité demeure
-                plafonnée en silence par le sélecteur ci-dessous. */}
+            {/* Explain the cap without displaying internal stock counts. */}
+            {!availabilityMessage && !deliveryBlocked && deliveryStockLeft > 0 && qty === deliveryStockLeft &&
+              <div className="pdm-delivery-notice" role="status">{t('stock.limitReached')}</div>}
             {availabilityMessage && <div className="pdm-delivery-notice" role="status">{t(availabilityMessage)}</div>}
             {!deliveryBlocked && !uninitialized && deliveryStockLeft === 0 && (
               <div className="pdm-delivery-notice">{t('pd.outOfStock')}</div>
@@ -2063,7 +2064,7 @@ const ProductCard = React.memo(function ProductCard({ p, onAdd, onOpen, mode, ba
           </button>}
           <button type="button" className={`ws-add${inBasket && !addDisabled ? ' is-on' : ''}`} {...wsTap(() => { if (!addDisabled) (opens ? onOpen : onAdd)(p); }, { stop: true, open: opens })}
             aria-label={(opens ? t('pd.addToCart') : t('xsell.addItem', { name: p.name })) + (inBasket ? ` (${inBasket})` : '')}
-            disabled={addDisabled} title={deliveryBlocked ? wsText("ui.noDelivery") : stockExhausted ? wsText("ui.deliverySoldOut") : undefined}>
+            disabled={addDisabled} title={deliveryBlocked ? wsText("ui.noDelivery") : stockExhausted ? (isDelivery ? wsText("ui.deliverySoldOut") : t("pd.outOfStock")) : undefined}>
             {stockExhausted ? '✕' : !addDisabled && inBasket || '+'}
           </button>
         </div>
@@ -2079,7 +2080,7 @@ const ProductCard = React.memo(function ProductCard({ p, onAdd, onOpen, mode, ba
               exposait le stock restant sur la grille. « Épuisé » reste : c'est
               une contrainte que le client doit voir avant d'ajouter. */}
           {availabilityMessage && <span className="ws-card__stock">{t('stock.checkAvailability')}</span>}
-          {stockExhausted && <span className="ws-card__stock ws-card__stock--out">{t('pd.soldOutDelivery')}</span>}
+          {stockExhausted && <span className="ws-card__stock ws-card__stock--out">{t(isDelivery ? 'pd.soldOutDelivery' : 'pd.outOfStock')}</span>}
         </div>
       </div>
     </article>
@@ -5785,6 +5786,11 @@ function OrderingShopConfirmation({ open, shop, onConfirm, onChange }) {
 // =========================================================================
 // SHOP FRAME : full storefront
 // =========================================================================
+function needsBasketRestore(line) {
+  return line?.promotion_group || line?.promotion_gauge || line?.composition_selection
+    || line?.menu_selection || line?.personalization_selection;
+}
+
 function withoutLineNotes(lines) {
   return lines.map(({note, ...line}) => line);
 }
@@ -5835,7 +5841,7 @@ function ShopFrame({ variant }) {
     try {
       const saved = JSON.parse(window.WSSessionStorage?.getItem('ws.promotionBasket') || 'null');
       if (String(saved?.shopId) !== String(shopId) || !Array.isArray(saved?.basket)
-          || !saved.basket.some(line => line?.promotion_group || line?.promotion_gauge || line?.composition_selection)
+          || !saved.basket.some(needsBasketRestore)
           || saved.basket.some(line => !line || !Array.isArray(line.options) || !Number.isFinite(Number(line.qty))
             || Number(line.qty) <= 0 || normaliseShoppingContext(line.shopping_context).mode !== 'standard')) return [];
       return withoutLineNotes(saved.basket);
@@ -5852,7 +5858,7 @@ function ShopFrame({ variant }) {
   React.useEffect(() => {
     // Only composition is restored. Every price and eligibility decision requires a fresh API quote.
     try {
-      if (basket.some(line => line.promotion_group || line.promotion_gauge || line.composition_selection) && basketShoppingContext(basket).mode === 'standard') {
+      if (basket.some(needsBasketRestore) && basketShoppingContext(basket).mode === 'standard') {
         window.WSSessionStorage?.setItem('ws.promotionBasket', JSON.stringify({shopId: basket[0]?.shop_id || shopId, date: window.WSAvailability.isoOf(date), basket:withoutLineNotes(basket)}));
       } else window.WSSessionStorage?.removeItem('ws.promotionBasket');
     } catch (_) {}
@@ -5923,7 +5929,7 @@ function ShopFrame({ variant }) {
       ? { ...current, [option]: true }
       : current);
   }, []);
-  const previewPromotionsForDetail = React.useCallback(({ productId, quantity, id_product_portion, pieces = [], picks = [] }) => {
+  const previewPromotionsForDetail = React.useCallback(({ productId, quantity, id_product_portion, piecesKey, pieces = [], picks = [] }) => {
     const requestId = ++detailPromotionRequest.current;
     const context = normaliseShoppingContext(browseContext);
     const contextKey = JSON.stringify([shopId, mode, lang, basket, date, context, productId, id_product_portion, user?.id]);
@@ -5963,7 +5969,7 @@ function ShopFrame({ variant }) {
             ...empty, status: 'ready',
             suggestions: forProduct(quote?.promotion_suggestions || quote?.bundle_suggestions),
             upcomingSuggestions: forProduct(quote?.upcoming_promotion_suggestions),
-            gauge: { quote, trayKey: JSON.stringify(pieces[0]?.composition_selection), portionId: id_product_portion ?? null, count: offerPieces(previewLines) + picks.reduce((sum, pick) => sum + pick.qty, 0) },
+            gauge: { quote, piecesKey, trayKey: JSON.stringify(pieces[0]?.composition_selection), portionId: id_product_portion ?? null, count: offerPieces(previewLines) + picks.reduce((sum, pick) => sum + pick.qty, 0) },
           });
           markDetailOptionReady(productId, 'promotionsReady');
         })
@@ -6870,13 +6876,17 @@ function ShopFrame({ variant }) {
     try {
       const onCartStep = !!window.history.state?.wsCart;
       if (cartOpening) cartStepRef.current = true;
-      if (opening) window.history[onCartStep ? 'replaceState' : 'pushState']({ wsDetail: 1 }, '');
+      // A tray edit returns to the basket, including on Back and when the new quote fails.
+      if (opening) window.history[onCartStep && !detailProduct.editTray ? 'replaceState' : 'pushState']({ wsDetail: 1 }, '');
       else if (cartOpening && !onCartStep) window.history.pushState({ wsCart: 1 }, '');
       else if (cartClosing && onCartStep) window.history.back();
     } catch (_) {}
   }, [detailProduct, cartDrawerOpen]);
   React.useEffect(() => {
-    const onPopDetail = () => { setDetailProduct((cur) => (cur ? null : cur)); setCartDrawerOpen(false); };
+    const onPopDetail = event => {
+      setDetailProduct(null);
+      setCartDrawerOpen(Boolean(event.state?.wsCart));
+    };
     window.addEventListener('popstate', onPopDetail);
     return () => window.removeEventListener('popstate', onPopDetail);
   }, []);
@@ -7600,7 +7610,7 @@ function ShopFrame({ variant }) {
         optionsLoading={Number(detailOptionsState.productId) === Number(detailProduct?.id) && ((trayRequired && trayDefinition === undefined) || (canLoadDetailMenus && !currentDetailMenus) || !detailOptionsState.promotionsReady || detailOptionsState.personalizationReady===false)}
         stock={detailProduct ? allProducts.find(p => p.id === detailProduct.id)?.availability : null} basketUnits={detailProduct && Number(cartShopId) === Number(shopId) && sameShoppingContext(cartContext, browseContext) ? basketProductUnits(basket, detailProduct.id) : 0}/>
       <AllergenWindow open={allergensOpen} onClose={closeAllergens}/>
-      <CheckoutWizard quickEnabled={quickEnabled} orderNote={orderNote} setOrderNote={setOrderNote} open={checkoutOpen} onClose={() => setCheckoutOpen(false)} shop={cartShop} mode={mode} basket={orderBasket} quoteState={quoteState} user={user} onLogin={(tab, slot = null) => { setAuthInitialTab(tab === 'register' ? 'register' : 'login'); setAuthCheckout({slot}); setAuthOpen(true); }} onPlaced={handlePlaced} onQuoteChanged={() => setQuoteRevision(value => value + 1)}
+      <CheckoutWizard quickEnabled={quickEnabled} orderNote={orderNote} setOrderNote={setOrderNote} open={checkoutOpen} onClose={() => { setCheckoutOpen(false); if (basket.length && !inlineBasket) setCartDrawerOpen(true); }} shop={cartShop} mode={mode} basket={orderBasket} quoteState={quoteState} user={user} onLogin={(tab, slot = null) => { setAuthInitialTab(tab === 'register' ? 'register' : 'login'); setAuthCheckout({slot}); setAuthOpen(true); }} onPlaced={handlePlaced} onQuoteChanged={() => setQuoteRevision(value => value + 1)}
         voucherInput={voucherInput} setVoucherInput={setVoucherInput}
         voucherApplied={voucherApplied} setVoucherApplied={setVoucherApplied}
         office={userOffice} tour={userTour} date={date} onDate={handleDate}
