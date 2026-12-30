@@ -1,8 +1,6 @@
-# L'Atelier By — Database Documentation
+# L’Atelier By — Historical database documentation
 
-> Complete reference for the `ws_` schema. Every table, column, relationship,
-> constraint and business rule is documented here. Use this file as the single
-> source of truth when building the backend.
+> This document describes the earlier `ws_` database. For the current storefront, start with [API integration](API-CONNECTION.md) and the [TFB-Api reference schema](https://github.com/ThaiZu/TFB-Api/tree/master-pending/database/reference) based on the 2026-12-30 `test_db` export. Apply subsequent migrations as appropriate for the target environment.
 
 ---
 

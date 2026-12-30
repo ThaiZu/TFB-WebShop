@@ -1,29 +1,10 @@
 # L'Atelier By — Webshop · Project Guide for Claude
 
-## Stack & architecture (FINAL — full React + PHP, NO WooCommerce)
+## Storefront architecture
 
-> **Chosen mode of operation:** the whole site runs on the client's own server
-> (shared hosting: **PHP 8 + MySQL**). **No Node.js, no VPS, no WooCommerce.**
-
-- **Frontend** — static React 18 UMD + Babel Standalone (no build step). Entry
-  point `index.html` → `webshop-full.html`. Served from the client's server
-  (same origin as the API); GitHub Pages is used only for staging/demo.
-- **Backend** — **`php-api/`** (PHP + PDO). Serves the whole API from the `ws_`
-  MySQL schema. Credentials in `php-api/config.php`. This is THE backend.
-- **Database** — the **`ws_` schema** (`backend/schema/ws_schema.sql`, 33 tables)
-  is the single source of truth (catalogue, per-shop price, per-day stock, menus,
-  B2B network, customers, orders).
-- **Frontend goes live** by setting `BASE_URL` in `api-config.js` to the PHP API
-  URL (e.g. `https://<domain>/api`). Until then it runs on in-memory demo data.
-
-### Backend layout
-- **`php-api/`** is THE backend (PHP + PDO). Serves the whole API. **WooCommerce
-  is not used** and has been removed from the repo.
-- **`backend/schema/`** holds the canonical SQL only — `ws_schema.sql` (33 tables,
-  single source of truth) + `seed-shops.sql` + `alter-*.sql` + `api-queries.sql`.
-  There is no Node backend; `php-api/` reads this schema directly.
-
----
+- The Vite storefront starts in `src/main.jsx`. The dedicated TEST and production workflows deploy the built files in `dist/`.
+- [API integration](API-CONNECTION.md) describes how `api-config.js` connects the storefront to TFB-Api. The API handles cart quotes, order pricing and Stripe checkout.
+- Use the [TFB-Api reference schema](https://github.com/ThaiZu/TFB-Api/tree/master-pending/database/reference) based on the 2026-12-30 `test_db` export, plus subsequent migrations. The older `php-api/` adapter, `backend/schema/ws_schema.sql` and `DATABASE.md` describe a different integration.
 
 ## File Ownership
 
@@ -38,7 +19,7 @@ These files contain business logic, API integration, and seed data.
 | `webshop-catalog-api.jsx` | `window.WSCatalog` — products, categories, bundles, assortments |
 | `webshop-calendar-api.jsx` | `window.WSCalendar` — slots, open days, delivery cutoff per shop |
 | `webshop-availability-api.jsx` | `window.WSAvailability` — central availability engine (days, slots, validation) |
-| `webshop-pricing-api.jsx` | `window.WSPricing` — quote, vouchers, cross-portion rule |
+| `webshop-quote-api.jsx` | `window.WSQuote` — cart pricing, promotions and voucher validation |
 | `webshop-shops-api.jsx` | `window.WSShops` — shop directory |
 | `webshop-offices-api.jsx` | `window.WSOffices` — delivery offices |
 | `webshop-tours-api.jsx` | `window.WSTours` — delivery tours |

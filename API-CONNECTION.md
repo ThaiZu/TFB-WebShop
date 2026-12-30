@@ -4,6 +4,19 @@ Webshop wywołuje bezpośrednio istniejącą aplikację `api`, wspólną dla adm
 panel i pozostałych aplikacji. Adres ustawia osoba wdrażająca aplikację przez
 `VITE_API_BASE_URL`. Nie jest to ustawienie dostępne w interfejsie sklepu.
 
+## Obowiązujący schemat i wycena
+
+Podstawą jest [schemat TFB-Api z eksportu test_db z 30.12.2026](https://github.com/ThaiZu/TFB-Api/tree/master-pending/database/reference) wraz z późniejszymi migracjami. Definicje z `backend/schema/ws_schema.sql` dotyczą poprzedniej architektury. W aktualnym schemacie nie ma tabel `ws_param` i `ws_pricing_rules`.
+
+| Etap | Gdzie sprawdzić |
+| --- | --- |
+| Połączenie | `src/main.jsx` ładuje adaptery i `api-config.js`. Wdrożenia Vite na TEST i produkcję kierują przeglądarkę do `/api/v1`. |
+| Wycena | `webshop-quote-api.jsx` wysyła koszyk do `POST /webshop/cart/quote`. W TFB-Api standardowy koszyk obsługują `WebshopCartQuoteService`, `PosCartQuoteService::quoteForWebshop` i `PromotionCalculationService`. |
+| Złożenie zamówienia | `webshop-orders-api.jsx` używa `POST /webshop/orders`. API ponownie wycenia koszyk i utrwala wynik w `webshop_order.quote_snapshot`. |
+| Stripe | `WebshopCheckoutService` oblicza wartość w centach z zapisanej kwoty `totals.gross_after_discount`. |
+
+Ustalając powód rabatu dla konkretnego zamówienia, skorzystaj z [zapytań diagnostycznych TFB-Api](https://github.com/ThaiZu/TFB-Api/blob/master-pending/database/reference/webshop-promotion-checks.sql). Sprawdź również `ws_shop_weekday_discount`, który dotyczy dnia realizacji. Historyczny parametr `promos_source` i funkcja `cross_portion_rule()` należą do osobnego adaptera PHP.
+
 ## Development
 
 Lokalny compose `/home/szymon/projects/compose/docker-compose.webshop.yml`
