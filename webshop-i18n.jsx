@@ -197,6 +197,7 @@
   "MENU_VOUCHER_NO_ELIGIBLE_PRODUCTS": "menu.voucher",
   "WEBSHOP_SLOT_UNAVAILABLE": "error.slotUnavailable",
   "WEBSHOP_VOUCHER_INVALID": "error.codeInvalid",
+  "PRODUCT_NOT_AVAILABLE_IN_WEBSHOP": "co.productGone",
   "PRODUCT_NOT_FOUND": "ui.noDelivery",
   "WEBSHOP_ORDER_CONTEXT_INVALID": "error.basketInvalid",
   "AVAILABILITY_DATE_INVALID": "error.slotUnavailable",

@@ -1414,6 +1414,7 @@
   "promotion.gauge.complete": "Angebot vervollständigen",
   "promotion.gauge.remove": "{name} einmal entfernen",
   "co.offerGone": "Ein Angebot in Ihrem Warenkorb ist nicht mehr gültig. Wählen Sie einen anderen Tag oder entfernen Sie das Angebot.",
+  "co.productGone": "Ein Produkt im Warenkorb wird von diesem Geschäft nicht mehr angeboten, oder nicht für diese Abholart. Entfernen Sie es aus dem Warenkorb oder laden Sie die Seite neu.",
   "co.voucherOff": "Gutschein entfernen",
   "sum.promotion": "Aktion",
   "quick.checkPayment": "Zahlung prüfen oder fortsetzen",

@@ -1414,6 +1414,7 @@
   "promotion.gauge.complete": "Complete the offer",
   "promotion.gauge.remove": "Remove one {name}",
   "co.offerGone": "An offer in your basket is no longer valid. Choose another day or remove the offer.",
+  "co.productGone": "A product in the basket is no longer offered by this shop, or not for this collection method. Remove it from the basket or refresh the page.",
   "co.voucherOff": "Remove voucher",
   "sum.promotion": "Promotion",
   "quick.checkPayment": "Check or resume payment",

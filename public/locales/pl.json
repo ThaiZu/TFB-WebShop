@@ -1414,6 +1414,7 @@
   "promotion.gauge.complete": "Uzupełnij ofertę",
   "promotion.gauge.remove": "Usuń jedną sztukę: {name}",
   "co.offerGone": "Oferta z koszyka nie jest już ważna. Wybierz inny dzień lub usuń ją z koszyka.",
+  "co.productGone": "Tego produktu z koszyka sklep już nie oferuje albo nie w tym sposobie odbioru. Usuń go z koszyka lub odśwież stronę.",
   "co.voucherOff": "Usuń voucher",
   "sum.promotion": "Promocja",
   "quick.checkPayment": "Sprawdź lub wznów płatność",
