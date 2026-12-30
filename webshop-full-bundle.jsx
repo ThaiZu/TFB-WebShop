@@ -5339,13 +5339,14 @@ function CheckoutStep1({ mode, shop, user, office, tour, contact, setContact, di
               onChange={event => setContact({...contact, phonePrefix:event.target.value})} label={t('form.phonePrefix')}/>
             <input id="quick-phone" type="tel" value={contact.phone} disabled={disabled} required maxLength={32}
               autoComplete="tel-national" placeholder="470 00 00 02"
-              aria-invalid={phoneError} aria-describedby={phoneError ? 'quick-phone-error' : undefined} onBlur={() => setPhoneLeft(true)}
+              aria-invalid={phoneError} aria-describedby={phoneError ? 'quick-phone-error quick-phone-hint' : 'quick-phone-hint'} onBlur={() => setPhoneLeft(true)}
               onChange={event => setContact({...contact, ...splitPhoneInput(event.target.value, contact.phonePrefix)})}/>
           </span>
           {phoneError && <p id="quick-phone-error" className="ws-form__err" role="alert">{t(contact.phonePrefix === '+32' ? 'phone.shortBelgium' : 'phone.short')}</p>}
+          <p id="quick-phone-hint" className="ws-form__hint">{t('quick.notice')}</p>
         </div>
       </div>
-      <p className="ws-co-step__lede">{t('quick.notice')} <PolicyLinks/></p>
+      <PolicyLinks short/>
     </div>
   );
 }
