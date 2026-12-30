@@ -1399,6 +1399,7 @@
   "confirmation.emailField": "E-mail (opcjonalnie)",
   "confirmation.emailPlaceholder": "nazwa@przyklad.pl",
   "confirmation.emailPrivacy": "Użyjemy adresu tylko do tej wysyłki. Nie zapiszemy go na Twoim koncie.",
+  "confirmation.emailUnknown": "Nie udało się potwierdzić wysyłki. Sprawdź skrzynkę przed ponowną próbą.",
   "confirmation.emailUnavailable": "Wysyłka tego potwierdzenia nie jest już dostępna.",
   "confirmation.emailSend": "Wyślij",
   "cart.day.offer": "Usunięto też ofertę, do której należał.",

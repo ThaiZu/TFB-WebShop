@@ -6,12 +6,13 @@ async function run(browser, width) {
   const { page, ref, url, add, openCart, cart, chooseSlot, submitContact, next, close } =
     await shop(browser, { width });
   const posts = [];
-  let allowed = true, status = 503;
+  let allowed = true, status = 503, override = {};
   try {
     await page.route('**/orders/' + ref, async route => route.fulfill({ json: {
       orderRef: ref, total: 10, status: 'new', mode: 'collect',
       slot: { label: '15:00 – 15:30', dateTime: '2026-12-22 15:00:00' },
       payment: { method: 'stripe', status: 'paid' }, canEmailConfirmation: allowed,
+      ...override,
     }}));
     await page.route('**/email-confirmation', async route => {
       const request = route.request();
@@ -38,6 +39,12 @@ async function run(browser, width) {
     await button.click();
     await box.getByRole('alert').waitFor();
     assert.equal(posts.length, 0);
+    for (const invalid of ['a..b@example.test','a@b..test']) {
+      await input.fill(invalid);
+      await input.press('Enter');
+      await box.getByRole('alert').waitFor();
+      assert.equal(posts.length, 0);
+    }
     const email = 'visitor@example.test';
     await input.fill(email);
     await button.evaluate(b => {b.click(); b.click();});
@@ -68,6 +75,22 @@ async function run(browser, width) {
     await page.goto(url + '&stripe=return&orderRef=' + ref);
     await page.locator('.ws-order-result--paid').waitFor();
     assert.equal(await box.count(),0);
+    allowed = true;
+    for (override of [{orderRef:'WEB-2-20261224-FF0001'}, {payment:{method:'stripe',status:'pending'}}, {total:999}]) {
+      await page.goto(url + '&stripe=return&orderRef=' + ref);
+      const error = page.locator('.ws-stripe-status [role="alert"]');
+      await error.waitFor();
+      assert.ok((await error.innerText()).includes(ref));
+      assert.equal(await box.count(),0);
+      assert.equal(await page.locator('.ws-order-summary').count(),0);
+    }
+    for (const [state, label] of [['cancelled','Annulée'],['unpicked','Non retirée'],['picked_up','Terminée']]) {
+      override = { status: state };
+      await page.goto(url + '&stripe=return&orderRef=' + ref);
+      await page.locator('.ws-order-result').getByText(label,{exact:true}).waitFor();
+      assert.equal(await box.count(),0);
+      assert.equal(await page.locator('.ws-order-result--paid').count(),0);
+    }
     console.log('PASS guest confirmation',width);
   } finally { await close(); }
 }

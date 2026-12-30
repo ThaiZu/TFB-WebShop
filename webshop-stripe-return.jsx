@@ -1,5 +1,5 @@
 import { analyticsPurchase } from './webshop-analytics.js';
-import { OrderSummary, RecoverPoints } from './webshop-order-confirmation.jsx';
+import { ClosedGuestOrder, closedGuestStatus, OrderSummary, RecoverPoints } from './webshop-order-confirmation.jsx';
 import { GuestEmail } from './webshop-guest-email.jsx';
 import { useEffect, useState } from 'react';
 import { StripeEmbeddedPayment } from './webshop-stripe-embedded.jsx';
@@ -87,30 +87,42 @@ export function StripePaymentStatus({ orderRef, onUpdated, shop, onRecover, show
       try {
         const status = await window.WSOrders.paymentStatus(orderRef);
         const result = await window.WSOrders.get(orderRef);
-        if (!result) throw new Error('Order unavailable');
+        if (!result || result.orderRef !== orderRef || (status.orderRef != null && status.orderRef !== orderRef)) {
+          throw new Error('Order unavailable');
+        }
+        // A quick order is paid in full via Stripe. Never show a success
+        // or offer a second payment when the two responses disagree.
+        const closed = closedGuestStatus(result);
+        if (!closed && window.WSOrders.isGuestOrder(orderRef) && status.status === 'paid' &&
+            (result.payment?.status !== 'paid' || (Number.isSafeInteger(status.amountMinor) &&
+              result.total != null && Math.round(Number(result.total) * 100) !== status.amountMinor))) {
+          throw new Error('Inconsistent guest payment');
+        }
         if (!alive) return;
         setPayment(status); setOrder(result); setBusy(false);
         onUpdated?.(result);
-        if (status.status === 'paid') analyticsPurchase({ ...result, payment: { method: 'stripe', status: 'paid' } },
+        if (!closed && status.status === 'paid') analyticsPurchase({ ...result, payment: { method: 'stripe', status: 'paid' } },
           Number.isSafeInteger(status.amountMinor) ? status.amountMinor / 100 : undefined);
         try {
           sessionStorage.setItem('ws.lastPay', orderRef);
-          if ((status.status === 'paid' || result.payment?.status === 'paid' || result.status === 'cancelled') && JSON.parse(sessionStorage.getItem('ws.pendingPay') || 'null')?.orderRef === orderRef) sessionStorage.removeItem('ws.pendingPay');
+          if ((closed || status.status === 'paid' || result.payment?.status === 'paid' || result.status === 'cancelled') && JSON.parse(sessionStorage.getItem('ws.pendingPay') || 'null')?.orderRef === orderRef) sessionStorage.removeItem('ws.pendingPay');
         } catch (_) {}
-        if (result.payment?.status !== 'paid' && ['pending', 'processing'].includes(status.status) && ++count < 5) timer = setTimeout(check, 2500);
-      } catch (_) { if (alive) { setError(true); setBusy(false); } }
+        if (!closed && result.payment?.status !== 'paid' && ['pending', 'processing'].includes(status.status) && ++count < 5) timer = setTimeout(check, 2500);
+      } catch (_) { if (alive) { setOrder(null); setPayment(null); setError(true); setBusy(false); } }
     };
     check();
     return () => { alive = false; clearTimeout(timer); };
   }, [orderRef, revision]);
+  const closed = closedGuestStatus(order);
+  if (closed) return <ClosedGuestOrder status={closed} orderRef={orderRef}/>;
   const status = order?.payment?.status === 'paid' ? 'paid' : payment?.status;
   return <div className="ws-stripe-status">
     {busy && <p role="status">{t('stripe.checking')}</p>}
-    {error && <p role="alert">{t('stripe.statusUnknown')}</p>}
+    {error && <p role="alert">{t('stripe.statusUnknown')} {t('confirmation.reference')} <strong>{orderRef}</strong></p>}
     {!error && !busy && status && <div className={'ws-order-result' + (status === 'paid' ? ' ws-order-result--paid' : '')} role="status"><span className="ws-order-result__icon" aria-hidden="true">{status === 'paid' ? '✓' : '…'}</span><div>{status === 'paid' && <strong>{t('confirmation.thanks')}</strong>}<p>{t(status === 'paid' && window.WSOrders.isGuestOrder(orderRef) ? 'quick.paid' : 'stripe.status.' + status)}</p></div></div>}
     {showSummary && order && <OrderSummary order={order} shop={shop} total={Number.isFinite(payment?.amountMinor) ? payment.amountMinor / 100 : order.total}/>}
-    {!busy && !error && status === 'paid' && order?.canEmailConfirmation === true && window.WSOrders.isGuestOrder(orderRef)
-      && <GuestEmail key={orderRef} orderRef={orderRef}/>}
+    {!busy && !error && status === 'paid'
+      && <GuestEmail key={orderRef} orderRef={orderRef} order={order}/>}
     {onRecover && !busy && !error && status === 'paid' && window.WSOrders.isGuestOrder(orderRef)
       && <RecoverPoints onClick={onRecover}/>}
     <div className="ws-payment-actions">

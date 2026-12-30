@@ -1399,6 +1399,7 @@
   "confirmation.emailField": "Email (optional)",
   "confirmation.emailPlaceholder": "name@example.be",
   "confirmation.emailPrivacy": "We’ll use this address only for this message. We won’t add it to your account.",
+  "confirmation.emailUnknown": "We couldn’t confirm delivery. Check your inbox before trying again.",
   "confirmation.emailUnavailable": "This email can no longer be sent.",
   "confirmation.emailSend": "Send",
   "cart.day.offer": "The offer it was part of has also been removed.",

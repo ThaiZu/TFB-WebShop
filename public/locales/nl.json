@@ -1399,6 +1399,7 @@
   "confirmation.emailField": "E-mail (optioneel)",
   "confirmation.emailPlaceholder": "naam@voorbeeld.be",
   "confirmation.emailPrivacy": "We gebruiken dit adres alleen voor dit bericht en voegen het niet toe aan je account.",
+  "confirmation.emailUnknown": "We konden de verzending niet bevestigen. Controleer je inbox voordat je het opnieuw probeert.",
   "confirmation.emailUnavailable": "Deze e-mail kan niet meer worden verstuurd.",
   "confirmation.emailSend": "Versturen",
   "cart.day.offer": "De aanbieding waar het bij hoorde is ook verwijderd.",

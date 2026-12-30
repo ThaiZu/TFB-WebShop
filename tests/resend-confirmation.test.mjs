@@ -55,8 +55,10 @@ test('guest destination stays in the POST body and is never submitted with an ac
    body:'{"email":"guest@example.test"}'}});
  status=429; assert.deepEqual(plain(await send()),{ok:false,retryAfter:35});
  status=409; assert.deepEqual(plain(await send()),{ok:false,unavailable:true});
+ status=403; assert.deepEqual(plain(await send()),{ok:false,unavailable:true});
+ status=422; assert.deepEqual(plain(await send()),{ok:false,invalid:true});
  status=503; assert.equal((await send()).ok,false);
  signed=true; assert.equal((await send()).ok,false);
  signed=false;token=null;assert.equal((await send()).ok,false);
- assert.equal(calls.length,4);
+ assert.equal(calls.length,6);
 });

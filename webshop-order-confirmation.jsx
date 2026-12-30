@@ -1,3 +1,4 @@
+import { orderStatusName } from './webshop-order-status.js';
 import { orderOptionLabel } from './webshop-product-labels.js';
 import { trayLabel } from './webshop-composition.js';
 import { announceVoucherAwards, voucherAwardCount } from './webshop-voucher-notifications.js';
@@ -6,6 +7,20 @@ import { useEffect, useState, useRef } from 'react';
 import { readOrderLines } from './webshop-order-lines.js';
 import { GuestEmail } from './webshop-guest-email.jsx';
 import './webshop-order-confirmation.css';
+
+export function closedGuestStatus(order) {
+  if (!order || !window.WSOrders.isGuestOrder(order.orderRef)) return null;
+  const name = orderStatusName(order.status);
+  return ['completed', 'notCollected', 'cancelled'].includes(name) ? name : null;
+}
+
+export function ClosedGuestOrder({ status, orderRef }) {
+  const t = window.WSI18n.t;
+  return <div className="ws-order-result" role="status">
+    <strong>{t('acc.orders.status.' + status)}</strong>
+    <p>{t('confirmation.reference')} {orderRef}</p>
+  </div>;
+}
 
 export function RecoverPoints({onClick}) {
   const t = window.WSI18n.t;
@@ -73,10 +88,16 @@ export function OrderConfirmation({ orderRef, total, shop, onClose, onRecover })
   const dialog = useRef(null);
   useEffect(() => {
     let alive = true;
-    setError(false);
+    setOrder(null); setError(false);
     Promise.resolve().then(() => window.WSOrders.get(orderRef)).then(result => {
-      if (!result || (!window.WSOrders.isGuestOrder(orderRef) && !Array.isArray(result.items))) throw new Error('Order details unavailable');
-      if(alive){setOrder(result);analyticsPurchase(result, total);}
+      if (result?.orderRef !== orderRef || (!window.WSOrders.isGuestOrder(orderRef) && !Array.isArray(result.items))) throw new Error('Order details unavailable');
+      if (window.WSOrders.isGuestOrder(orderRef) && !closedGuestStatus(result) && result.payment?.status !== 'paid') {
+        throw new Error('Unconfirmed payment');
+      }
+      if (alive) {
+        setOrder(result);
+        if (!closedGuestStatus(result)) analyticsPurchase(result, total);
+      }
     }).catch(() => {if(alive)setError(true);});
     return () => {alive=false;};
   },[orderRef,revision]);
@@ -94,14 +115,18 @@ export function OrderConfirmation({ orderRef, total, shop, onClose, onRecover })
     if(event.shiftKey && (document.activeElement === first || document.activeElement === dialog.current)){event.preventDefault();last?.focus();}
     else if(!event.shiftKey && document.activeElement === last){event.preventDefault();first?.focus();}
   };
+  const closed = closedGuestStatus(order);
+  const guest = window.WSOrders.isGuestOrder(orderRef);
   return <div className="ws-office-overlay"><section ref={dialog} tabIndex={-1} onKeyDown={onKeyDown} className="ws-office-modal ws-order-confirmation" role="dialog" aria-modal="true" aria-labelledby="ws-order-confirmation-title">
-    <div className="ws-office-heading"><h2 id="ws-order-confirmation-title">{t('order.confirmed')}</h2><button type="button" aria-label={t('common.close2')} onClick={onClose}>×</button></div>
-    <div className="ws-order-result ws-order-result--paid" role="status"><span className="ws-order-result__icon" aria-hidden="true">✓</span><div><strong>{t('confirmation.thanks')}</strong><p>{t(window.WSOrders.isGuestOrder(orderRef) ? 'quick.paid' : 'confirmation.saved')}</p></div></div>
+    <div className="ws-office-heading"><h2 id="ws-order-confirmation-title">{t(guest && (!order || closed) ? 'acc.orders.status' : 'order.confirmed')}</h2><button type="button" aria-label={t('common.close2')} onClick={onClose}>×</button></div>
+    {closed ? <ClosedGuestOrder status={closed} orderRef={orderRef}/> : <>
+    {(!guest || order) && <div className="ws-order-result ws-order-result--paid" role="status"><span className="ws-order-result__icon" aria-hidden="true">✓</span><div><strong>{t('confirmation.thanks')}</strong><p>{t(guest ? 'quick.paid' : 'confirmation.saved')}</p></div></div>}
     {order ? <OrderSummary order={order} total={total} shop={shop}/> : error
-      ? <div role="alert"><p>{t('acc.orders.detailError')}</p><button className="ws-linkbtn" onClick={()=>setRevision(value=>value+1)}>{t('stock.refresh')}</button></div>
+      ? <div role="alert"><p>{t('acc.orders.detailError')} {orderRef}</p><button className="ws-linkbtn" onClick={()=>setRevision(value=>value+1)}>{t('stock.refresh')}</button></div>
       : <p role="status">{t('common.loading2')}</p>}
-    {order?.canEmailConfirmation === true && window.WSOrders.isGuestOrder(orderRef) && <GuestEmail key={orderRef} orderRef={orderRef}/>}
-    {onRecover && window.WSOrders.isGuestOrder(orderRef) && <RecoverPoints onClick={() => {onClose(); onRecover(orderRef);}}/>}
+    <GuestEmail key={orderRef} orderRef={orderRef} order={order}/>
+    {onRecover && guest && order && <RecoverPoints onClick={() => {onClose(); onRecover(orderRef);}}/>}
+    </>}
     <footer className="ws-order-confirmation__footer"><button type="button" className="ws-cta" onClick={onClose}>{t('confirmation.continue')}</button></footer>
   </section></div>;
 }

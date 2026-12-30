@@ -289,7 +289,8 @@
           const delay = Number(result?.retryAfter);
           return { ok: false, retryAfter: Number.isSafeInteger(delay) && delay > 0 ? delay : 60 };
         }
-        if (response.status === 409) return { ok: false, unavailable: true };
+        if (response.status === 422) return { ok: false, invalid: true };
+        if ([403, 409].includes(response.status)) return { ok: false, unavailable: true };
         return { ok: response.status === 200 && result?.ok === true };
       } catch (_) { return { ok: false }; }
     },

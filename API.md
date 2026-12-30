@@ -954,7 +954,7 @@ Any other response is shown to the customer as a failed send.
 
 After Stripe payment, show the optional form only if the guest order GET returns
 `canEmailConfirmation: true`. Send `X-Webshop-Order-Token` for that specific order.
-Omit cookies and Authorization. Use JSON with exactly one field.
+Omit cookies and Authorization. Use a single JSON object with exactly one email field, up to 4096 bytes in total.
 
 ```json
 { "email": "client@example.com" }
@@ -969,8 +969,16 @@ delivery. Keep it out of storage, analytics, URLs and logs.
   address remains independent.
 - HTTP 429 includes `retryAfter` in seconds. Show a countdown without automatic retries.
 - HTTP 409 means the action is unavailable. Clear the address on success or unavailability.
-- HTTP 403, 422 and 503 indicate access, input and delivery errors respectively.
+- HTTP 403 hides the form. HTTP 422 prompts the customer to correct the address.
+  On HTTP 503 or a lost response, ask the customer to check the inbox before retrying.
   Never expose internal errors or any saved account details.
+
+Only show the form for the requested reference with a paid, open guest order.
+On return from Stripe, check the reference and the amount in cents before showing a paid result.
+A completed preparation is ready for pickup. Cancelled, collected or uncollected orders
+only show the final status and reference. For offline regression testing, build with
+`SITE_BASE=/ VITE_API_BASE_URL=https://api.example.invalid/api/v1 npm run build` and run
+`FIDELITY_BUILD=dist node tests/ui-guest-confirmation.cjs` with Playwright and Chromium.
 
 ---
 
