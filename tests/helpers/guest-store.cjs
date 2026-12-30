@@ -48,6 +48,7 @@ async function shop(browser, {width,lang='fr',enabled=true,recommend=false,lost=
       });
       const gross=items.reduce((sum,line)=>sum+line.total_gross_value_after_discount,0);
       json={items, shopping_context:body.shopping_context, billing:{mode:'person'},
+        applied_promotions:promotion && body.selected_automatic_promotion_id===56 ? [{id_promotion:56}] : [],
         totals:{gross_before_discount:gross,gross_after_discount:gross,discount:0},promotion_suggestions:promotion ? [{
           id_promotion:56,name:'Cola + Brioche',promotion_type:'BUY_X_GET_Y',is_available:true,
           promotion_total_gross_after_discount:'2.00',trigger:{quantity:1,product_ids:[12]},reward:{type:'FREE',quantity:1},

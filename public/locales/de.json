@@ -1017,6 +1017,7 @@
   "stripe.status.pending": "Wir warten auf die Zahlungsbestätigung. Ihre Bestellung wurde gespeichert. Bezahlen Sie nicht erneut.",
   "stripe.status.processing": "Stripe verarbeitet die Zahlung. Bezahlen Sie nicht erneut. Prüfen Sie den Status in Kürze noch einmal.",
   "stripe.status.unpaid": "Stripe hat die Zahlung dieser Sitzung nicht bestätigt. Sie können den bestehenden Zahlungsvorgang fortsetzen. Ihre Bestellung wird erst bestätigt, wenn die Zahlung erfasst ist.",
+  "stripe.status.failed": "Die Zahlung ist fehlgeschlagen. Sie können es für diese Bestellung erneut versuchen.",
   "stripe.status.expired": "Die Zahlungssitzung ist ohne bestätigte Zahlung abgelaufen. Sie können die Zahlung für diese Bestellung fortsetzen. Ihre Bestellung wird erst bestätigt, wenn die Zahlung erfasst ist.",
   "stripe.status.not_started": "Die Zahlung für diese Bestellung wurde noch nicht gestartet. Ihre Bestellung wird erst bestätigt, wenn die Zahlung erfasst ist.",
   "stripe.orderBlocked": "Ihre Bestellung kann erst ausgeführt werden, wenn die Onlinezahlung bestätigt ist.",

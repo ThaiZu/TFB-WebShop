@@ -84,6 +84,20 @@ async function run(browser, width) {
       assert.equal(await box.count(),0);
       assert.equal(await page.locator('.ws-order-summary').count(),0);
     }
+    // A conflict alone cannot clear a pending order or unlock a new payment.
+    await page.route('**/stripe-status', route => route.fulfill({status:409,json:{error:'WEBSHOP_STRIPE_ORDER_MISMATCH'}}));
+    await page.evaluate(ref=>sessionStorage.setItem('ws.pendingPay',JSON.stringify({orderRef:ref})),ref);
+    override = { status:'new' };
+    await page.goto(url + '&stripe=return&orderRef=' + ref);
+    await page.locator('.ws-stripe-status [role="alert"]').waitFor();
+    assert.equal(await page.locator('.ws-payment-retry,.ws-guest-email').count(),0);
+    assert.ok(await page.evaluate(()=>sessionStorage.getItem('ws.pendingPay')));
+    override = { status:'cancelled' };
+    await page.goto(url + '&stripe=return&orderRef=' + ref);
+    await page.locator('.ws-order-result').getByText('Annulée',{exact:true}).waitFor();
+    assert.equal(await page.locator('.ws-payment-retry,.ws-guest-email').count(),0);
+    assert.equal(await page.evaluate(()=>sessionStorage.getItem('ws.pendingPay')),null);
+    await page.unroute('**/stripe-status');
     for (const [state, label] of [['cancelled','Annulée'],['unpicked','Non retirée'],['picked_up','Terminée']]) {
       override = { status: state };
       await page.goto(url + '&stripe=return&orderRef=' + ref);

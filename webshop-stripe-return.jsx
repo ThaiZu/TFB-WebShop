@@ -6,11 +6,21 @@ import { StripeEmbeddedPayment } from './webshop-stripe-embedded.jsx';
 
 const validReference = value => /^WEB-\d+-\d{8}-[A-F0-9]{6}$/.test(value || '') ? value : '';
 
-function pendingGuestOrder() {
+const retryable = ['unpaid', 'expired', 'not_started', 'failed'];
+
+async function readPayment(orderRef) {
+  let status;
   try {
-    const ref = validReference(JSON.parse(sessionStorage.getItem('ws.pendingPay'))?.orderRef);
-    return ref && window.WSOrders.isGuestOrder(ref) ? ref : '';
-  } catch { return ''; }
+    status = await window.WSOrders.paymentStatus(orderRef);
+  } catch (error) {
+    // Stripe also returns 409 for other conflicts. Only the authenticated
+    // order read can confirm cancellation. Keep unknown payments resumable.
+    if (error.httpStatus !== 409 || !window.WSOrders.isGuestOrder(orderRef)) throw error;
+    const result = await window.WSOrders.get(orderRef);
+    if (result?.orderRef !== orderRef || closedGuestStatus(result) !== 'cancelled') throw error;
+    return { status: { status: 'cancelled', orderRef }, result };
+  }
+  return { status, result: await window.WSOrders.get(orderRef) };
 }
 
 export function StripeReturnDialog({shops = [], onRecover, signedIn}) {
@@ -56,14 +66,14 @@ export function StripeReturnDialog({shops = [], onRecover, signedIn}) {
     window.history.replaceState(window.history.state, '', url.pathname + url.search + url.hash);
   };
   if (!reference) {
-    const pending = !signedIn && pendingGuestOrder();
-    if (!pending) return null;
+    const pending = signedIn ? [] : window.WSOrders.pendingGuestOrders();
+    if (!pending.length) return null;
     // A user action opens status reconciliation only. Retrying payment is a
     // separate action, available once Stripe confirms the order is unpaid.
     return <aside className="ws-resume-payment">
-      <button type="button" onClick={() => {
-        if (pendingGuestOrder() === pending) setReference(pending);
-      }}>{t('quick.pendingPayment')}</button>
+      {pending.map(ref => <button key={ref} type="button" onClick={() => {
+        if (window.WSOrders.pendingGuestOrders().includes(ref)) setReference(ref);
+      }}>{t('quick.pendingPayment')}{pending.length > 1 && <span> · {ref}</span>}</button>)}
     </aside>;
   }
   const shop = shops.find(item => Number(item.id) === Number(reference.split('-')[1]));
@@ -85,8 +95,7 @@ export function StripePaymentStatus({ orderRef, onUpdated, shop, onRecover, show
     setBusy(true); setError(false);
     const check = async () => {
       try {
-        const status = await window.WSOrders.paymentStatus(orderRef);
-        const result = await window.WSOrders.get(orderRef);
+        const {status, result} = await readPayment(orderRef);
         if (!result || result.orderRef !== orderRef || (status.orderRef != null && status.orderRef !== orderRef)) {
           throw new Error('Order unavailable');
         }
@@ -103,10 +112,10 @@ export function StripePaymentStatus({ orderRef, onUpdated, shop, onRecover, show
         onUpdated?.(result);
         if (!closed && status.status === 'paid') analyticsPurchase({ ...result, payment: { method: 'stripe', status: 'paid' } },
           Number.isSafeInteger(status.amountMinor) ? status.amountMinor / 100 : undefined);
-        try {
-          sessionStorage.setItem('ws.lastPay', orderRef);
-          if ((closed || status.status === 'paid' || result.payment?.status === 'paid' || result.status === 'cancelled') && JSON.parse(sessionStorage.getItem('ws.pendingPay') || 'null')?.orderRef === orderRef) sessionStorage.removeItem('ws.pendingPay');
-        } catch (_) {}
+        try { sessionStorage.setItem('ws.lastPay', orderRef); } catch (_) {}
+        if (closed || status.status === 'paid' || result.payment?.status === 'paid' || result.status === 'cancelled') {
+          window.WSOrders.finishPayment(orderRef);
+        }
         if (!closed && result.payment?.status !== 'paid' && ['pending', 'processing'].includes(status.status) && ++count < 5) timer = setTimeout(check, 2500);
       } catch (_) { if (alive) { setOrder(null); setPayment(null); setError(true); setBusy(false); } }
     };
@@ -126,7 +135,7 @@ export function StripePaymentStatus({ orderRef, onUpdated, shop, onRecover, show
     {onRecover && !busy && !error && status === 'paid' && window.WSOrders.isGuestOrder(orderRef)
       && <RecoverPoints onClick={onRecover}/>}
     <div className="ws-payment-actions">
-      {!busy && !error && order?.status !== 'cancelled' && ['unpaid', 'expired', 'not_started'].includes(status) && <StripeRetryButton orderRef={orderRef} onUpdated={() => setRevision(value => value + 1)}/>}
+      {!busy && !error && order?.status !== 'cancelled' && retryable.includes(status) && <StripeRetryButton orderRef={orderRef} onUpdated={() => setRevision(value => value + 1)}/>}
       <button type="button" className="ws-cta ws-payment-refresh" disabled={busy} onClick={() => setRevision(value => value + 1)}>{t('stock.refresh')}</button>
     </div>
   </div>;
@@ -142,7 +151,7 @@ export function StripeRetryButton({ orderRef, onUpdated, verifyFirst = false }) 
     try {
       if (verifyFirst) {
         const checked = await window.WSOrders.paymentStatus(orderRef);
-        if (!['unpaid', 'expired', 'not_started'].includes(checked.status)) {
+        if (!retryable.includes(checked.status)) {
           setMessage(t('stripe.status.' + checked.status)); setBusy(false); onUpdated?.(); return;
         }
       }

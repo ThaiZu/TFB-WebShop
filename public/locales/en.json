@@ -1017,6 +1017,7 @@
   "stripe.status.pending": "We’re waiting for payment confirmation. Your order has been saved. Don’t pay again.",
   "stripe.status.processing": "Stripe is processing your payment. Don’t pay again. Check the status in a moment.",
   "stripe.status.unpaid": "Stripe hasn’t confirmed payment for this session. You can resume your existing payment. We’ll confirm your order once we’ve recorded your payment.",
+  "stripe.status.failed": "Payment failed. You can try again for this order.",
   "stripe.status.expired": "The payment session expired without payment confirmation. You can resume payment for this order. We’ll confirm your order once we’ve recorded your payment.",
   "stripe.status.not_started": "Payment for this order hasn’t started yet. We’ll confirm your order once we’ve recorded your payment.",
   "stripe.orderBlocked": "We can’t fulfil your order until your online payment is confirmed.",

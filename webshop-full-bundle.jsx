@@ -6455,10 +6455,7 @@ function ShopFrame({ variant }) {
   function handlePlaced(payload) {
     if (payload.recoveryPhone) setRecovery({orderRef:payload.orderRef, phone:payload.recoveryPhone});
     if (payload.paymentPending !== true && payload.paymentType === 'stripe') {
-      try {
-        if (JSON.parse(sessionStorage.getItem('ws.pendingPay') || 'null')?.orderRef === payload.orderRef)
-          sessionStorage.removeItem('ws.pendingPay');
-      } catch (_) {}
+      window.WSOrders.finishPayment(payload.orderRef);
     }
     setCheckoutOpen(false);
     if (payload.paymentPending) {

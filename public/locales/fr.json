@@ -1017,6 +1017,7 @@
   "stripe.status.pending": "Nous attendons la confirmation du paiement. La commande est enregistrée. Ne payez pas à nouveau.",
   "stripe.status.processing": "Stripe traite le paiement. Ne payez pas à nouveau. Vérifiez le statut dans quelques instants.",
   "stripe.status.unpaid": "Stripe n’a pas confirmé le paiement de cette session. Vous pouvez reprendre le paiement existant. La commande ne sera confirmée qu’après l’enregistrement du paiement.",
+  "stripe.status.failed": "Le paiement a échoué. Vous pouvez réessayer pour cette commande.",
   "stripe.status.expired": "La session de paiement a expiré sans paiement confirmé. Vous pouvez reprendre le paiement de cette commande. La commande ne sera confirmée qu’après l’enregistrement du paiement.",
   "stripe.status.not_started": "Le paiement de cette commande n’a pas encore commencé. La commande ne sera confirmée qu’après l’enregistrement du paiement.",
   "stripe.orderBlocked": "La commande ne peut pas être exécutée tant que le paiement en ligne n’est pas confirmé.",

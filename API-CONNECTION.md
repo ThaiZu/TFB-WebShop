@@ -131,3 +131,11 @@ WebShopu. Test: zalogować się, zamknąć kartę, ponownie otworzyć stronę g�
 powinny wrócić konto i sklep. Po wylogowaniu ponowne otwarcie ma pozostać
 niezalogowane. Pozostali klienci API zachowują dotychczasowy kontrakt tokenów.
 Szczegóły i ograniczenia testów: `docs/browser-storage.md`.
+
+## Powrót gościa z płatności Stripe
+
+W tej samej karcie można mieć kilka oczekujących zamówień. Wpis `ws.pendingPay` w sessionStorage zawiera ostatni `orderRef` oraz tablicę starszych referencji `previous`. Starszy wpis z samym `orderRef` nadal działa. Każde wznowienie wymaga tokena tego zamówienia. Wylogowanie usuwa całą listę i tokeny.
+
+Przycisk wznowienia otwiera sprawdzenie statusu. Wyłącznie osobne działanie klienta może ponowić checkout. Odpowiedź `failed` z POST `/webshop/orders/{ref}/stripe-status` wymaga zgodnej referencji, dodatniej kwoty w centach i waluty EUR. Statusy `processing` i `pending` oraz brak jednoznacznej odpowiedzi blokują ponowienie. Po HTTP 409 sprawdzamy anulowanie przez autoryzowany GET zamówienia. Potwierdzone anulowanie i rozliczenie usuwają z listy tylko tę referencję.
+
+Testy `tests/ui-guest-payment-recovery.cjs` i `tests/ui-guest-confirmation.cjs` używają lokalnego buildu wskazanego przez FIDELITY_BUILD, przygotowanego z SITE_BASE=/ i VITE_API_BASE_URL=https://api.example.invalid/api/v1. Odpowiedzi operatora i API są symulowane.

@@ -1017,6 +1017,7 @@
   "stripe.status.pending": "Oczekujemy na potwierdzenie płatności. Zamówienie jest zapisane. Nie płać ponownie.",
   "stripe.status.processing": "Stripe przetwarza płatność. Nie płać ponownie. Sprawdź status za chwilę.",
   "stripe.status.unpaid": "Stripe nie potwierdził zapłaty w tej sesji. Możesz wrócić do istniejącej płatności. Zamówienie zostanie potwierdzone dopiero po zarejestrowaniu płatności.",
+  "stripe.status.failed": "Płatność nie powiodła się. Możesz ponowić ją dla tego zamówienia.",
   "stripe.status.expired": "Sesja płatności wygasła bez potwierdzonej zapłaty. Możesz wznowić płatność tego zamówienia. Zamówienie zostanie potwierdzone dopiero po zarejestrowaniu płatności.",
   "stripe.status.not_started": "Płatność tego zamówienia nie została jeszcze rozpoczęta. Zamówienie zostanie potwierdzone dopiero po zarejestrowaniu płatności.",
   "stripe.orderBlocked": "Zamówienie nie może zostać zrealizowane do czasu potwierdzenia płatności internetowej.",

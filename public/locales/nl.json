@@ -1017,6 +1017,7 @@
   "stripe.status.pending": "We wachten op de betaalbevestiging. De bestelling is opgeslagen. Betaal niet opnieuw.",
   "stripe.status.processing": "Stripe verwerkt de betaling. Betaal niet opnieuw. Controleer de status over enkele ogenblikken.",
   "stripe.status.unpaid": "Stripe heeft de betaling van deze sessie niet bevestigd. U kunt de bestaande betaling hervatten. De bestelling wordt pas bevestigd nadat de betaling is geregistreerd.",
+  "stripe.status.failed": "De betaling is mislukt. Je kunt opnieuw betalen voor deze bestelling.",
   "stripe.status.expired": "De betaalsessie is verlopen zonder bevestigde betaling. U kunt de betaling van deze bestelling hervatten. De bestelling wordt pas bevestigd nadat de betaling is geregistreerd.",
   "stripe.status.not_started": "De betaling van deze bestelling is nog niet gestart. De bestelling wordt pas bevestigd nadat de betaling is geregistreerd.",
   "stripe.orderBlocked": "De bestelling kan niet worden uitgevoerd zolang de online betaling niet is bevestigd.",
