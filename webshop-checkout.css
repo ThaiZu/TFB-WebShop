@@ -114,7 +114,7 @@
 }
 .ws-modal__panel:has(.ws-pw-flow) .ws-modal__title { padding-inline-end:42px; overflow-wrap:anywhere; }
 .ws-configure-next { margin:0 0 12px; font:400 14px/1.45 var(--font-ui); color:var(--color-text); }
-.ws-resume-payment { flex-shrink:0; background:#fff; border-bottom:1px solid var(--color-border-tertiary); }
-.ws-resume-payment button { display:block; width:100%; min-height:40px; padding:0 18px; border:0; background:none;
+.ws-resume-payment { max-height:30vh; overflow-y:auto; flex-shrink:0; background:#fff; border-bottom:1px solid var(--color-border-tertiary); }
+.ws-resume-payment button { display:block; width:100%; min-height:44px; padding:0 18px; border:0; background:none;
   color:var(--color-text-muted); font:400 13px/1.4 var(--font-ui); text-align:center; text-decoration:underline; text-underline-offset:3px; cursor:pointer; }
 .ws-resume-payment button:focus-visible { outline:2px solid var(--color-primary); outline-offset:-2px; }

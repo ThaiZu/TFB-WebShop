@@ -18,7 +18,7 @@ function quote(body, state) {
   if (groups.some(line => !offers.find(o => o.id === line.promotion_id)?.ids.includes(line.id_product))) return null;
   const lines = body.products.map(line => ({...line, off:0, free:0}));
   const applied = [];
-  for (const offer of offers) {
+  for (const offer of state.offers ? offers : []) {
     const mine = lines.filter(line => !line.promotion_group && offer.ids.includes(line.id_product));
     const units = mine.flatMap(line => Array(line.quantity).fill(line)).sort((a, b) => prices[a.id_product] - prices[b.id_product]);
     const times = Math.floor(units.length / 5);
@@ -36,7 +36,7 @@ function quote(body, state) {
       items:[{id_product:o.ids[0],id_product_portion:null,product_name:'x',role:'trigger_and_reward',quantity:'5',trigger_quantity:'4',reward_quantity:'1'}],
       reward_options:o.ids.map(id => ({id_product:id,id_product_portion:null,quantity:'1',additional_cost_gross:'0.00'}))})) : []};
 }
-async function run(browser, width) {
+async function run(browser, width, expiry = false) {
   const context = await browser.newContext({viewport:{width,height:900},isMobile:width<600,hasTouch:width<600,serviceWorkers:'block'});
   const page = await context.newPage();
   const errors = [], sent = [], state = {offers:true};
@@ -54,7 +54,16 @@ async function run(browser, width) {
     else if (url.pathname.endsWith('/cart/quote')) {
       const body = route.request().postDataJSON(); sent.push(body);
       while (state.hold && body.products.some(line => String(line.line_key).startsWith('web-gauge-'))) await new Promise(ok => setTimeout(ok, 50));
+      if (state.previewGate && body.promotion_preview_line_key) await state.previewGate;
+      if (state.cartGate && !body.promotion_preview_line_key) await state.cartGate;
+      if ((state.previewUnavailable && body.promotion_preview_line_key) || (state.unavailable && !body.promotion_preview_line_key)) {
+        return route.fulfill({ status:503, json:{description:'SERVICE_UNAVAILABLE'} });
+      }
       data = quote(body, state);
+      if (expiry && data?.applied_promotions.length && body.promotion_preview_line_key) {
+        data.server_time = '2026-12-30T12:00:00Z';
+        data.next_recalculation_at = '2026-12-30T12:00:02Z';
+      }
       if (!data) return route.fulfill({status:422,json:{status:'error',description:'WEBSHOP_PROMOTION_GROUP_INCOMPLETE'}});
     }
     return route.fulfill({json:data});
@@ -74,6 +83,32 @@ async function run(browser, width) {
     // 2. The sheet: add, remove, complete.
     await card('Apricot').locator('.ws-card__name').click();
     await has('.pdm .ws-gauge__head span', '1/5');
+    if (expiry) {
+      // The cart is empty. The preview itself must schedule a refresh.
+      await page.locator('.pdm-qty__btn').last().click({clickCount:4});
+      await has('.pdm .pdm-cta__total', '27,60 €');
+      state.previewUnavailable = true;
+      await page.locator('.pdm-qty__btn').last().click();
+      const retry = page.locator('.pdm-foot [role=alert] button');
+      await retry.waitFor();
+      assert.equal(await page.locator('.pdm .ws-gauge').count(), 0);
+      await has('.pdm .pdm-cta__total', '41,40 €');
+      state.previewUnavailable = false;
+      await retry.click();
+      await has('.pdm .pdm-cta__total', '34,50 €');
+      await retry.waitFor({state:'detached'});
+      state.offers = false;
+      const refreshed = page.waitForResponse(response => {
+        const req = response.request();
+        return req.url().endsWith('/cart/quote') && req.postDataJSON()?.promotion_preview_line_key?.startsWith('web-promotion-preview-');
+      });
+      await page.locator('.pdm .ws-gauge').waitFor({state:'detached'});
+      await has('.pdm .pdm-cta__total', '41,40 €');
+      await page.waitForFunction(() => !document.querySelector('.pdm-promotion'));
+      assert.ok((await refreshed).ok());
+      assert.deepEqual(errors, []);
+      return;
+    }
     assert.doesNotMatch(await text(card('Apricot')), /offert/);
     assert.equal(await page.locator('.pdm-promotion').count(), 0, 'the old card is replaced');
     assert.equal(await page.locator('.pdm .ws-gauge__products li').count(), 2, 'the open product is not repeated');
@@ -94,8 +129,18 @@ async function run(browser, width) {
     assert.equal(await page.locator('.pdm .ws-gauge__gift.is-on').count(), 1);
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'no page overflow');
     await page.locator('.pdm .ws-gauge__products').evaluate(n => n.scrollIntoView({block:'center'}));
+    // Same count, different composition. No discount until the API prices this selection.
+    let release;
+    state.previewGate = new Promise(resolve => { release = resolve; });
+    try {
+      await tile('Cherry').locator('.ws-gauge__less').click();
+      await page.locator('.pdm-qty__btn').last().click();
+      assert.equal(await text(page.locator('.pdm .pdm-cta__total')), '33,90 €');
+      assert.doesNotMatch(await text(page.locator('.pdm .ws-gauge__head')), /−6,30/);
+    } finally { release(); }
+    await has('.pdm .pdm-cta__total', '27,60 €');
     // back to 3 products, then to the basket
-    await tile('Cherry').locator('.ws-gauge__less').click();
+    await page.locator('.pdm-qty__btn').first().click();
     await tile('Cherry').locator('.ws-gauge__less').click();
     await has('.pdm .ws-gauge__head span', '3/5');
     await page.locator('.pdm-cta').click();
@@ -106,7 +151,13 @@ async function run(browser, width) {
     assert.equal(await basket.locator('.ws-line').count(), 2);
     assert.ok(await basket.locator('.ws-gauge__products li',{hasText:'Cheese'}).locator('.ws-gauge__tile').isDisabled(), 'sold out in the basket');
     const add = name => basket.locator('.ws-gauge__products li',{hasText:name}).locator('.ws-gauge__tile').click();
+    state.unavailable = true;
     await add('Cherry');
+    await basket.locator('[role=alert]').waitFor();
+    assert.ok(await basket.locator('.ws-cta').isDisabled());
+    state.unavailable = false;
+    await basket.locator('[role=alert] button').click();
+    await has('.ws-basket .ws-basket__total-amount', '27,00 €');
     await has('.ws-basket .ws-gauge__head span', '4/5');
     assert.equal(await basket.locator('.ws-line').count(), 3);
     await add('Cherry');
@@ -118,6 +169,17 @@ async function run(browser, width) {
     await has('.ws-basket .ws-basket__total-amount', '27,00 €');
     const last = sent.at(-1);
     assert.ok(last.products.every(line => !line.promotion_group), 'ordinary lines: the API applies the offer');
+    // While repricing, a previous gift must not reduce the displayed paid quantity.
+    state.cartGate = new Promise(resolve => { release = resolve; });
+    try {
+      await basket.locator('.ws-line', {hasText:'Apricot'}).locator('.ws-line__stepper button').first().click();
+      await has('.ws-basket .ws-gauge__head span', '4/5');
+      assert.equal(await basket.locator('.ws-line--gift').count(), 0);
+      assert.equal(await text(basket.locator('.ws-line', {hasText:'Cherry'}).locator('.ws-line__stepper span')), '2');
+    } finally { release(); }
+    await has('.ws-basket .ws-basket__total-amount', '26,40 €');
+    await add('Apricot');
+    await has('.ws-basket .ws-line--gift .ws-line__price--free', 'Offert');
     // Two single cherries: the free one alone on its line reads « Offert ».
     await basket.locator('.ws-line',{hasText:'Cherry'}).getByRole('button',{name:'−'}).or(basket.locator('.ws-line',{hasText:'Cherry'}).locator('.ws-line__stepper button').first()).first().click();
     await has('.ws-basket .ws-gauge__head span', '4/5');
@@ -172,6 +234,6 @@ async function run(browser, width) {
 }
 (async () => {
   const browser = await chromium.launch({headless:true,args:['--no-sandbox']});
-  try { await Promise.all([390, 1440].map(width => run(browser, width))); console.log('PASS promotion gauge'); }
+  try { await run(browser, 1440, true); await Promise.all([390, 1440].map(width => run(browser, width))); console.log('PASS promotion gauge'); }
   finally { await browser.close(); }
 })().catch(error => { console.error(error); process.exitCode = 1; });

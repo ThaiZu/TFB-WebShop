@@ -97,3 +97,28 @@ test('account authorization takes precedence over a previous guest capability, e
  assert.equal((await api.cancel(ref)).ok,false);
  assert.equal(calls.length,0);
 });
+
+test('guest payment recovery retains multiple orders, accepts legacy data and clears only the resolved order',async()=>{
+ const a='WEB-2-20261222-000001', b='WEB-2-20261222-ABCDEF';
+ const storage=new Map([['ws.pendingPay',JSON.stringify({orderRef:a})],['ws.order.token.'+a,'A']]);
+ const sessionStorage={getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)};
+ let signed=false;
+ const window={WSAuth:{authHeaders:()=>signed?{Authorization:'Bearer signed'}:{}}};
+ const fetch=async()=>({ok:true,json:async()=>({orderRef:b,paymentType:'stripe',guestAccessToken:'B'})});
+ vm.runInNewContext(source,{window,URL,console,sessionStorage,fetch});
+ const api=window.WSOrders;
+ api.endpoint='https://api.test/webshop/orders';
+ const submit=()=>api.place({shopId:2,requestKey:'req',mode:'collect',payment:{method:'stripe'}},
+   {shopId:2,requestKey:'req',expiresAt:Date.now()+5000,token:'temp'});
+ await submit();await submit();
+ assert.deepEqual([...api.pendingGuestOrders()],[b,a]);
+ signed=true;assert.equal(api.pendingGuestOrders().length,0);signed=false;
+ api.finishPayment(b);
+ assert.deepEqual([...api.pendingGuestOrders()],[a]);
+ assert.equal(JSON.parse(storage.get('ws.pendingPay')).orderRef,a);
+ api.finishPayment(a);assert.equal(storage.has('ws.pendingPay'),false);
+});
+test('failed payment can be retried after server verification',async()=>{
+ const {api}=setup({status:'failed',orderRef:'WEB-2-20261222-ABCDEF',amountMinor:1000,currency:'eur'});
+ assert.equal((await api.paymentStatus('WEB-2-20261222-ABCDEF')).status,'failed');
+});

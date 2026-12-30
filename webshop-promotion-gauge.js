@@ -16,10 +16,19 @@ function offeredShare(item) {
   return type === 'WHOLE' ? 1 : portionFactors[portionTypes[type]?.[0]] || 0;
 }
 
+// Public suggestions may omit scope metadata. Never advertise an explicitly restricted
+// offer as automatic. Voucher redemption and upcoming offers have their own flows.
+export function automaticWebOffers(suggestions) {
+  return (Array.isArray(suggestions) ? suggestions : []).filter(item => item
+    && (item.activation_mode ?? 'AUTOMATIC') === 'AUTOMATIC'
+    && ['BOTH', 'WEB_SHOP'].includes(item.sales_channel_scope ?? 'BOTH')
+    && (item.status ?? 'ACTIVE') === 'ACTIVE' && item.is_active_now !== false);
+}
+
 // Offers the gauge can explain: a number of items, then the reward straight away.
 // Everything else (sets, vouchers, minimum amounts) keeps its card.
 export function gaugeCandidates(suggestions) {
-  return (Array.isArray(suggestions) ? suggestions : []).flatMap(item => {
+  return automaticWebOffers(suggestions).flatMap(item => {
     const share = item.trigger?.quantity_unit === 'ITEM' ? null : offeredShare(item);
     const need = whole(share ? whole(item.trigger.quantity) / share : item.trigger?.quantity), gift = whole(item.reward?.quantity);
     if (item.promotion_type !== 'BUY_X_GET_Y' || share === 0 || item.reward?.delivery_mode === 'VOUCHER'
@@ -63,14 +72,14 @@ export async function loadGaugeOffers({ quote, seeds, products, context, onList 
     const line = { line: 'gauge-list', productId: seed.id, qty: 1, id_product_portion: seed.id_product_portion ?? null, shopping_context: context };
     try { answer = await quote([line], line.line); break; } catch (error) { if (!error?.code) throw error; }
   }
-  onSuggestions(answer?.promotion_suggestions || []);
+  onSuggestions(automaticWebOffers(answer?.promotion_suggestions));
   const offers = gaugeCandidates(answer?.promotion_suggestions);
   const accepts = async (part, linesOf = proofLines) => {
     try { await quote(linesOf(part, context)); return true; }
     catch (error) { if (!error?.code) throw error; return false; }
   };
   const checks = offers.map(offer => ({ offer, entries: offer.pool
-    .filter(option => products.some(product => Number(product.id) === option.id_product && !product.is_weighted))
+    .filter(option => products.some(product => Number(product.id) === option.id_product && !product.has_composition && !product.is_weighted))
     .map(option => ({ offer, option })) })).filter(check => check.entries.length);
   const withPool = (offer, entries) => ({ ...offer, pool: entries.map(entry => entry.option) });
   // Counted in portions, the other products of the same categories may count as bought.
@@ -78,7 +87,7 @@ export async function loadGaugeOffers({ quote, seeds, products, context, onList 
     if (!offer.share) return offer;
     const listed = new Set(offer.pool.map(option => option.id_product));
     const categories = new Set(products.filter(product => listed.has(Number(product.id))).map(product => product.cat));
-    const others = products.filter(product => !listed.has(Number(product.id)) && product.cat != null && categories.has(product.cat) && !product.has_personalization && !product.is_weighted);
+    const others = products.filter(product => !listed.has(Number(product.id)) && product.cat != null && categories.has(product.cat) && !product.has_personalization && !product.has_composition && !product.is_weighted);
     const found = await acceptedEntries(others.map(product => ({ offer, product })), part => accepts(part, wholeLines)).catch(() => []);
     return { ...offer, whole: found.map(entry => Number(entry.product.id)) };
   };
@@ -102,7 +111,7 @@ export async function loadGaugeOffers({ quote, seeds, products, context, onList 
   return confirmed;
 }
 
-const plain = line => !line.promotion_group && !line.menu_selection && !line.bundleId && !line.bundleOfferId
+const plain = line => !line.promotion_group && !line.composition_selection && !line.menu_selection && !line.bundleId && !line.bundleOfferId
   && (!line.personalization_selection || line.personalization_combines) && line.weight_grams == null;
 const applications = (quote, id) => (quote?.applied_promotions || []).filter(item => item?.source === 'AUTOMATIC'
   && (id == null || Number(item.id_promotion) === id));

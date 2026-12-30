@@ -44,7 +44,7 @@ import { adaptShopCatalogue } from './webshop-catalog-adapter.js';
       const context = normaliseShoppingContext(shoppingContext);
       if (context.mode !== 'standard') {
         const result = await window.WSOffices.catalogue({ shop: shopId, officeId: context.office_id, offerId: context.offer_id, date: toIso(date) });
-        const catalogue = adaptShopCatalogue(result.products || [], { mode, date: toIso(date) });
+        const catalogue = adaptShopCatalogue((result.products || []).filter(product => !product.has_composition), { mode, date: toIso(date) });
         catalogue.products.forEach(product => { product.has_menu_options = false; });
         return { ...catalogue, context: result.context || context, office: result.office, offer: result.offer, billing: result.billing };
       }
@@ -74,6 +74,14 @@ import { adaptShopCatalogue } from './webshop-catalog-adapter.js';
       const product = catalogue.products.find((item) => String(item.id) === String(id));
       if (!product) throw new Error('Product unavailable in this shop.');
       return product;
+    },
+
+    async composition({ productId, shopId, date, lang, mode, signal } = {}) {
+      const base = api.shopsEndpoint.replace(/\/shops\/?$/, '');
+      const query = new URLSearchParams({lang_code: lang || window.WSI18n?.getLang?.() || 'fr'});
+      if (date) query.set('date', toIso(date));
+      if (mode) query.set('mode', mode);
+      return getJson(`${base}/webshop/shops/${encodeURIComponent(shopId)}/products/${encodeURIComponent(productId)}/composition?${query}`, 'Composition', signal);
     },
 
     async personalization({ productId, shopId, date, lang, mode } = {}) {

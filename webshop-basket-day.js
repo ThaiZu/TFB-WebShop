@@ -5,6 +5,9 @@ import { availablePortions, basketProductUnits } from './webshop-stock.js';
 export function linesUnavailableOn(basket, products, known) {
   const byId = new Map(products.map(product => [String(product.id), product]));
   return basket.filter(line => {
+    // A configured tray takes deliberate work. Keep it editable when the date
+    // changes and let the server quote block checkout if a choice is unavailable.
+    if (line.composition_selection) return false;
     const product = byId.get(String(line.productId));
     return product ? availablePortions(product.availability, line.portion) === 0 : known.has(String(line.productId));
   });

@@ -4264,7 +4264,7 @@
 .ws-office-menu-links .ws-office-catalog-logo { width: 32px; height: 28px; object-fit: contain; flex-shrink: 0; background: #fff; border-radius: 4px; }
 .ws-office-menu-links .ws-office-catalog-logo[hidden] { display: none; }
 .ws-payment-actions .ws-payment-retry { flex: 1; min-width: 0; }
-.ws-payment-actions .ws-cta { min-height: 44px; padding: 10px 14px; white-space: normal; }
+.ws-stripe-status .ws-payment-actions .ws-cta { min-height: 55px; padding: 10px 14px; white-space: normal; }
 .ws-payment-actions .ws-payment-refresh { flex: 0 0 auto; margin-left: auto; background: transparent; color: var(--color-primary); border: 1px solid currentColor; }
 .ws-payment-retry p { margin: 10px 0 0; }
 .ws-purchase-payment-notice { margin: 12px 0; padding: 12px; border-radius: 10px; background: #fff4df; color: #65533a; }

@@ -46,7 +46,7 @@
   display: inline-flex; align-items: center; justify-content: center;
   color: var(--color-text);
   cursor: pointer;
-  z-index: 5;
+  z-index: 7; /* Keep close above the loading overlay. */
   box-shadow: 0 1px 2px rgba(0,0,0,.06), 0 4px 12px rgba(0,0,0,.06);
   transition: transform 160ms ease, background 160ms ease;
 }@media (hover: hover) {

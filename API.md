@@ -952,26 +952,33 @@ Any other response is shown to the customer as a failed send.
 
 ### POST /webshop/orders/:orderRef/email-confirmation
 
-Send the confirmation of an order placed without an account to an address the customer types on the
-confirmation screen. Not implemented by the live API yet (2026-12-23).
+After Stripe payment, show the optional form only if the guest order GET returns
+`canEmailConfirmation: true`. Send `X-Webshop-Order-Token` for that specific order.
+Omit cookies and Authorization. Use a single JSON object with exactly one email field, up to 4096 bytes in total.
 
-The field is shown only when the order returned after checkout or payment has `canEmailConfirmation: true`.
-Return it only for an order of the current guest session.
-
-**Request**
 ```json
 { "email": "client@example.com" }
 ```
 
-The server must check that the order belongs to the guest session, validate the address, use it for this
-message only, and limit the number of e-mails per order.
+The API accepts one successful request within 24 hours of order creation, up to three
+attempts with a 60-second cooldown after failure. The typed address is used only for
+delivery. Keep it out of storage, analytics, URLs and logs.
 
-**Response 200** (only once the mail server has accepted the message)
-```json
-{ "ok": true }
-```
+- HTTP 200 with `{"ok":true}` means SMTP accepted the message, including an automatic
+  confirmation already sent to that address. An automatic confirmation to a different
+  address remains independent.
+- HTTP 429 includes `retryAfter` in seconds. Show a countdown without automatic retries.
+- HTTP 409 means the action is unavailable. Clear the address on success or unavailability.
+- HTTP 403 hides the form. HTTP 422 prompts the customer to correct the address.
+  On HTTP 503 or a lost response, ask the customer to check the inbox before retrying.
+  Never expose internal errors or any saved account details.
 
-Any other response is shown to the customer as a failed send.
+Only show the form for the requested reference with a paid, open guest order.
+On return from Stripe, check the reference and the amount in cents before showing a paid result.
+A completed preparation is ready for pickup. Cancelled, collected or uncollected orders
+only show the final status and reference. For offline regression testing, build with
+`SITE_BASE=/ VITE_API_BASE_URL=https://api.example.invalid/api/v1 npm run build` and run
+`FIDELITY_BUILD=dist node tests/ui-guest-confirmation.cjs` with Playwright and Chromium.
 
 ---
 

@@ -64,3 +64,13 @@ test('each line sends one choice per step', () => {
   assert.deepEqual(line, { menu_selection: { menu_id: 5, version: 4, formula_id: 6, steps: [{ step_id: 1, choice_ids: [12] }, { step_id: 2, choice_ids: [] }] },
     lead_time: 2, menu_product_ids: [9, 102], bundleSlots: { 1: [12] } });
 });
+
+test('when option counters set quantity, changing drinks must preserve all configured menu pieces', () => {
+  const full = { 1: {10:2} };
+  assert.deepEqual(changeMenuCount(menu, full, 2, drink, 11, 1, false), {counts:full,qty:2});
+  const split = changeMenuCount(menu, full, 2, drink, 10, -1, false);
+  assert.equal(split.qty,2);
+  assert.equal(stepTotal(drink,split.counts,2),1);
+  const completed = changeMenuCount(menu, split.counts, 2, drink, 11, 1, false);
+  assert.deepEqual(shape(menuPieces(menu, completed.counts, 2)), [[1,10],[1,11]]);
+});

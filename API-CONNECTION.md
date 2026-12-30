@@ -4,6 +4,30 @@ Webshop wywołuje bezpośrednio istniejącą aplikację `api`, wspólną dla adm
 panel i pozostałych aplikacji. Adres ustawia osoba wdrażająca aplikację przez
 `VITE_API_BASE_URL`. Nie jest to ustawienie dostępne w interfejsie sklepu.
 
+## Obowiązujący schemat i wycena
+
+Podstawą jest [schemat TFB-Api z eksportu test_db z 30.12.2026](https://github.com/ThaiZu/TFB-Api/tree/master-pending/database/reference) wraz z późniejszymi migracjami. Definicje z `backend/schema/ws_schema.sql` dotyczą poprzedniej architektury. W aktualnym schemacie nie ma tabel `ws_param` i `ws_pricing_rules`.
+
+| Etap | Gdzie sprawdzić |
+| --- | --- |
+| Połączenie | `src/main.jsx` ładuje adaptery i `api-config.js`. Wdrożenia Vite na TEST i produkcję kierują przeglądarkę do `/api/v1`. |
+| Wycena | `webshop-quote-api.jsx` wysyła koszyk do `POST /webshop/cart/quote`. W TFB-Api standardowy koszyk obsługują `WebshopCartQuoteService`, `PosCartQuoteService::quoteForWebshop` i `PromotionCalculationService`. |
+| Złożenie zamówienia | `webshop-orders-api.jsx` używa `POST /webshop/orders`. API ponownie wycenia koszyk i utrwala wynik w `webshop_order.quote_snapshot`. |
+| Stripe | `WebshopCheckoutService` oblicza wartość w centach z zapisanej kwoty `totals.gross_after_discount`. |
+
+Ustalając powód rabatu dla konkretnego zamówienia, skorzystaj z [zapytań diagnostycznych TFB-Api](https://github.com/ThaiZu/TFB-Api/blob/master-pending/database/reference/webshop-promotion-checks.sql). Sprawdź również `ws_shop_weekday_discount`, który dotyczy dnia realizacji. Historyczny parametr `promos_source` i funkcja `cross_portion_rule()` należą do osobnego adaptera PHP.
+
+### Jak sprawdzić promocję w koszyku
+
+[Raport z trzech rund audytu i procedura testów](docs/audyt-promocji-webshop.md)
+
+1. W żądaniu `/webshop/cart/quote` sprawdź sklep, datę, pozycje, porcje i ilości. Pole `promotion_preview_line_key` oznacza podgląd. Sugestia może pokazywać kwotę brakującą do progu. Przyznany rabat sprawdzaj w `applied_promotions`, pozycjach oraz `totals`.
+2. Po zmianie składu na karcie produktu poczekaj na wycenę dla nowego wyboru. Wskaźnik liczby sztuk może reagować od razu. Kwota oszczędności i liczba gratisów wymagają aktualnej odpowiedzi. Przy zmianie okna promocji koszyk i otwarta karta produktu korzystają z `next_recalculation_at` oraz `server_time`.
+3. Dla oferty automatycznej 2+1 na te same produkty po 5 € sprawdź kolejno 2, 3 i 4 sztuki. Bez innych obniżek oczekuj 10 €, 10 € i 15 €. Przy 3 sztukach w kanale tylko POS, bez wymaganego kodu lub z progiem 100 € oczekuj 15 €. Porównaj `gross_after_discount` z ceną w koszyku, uwzględniając osobne koszty dostawy przy zamawianiu.
+4. Regresje obejmują [podgląd i gratisy](tests/ui-promotion-gauge.cjs), [próg paragonu](tests/ui-promotion-receipt-threshold.cjs) oraz [kilka ofert w zamówieniu](tests/ui-multiple-promotion-groups.cjs). Testy przeglądarkowe używają kontrolowanych odpowiedzi API.
+
+Starszy adapter PHP obsługuje jedną regułę ERP według priorytetu. Wymaga natychmiastowego gratisu z tej samej puli, rozliczanego w całych sztukach. Pomija niewspierane konfiguracje, w tym odrębne pule nagród oraz cele wymagające konkretnej porcji. Jego [test](php-api/tests/erp_promos_test.php) uruchamiaj osobno.
+
 ## Development
 
 Lokalny compose `/home/szymon/projects/compose/docker-compose.webshop.yml`
@@ -107,3 +131,15 @@ WebShopu. Test: zalogować się, zamknąć kartę, ponownie otworzyć stronę g�
 powinny wrócić konto i sklep. Po wylogowaniu ponowne otwarcie ma pozostać
 niezalogowane. Pozostali klienci API zachowują dotychczasowy kontrakt tokenów.
 Szczegóły i ograniczenia testów: `docs/browser-storage.md`.
+
+## Powrót gościa z płatności Stripe
+
+W tej samej karcie można mieć kilka oczekujących zamówień. Wpis `ws.pendingPay` w sessionStorage zawiera ostatni `orderRef` oraz tablicę starszych referencji `previous`. Starszy wpis z samym `orderRef` nadal działa. Każde wznowienie wymaga tokena tego zamówienia. Wylogowanie usuwa całą listę i tokeny.
+
+Przycisk wznowienia otwiera sprawdzenie statusu. Wyłącznie osobne działanie klienta może ponowić checkout. Odpowiedź `failed` z POST `/webshop/orders/{ref}/stripe-status` wymaga zgodnej referencji, dodatniej kwoty w centach i waluty EUR. Statusy `processing` i `pending` oraz brak jednoznacznej odpowiedzi blokują ponowienie. Po HTTP 409 sprawdzamy anulowanie przez autoryzowany GET zamówienia. Potwierdzone anulowanie i rozliczenie usuwają z listy tylko tę referencję.
+
+Testy `tests/ui-guest-payment-recovery.cjs` i `tests/ui-guest-confirmation.cjs` używają lokalnego buildu wskazanego przez FIDELITY_BUILD, przygotowanego z SITE_BASE=/ i VITE_API_BASE_URL=https://api.example.invalid/api/v1. Odpowiedzi operatora i API są symulowane.
+
+Przy wznowieniu płatności gościa kwota w centach musi zgadzać się z polem `total` zamówienia. Dla `not_started` dopuszczalny jest brak kwoty próby. Niezgodność waluty, metody płatności lub informacji o opłaceniu blokuje ponowienie i formularz e-mail do czasu odświeżenia spójnych danych.
+
+W nowych zamówieniach wraz z pozycjami w tej samej karcie zapisywana jest suma przyjęta przez API podczas zakupu. Jest ona dodatkowo porównywana z sumą zwracaną po powrocie z płatności. Starsze wpisy bez sumy zachowują kontrolę zgodności odpowiedzi API.

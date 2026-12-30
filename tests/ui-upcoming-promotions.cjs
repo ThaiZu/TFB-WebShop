@@ -51,6 +51,7 @@ const assert = require('node:assert/strict');
       const page = await context.newPage();
       page.on('pageerror', error => errors.push(error.message));
       await page.goto(`${base}?shop=2&category=category%3A70`);
+      await page.addLocatorHandler(page.locator('.ws-cookie-panel'), () => page.locator('.ws-cookie-actions button').last().click());
       await page.locator('.ws-card .ws-card__name').first().click();
       const section = page.locator('.pdm-promotion--upcoming');
       await section.waitFor();

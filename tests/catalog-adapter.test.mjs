@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { voucherProductPortions } from '../webshop-voucher-targets.js';
 import { adaptShopCatalogue } from '../webshop-catalog-adapter.js';
 const product = (overrides = {}) => ({
   inventory_initialized_at: '2026-09-09 00:00:00', id: 11, name: 'Cake', id_category: 3, is_active: 1, webshop_active: 1,
@@ -66,6 +67,18 @@ test('channels, flags and missing prices never produce sellable fallback product
   assert.throws(()=>adaptShopCatalogue({}),/array/);
   assert.throws(()=>adaptShopCatalogue([{}]),/Incomplete/);
 });
+test('compositions are whole trays even when the catalogue also lists a priced half', () => {
+  const [tray] = adaptShopCatalogue([product({has_composition: '1'})]).products;
+  assert.equal(tray.has_composition, true);
+  assert.equal(tray.portions, false);
+  assert.deepEqual(tray.portionOptions, []);
+  assert.equal(tray.price, 12.5);
+  const target = portion => ({targets:{products:[{id:tray.id, portion}]}});
+  assert.deepEqual(voucherProductPortions(target('ONE_HALF'), tray), []);
+  assert.deepEqual(voucherProductPortions(target('WHOLE'), tray), [{value:'entier',label:'1/1'}]);
+  assert.deepEqual(voucherProductPortions(target('ANY'), tray), [{value:null,label:null}]);
+});
+
 test('weighted products keep kg pricing and do not acquire piece portions', () => {
   const row=adaptShopCatalogue([product({is_divisible:1,webshop:{price_gross:19,allergen_codes:null}})]).products[0];
   assert.equal(row.price,19); assert.equal(row.is_weighted,true);

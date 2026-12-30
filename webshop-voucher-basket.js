@@ -8,7 +8,7 @@ export function planVoucherBasket(voucher,catalogue,basket,mode) {
   const lines=[];
   for(const target of products) {
     const product=catalogue.find(item=>Number(item.id)===Number(target.id));
-    if(!product || product.is_weighted || product.has_menu_options || product.has_personalization ||
+    if(!product || product.is_weighted || product.has_composition || product.has_menu_options || product.has_personalization ||
        (mode==='delivery' && (product.no_delivery || product.office_delivery===false)))return null;
     const [match]=voucherProductPortions({targets:{products:[target]}},product);
     if(!match || (!match.value && product.portionOptions?.length>1))return null;

@@ -18,3 +18,8 @@ test('trying again is offered only when it can help', () => {
   for (const error of ['PRODUCT_NOT_FOUND', 'OFFICE_DELIVERY_UNAVAILABLE', 'WEBSHOP_SELECTED_PROMOTION_UNAVAILABLE', 'WEBSHOP_PROMOTION_GROUP_INCOMPLETE'])
     assert.equal(quoteProblem({ status: 'error', error }).retry, false);
 });
+
+test('temporary HTTP failures with a service code still allow a new quote', () => {
+  assert.deepEqual(quoteProblem({status:'error', error:'SERVICE_UNAVAILABLE', retryable:true}), {text:'error.quote', retry:true});
+  assert.equal(quoteProblem({status:'error', error:'WEBSHOP_PROMOTION_SELECTION_CONFLICT'}).voucher, true);
+});

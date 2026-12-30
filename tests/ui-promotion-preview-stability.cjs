@@ -58,6 +58,7 @@ const assert = require('node:assert/strict');
       const page = await context.newPage();
       page.on('pageerror', error => errors.push(error.message));
       await page.goto(`${base}?shop=2&category=category%3A70`);
+      await page.addLocatorHandler(page.locator('.ws-cookie-panel'), () => page.locator('.ws-cookie-actions button').last().click());
       await page.locator('.ws-card .ws-card__name').first().click();
       const upcoming = page.locator('.pdm-promotion--upcoming');
       const active = page.locator('.pdm-promotion:not(.pdm-promotion--upcoming)');
@@ -75,7 +76,7 @@ const assert = require('node:assert/strict');
         window.previewObserver.observe(document.querySelector('.pdm-scroll'), { childList: true, subtree: true });
       });
       const before = quotes.length;
-      for (let i = 0; i < 3; i++) await plus.click();
+      await plus.click({ clickCount: 3 }); // One burst within the 250 ms debounce interval.
       await page.waitForFunction(() => document.querySelector('.pdm-qty__val')?.textContent === '4');
       assert.equal(await upcoming.isVisible(), true, 'upcoming offer stays visible before the delayed request');
       await page.waitForFunction(() => document.querySelector('.pdm-promotion')?.getAttribute('aria-busy') === 'true');

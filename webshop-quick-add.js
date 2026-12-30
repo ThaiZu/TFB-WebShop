@@ -6,7 +6,7 @@ import { pregnancyOptionApplies } from './webshop-pregnancy-option.js';
 // pregnancy choice exist only in the standard shop, not in an office menu.
 export function needsChoice(product, { standard = true, promoted = new Set() } = {}) {
   return !!(product.portions || product.options?.length || product.upsells?.length || product.bundle
-    || (standard && (product.has_menu_options || product.has_personalization || pregnancyOptionApplies(product) || promoted.has(Number(product.id)))));
+    || (standard && (product.has_composition || product.has_menu_options || product.has_personalization || pregnancyOptionApplies(product) || promoted.has(Number(product.id)))));
 }
 
 // Every product an offer names, bought or given, whatever the kind of offer.
@@ -25,5 +25,5 @@ export function allergyCheck(product, highlighted, resolve) {
 // The basket line one more tap can raise: the same product, without anything chosen or offered on it.
 export function plainLine(basket, key) {
   return basket.find(line => optionKey(line.productId, line.id_product_portion) === key && !line.promotion_group && !line.menu_selection
-    && !line.bundleId && !line.bundleOfferId && !line.personalization_selection && !line.cross_sell_rule_id && !(line.options || []).length);
+    && !line.bundleId && !line.bundleOfferId && !line.composition_selection && !line.personalization_selection && !line.cross_sell_rule_id && !(line.options || []).length);
 }

@@ -170,7 +170,7 @@
   function productIdsFromBasket(basket) {
     if (!Array.isArray(basket)) return [];
     return [...new Set(basket
-      .flatMap((line) => [line?.productId ?? line?.id_product ?? line?.id, ...(line?.menu_product_ids || [])].map(Number))
+      .flatMap((line) => [line?.productId ?? line?.id_product ?? line?.id, ...(line?.menu_product_ids || []), ...(line?.composition_snapshot || []).map(item => item.id_product)].map(Number))
       .filter((id) => Number.isInteger(id) && id > 0))];
   }
 

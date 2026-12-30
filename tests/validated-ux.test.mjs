@@ -6,7 +6,7 @@ import { adaptShopCatalogue } from '../webshop-catalog-adapter.js';
 import { searchProducts } from '../webshop-product-search.js';
 import { phoneTooShort, quickValid } from '../webshop-quick.js';
 import { linesUnavailableOn, basketDayMessage } from '../webshop-basket-day.js';
-import { orderLines, saveOrderLines, readOrderLines } from '../webshop-order-lines.js';
+import { orderLines, saveOrderLines, readOrderLines, acceptedTotalMinor } from '../webshop-order-lines.js';
 
 const period = (id, name, start_date, end_date, from_md, to_md, is_recurring = 1) => ({ id, name, start_date, end_date, from_md, to_md, is_recurring, is_active: 1, webshop_active: 1 });
 const noel = period(8, 'Noël & Nouvel An', '2025-10-18', '2026-01-15', 1018, 115);
@@ -83,4 +83,8 @@ test('the guest confirmation keeps names, quantities and prices, never the comme
   saveOrderLines('WEB-1', lines);
   assert.deepEqual(readOrderLines('WEB-1'), lines);
   assert.deepEqual(readOrderLines('WEB-2'), []);
+  assert.equal(acceptedTotalMinor('WEB-1'), null);
+  saveOrderLines('WEB-3', lines, 8.25);
+  assert.equal(acceptedTotalMinor('WEB-3'), 825);
+  assert.deepEqual(readOrderLines('WEB-3'), lines);
 });

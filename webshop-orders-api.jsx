@@ -55,7 +55,31 @@
   // The order-scoped credential is the only one needed after a quick order.
   // Never send the temporary bearer to Stripe, account or history endpoints.
   const volatileTokens = new Map();
-  window.addEventListener?.('ws:payment-logout', () => volatileTokens.clear());
+  let volatilePending = null;
+  window.addEventListener?.('ws:payment-logout', () => {
+    volatileTokens.clear();
+    volatilePending = null;
+  });
+
+  // Keep the original orderRef field for tabs saved before multiple orders were supported.
+  function pendingRefs() {
+    if (volatilePending) return volatilePending;
+    try {
+      const entry = JSON.parse(sessionStorage.getItem('ws.pendingPay'));
+      const refs = [entry?.orderRef, ...(Array.isArray(entry?.previous) ? entry.previous : [])];
+      return [...new Set(refs.filter(ref => typeof ref === 'string' && /^WEB-\d+-\d{8}-[A-F0-9]{6}$/.test(ref)))];
+    } catch { return []; }
+  }
+
+  function storePending(refs) {
+    const [orderRef, ...previous] = refs;
+    try {
+      if (orderRef) sessionStorage.setItem('ws.pendingPay', JSON.stringify({ orderRef, previous }));
+      else sessionStorage.removeItem('ws.pendingPay');
+      volatilePending = null;
+    } catch { volatilePending = refs; }
+  }
+
   function orderToken(ref) {
     try { return sessionStorage.getItem('ws.order.token.' + ref) || volatileTokens.get(ref); }
     catch { return volatileTokens.get(ref); }
@@ -75,6 +99,11 @@
 
   const api = {
     isGuestOrder: ref => Boolean(guestToken(ref)),
+    pendingGuestOrders: () => pendingRefs().filter(ref => Boolean(guestToken(ref))),
+    finishPayment(ref) {
+      const refs = pendingRefs();
+      if (refs.includes(ref)) storePending(refs.filter(item => item !== ref));
+    },
     isOnPageCheckout,
     endpoint: null,
     payEndpoint: null,   // POST /payments/checkout, session de paiement hébergée
@@ -106,7 +135,8 @@
             catch (_) { volatileTokens.set(result.orderRef, result.guestAccessToken); }
           }
           if (result.paymentType === 'stripe' && result.orderRef) {
-            try { sessionStorage.setItem('ws.pendingPay', JSON.stringify({ orderRef: result.orderRef })); sessionStorage.setItem('ws.lastPay', result.orderRef); } catch (_) {}
+            storePending([result.orderRef, ...pendingRefs().filter(ref => ref !== result.orderRef)]);
+            try { sessionStorage.setItem('ws.lastPay', result.orderRef); } catch (_) {}
           }
           return result;
         }
@@ -177,8 +207,10 @@
         body: '{}',
       });
       const result = await response.json().catch(() => null);
-      if (!response.ok || !['paid', 'unpaid', 'processing', 'expired', 'not_started', 'pending'].includes(result?.status)) {
-        throw new Error('Payment status could not be verified.');
+      const invalidFailure = result?.status === 'failed' && (result.orderRef !== orderRef ||
+        !Number.isSafeInteger(result.amountMinor) || result.amountMinor <= 0 || result.currency !== 'eur');
+      if (!response.ok || invalidFailure || !['paid', 'unpaid', 'processing', 'expired', 'failed', 'not_started', 'pending'].includes(result?.status)) {
+        throw Object.assign(new Error('Payment status could not be verified.'), { httpStatus: response.status });
       }
       return result;
     },
@@ -285,7 +317,13 @@
           method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email }),
         });
         const result = await response.json().catch(() => null);
-        return { ok: response.ok && result?.ok === true };
+        if (response.status === 429) {
+          const delay = Number(result?.retryAfter);
+          return { ok: false, retryAfter: Number.isSafeInteger(delay) && delay > 0 ? delay : 60 };
+        }
+        if (response.status === 422) return { ok: false, invalid: true };
+        if ([403, 409].includes(response.status)) return { ok: false, unavailable: true };
+        return { ok: response.status === 200 && result?.ok === true };
       } catch (_) { return { ok: false }; }
     },
 

@@ -36,3 +36,29 @@ test('signed-out visitors send no request',async()=>{
  assert.equal((await api.resendConfirmation(ref)).ok,false);
  assert.equal(calls.length,0);
 });
+
+test('guest destination stays in the POST body and is never submitted with an account', async()=>{
+ const calls=[], refToken='order-only';
+ let signed=false, token=refToken, status=200;
+ const window={WSAuth:{authHeaders:()=>signed?{Authorization:'Bearer account'}:{}}};
+ const fetch=async (url,options)=>{
+   calls.push({url,options});
+   return {status,json:async()=>({ok:true,retryAfter:35})};
+ };
+ vm.runInNewContext(source,{window,URL,console,fetch,sessionStorage:{getItem:k=>k==='ws.order.token.'+ref?token:null}});
+ const api=window.WSOrders;
+ api.endpoint='https://api.test/webshop/orders';
+ const send=()=>api.emailConfirmation(ref,'guest@example.test');
+ assert.equal((await send()).ok,true);
+ assert.deepEqual(plain(calls[0]),{url:api.endpoint+'/'+ref+'/email-confirmation',options:{
+   credentials:'omit',method:'POST',headers:{'Content-Type':'application/json','X-Webshop-Order-Token':refToken},
+   body:'{"email":"guest@example.test"}'}});
+ status=429; assert.deepEqual(plain(await send()),{ok:false,retryAfter:35});
+ status=409; assert.deepEqual(plain(await send()),{ok:false,unavailable:true});
+ status=403; assert.deepEqual(plain(await send()),{ok:false,unavailable:true});
+ status=422; assert.deepEqual(plain(await send()),{ok:false,invalid:true});
+ status=503; assert.equal((await send()).ok,false);
+ signed=true; assert.equal((await send()).ok,false);
+ signed=false;token=null;assert.equal((await send()).ok,false);
+ assert.equal(calls.length,6);
+});
