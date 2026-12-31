@@ -1,0 +1,544 @@
+<!DOCTYPE html>
+<html lang="fr">
+<meta charset="utf-8">
+<title>Bureau · personne responsable et confirmation par SMS</title>
+<style>
+  :root{
+    --color-primary:#8D1D2C; --color-primary-hover:#6e1622;
+    --color-bg:#EAE4DC; --color-surface:#FFFFFF;
+    --color-text:#222222; --color-text-muted:#666666;
+    --color-bg-secondary:#F4EFE8;
+    --color-border:rgba(34,34,34,.12);
+    --color-border-soft:rgba(34,34,34,.10);
+    --ok:#2C6449; --warn:#c17a2a; --stop:#b04040;
+    --font-ui:'Gotham',-apple-system,'Segoe UI',Helvetica,Arial,sans-serif;
+    --font-title:'Vank','Gotham',Georgia,serif;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;padding:40px;background:#dcd4ca;font:14px/1.45 var(--font-ui);color:var(--color-text)}
+  .sheetwrap{display:flex;flex-wrap:wrap;align-items:flex-start;gap:40px}
+
+  /* ---------- cadre téléphone : le modal arrive en feuille basse ---------- */
+  .shot{width:390px;background:var(--color-bg);border-radius:18px;overflow:hidden}
+  .shot--wide{width:900px}
+  .dim{height:26px;background:rgba(34,34,34,.42)}
+  .sheet{background:var(--color-surface);border-radius:22px 22px 0 0;padding:18px 16px 22px}
+  .shot--wide .sheet{border-radius:18px;padding:0;display:flex;min-height:520px}
+
+  /* ---------- en-tête compte ---------- */
+  .eyebrow{font-size:11px;font-weight:500;letter-spacing:.12em;text-transform:uppercase;color:var(--color-text-muted);margin:0}
+  .hello{font-family:var(--font-title);font-weight:400;font-size:26px;line-height:1.1;margin:4px 0 14px}
+  .tabs{display:flex;gap:6px;overflow:hidden;margin:0 -16px 18px;padding:0 16px}
+  .tab{flex:0 0 auto;height:38px;padding:0 14px;display:flex;align-items:center;border:0;border-radius:10px;
+       background:var(--color-surface);box-shadow:inset 0 0 0 1px var(--color-border);font:400 13px var(--font-ui);color:var(--color-text)}
+  .tab.on{background:var(--color-primary);color:#fff;box-shadow:none;font-weight:500}
+
+  /* ---------- sections ---------- */
+  .sec-h{margin:0 0 12px;font-size:11px;font-weight:500;letter-spacing:.08em;text-transform:uppercase;color:var(--color-text-muted)}
+  .hint{margin:0 0 14px;font-size:12.5px;color:var(--color-text-muted)}
+
+  /* ---------- liste des bureaux ---------- */
+  .list{list-style:none;margin:0 0 14px;padding:0;border:1px solid var(--color-border-soft);border-radius:16px;overflow:hidden;background:var(--color-surface)}
+  .row{display:grid;grid-template-columns:48px minmax(0,1fr) auto;align-items:center;gap:14px;padding:12px 16px}
+  .row+.row{border-top:.5px solid var(--color-border-soft)}
+  .row.sel{background:var(--color-bg-secondary)}
+  .logo{width:48px;height:48px;display:grid;place-items:center;border-radius:12px;background:var(--color-bg-secondary);color:var(--color-text-muted)}
+  .row__main{display:flex;flex-direction:column;gap:3px;min-width:0}
+  .row__main strong{font-size:14px;font-weight:500}
+  .row__main span:not(.st){font-size:12px;color:var(--color-text-muted)}
+  .row__main .st{font-size:12px}
+  .row__state{font-size:12px;color:var(--color-text-muted);white-space:nowrap}
+  .chev{color:var(--color-text-muted)}
+  .manage{width:100%;display:grid;grid-template-columns:48px minmax(0,1fr) 18px;align-items:center;gap:14px;
+          padding:12px 16px;border:1px solid var(--color-border-soft);border-radius:16px;background:var(--color-surface);
+          font:400 13px var(--font-ui);color:var(--color-text);text-align:left}
+
+  /* ---------- états en texte, pas de pastille ---------- */
+  .st{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:500}
+  .st--ok{color:var(--ok)} .st--warn{color:var(--warn)} .st--stop{color:var(--stop)}
+
+  /* ---------- fiche bureau ---------- */
+  .sheet-head{display:flex;align-items:center;gap:12px;margin-bottom:16px}
+  .sheet-head h2{font-family:var(--font-title);font-weight:400;font-size:22px;line-height:1.15;margin:0;flex:1}
+  .x{width:34px;height:34px;display:grid;place-items:center;border:1px solid var(--color-border);border-radius:10px;background:var(--color-surface);color:var(--color-text-muted);font-size:17px}
+  .tiles{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-bottom:18px}
+  .tile{background:var(--color-bg-secondary);border-radius:12px;padding:12px 13px;min-height:74px;display:flex;flex-direction:column;gap:5px}
+  .tile span{font-size:10.5px;font-weight:500;letter-spacing:.07em;text-transform:uppercase;color:var(--color-text-muted)}
+  .tile strong{font-size:13.5px;font-weight:500;line-height:1.3}
+  .tile em{font-style:normal;font-size:11.5px;color:var(--color-text-muted)}
+
+  .card{background:var(--color-surface);border:1px solid var(--color-border);border-radius:16px;padding:14px 16px;margin-bottom:14px}
+  .person{display:grid;grid-template-columns:40px minmax(0,1fr);gap:12px;align-items:center}
+  .person .logo{width:40px;height:40px;border-radius:10px;font:500 14px var(--font-ui);color:var(--color-text)}
+  .person__id{display:flex;flex-direction:column;gap:3px;min-width:0}
+  .person__id strong{font-size:14px;font-weight:500}
+  .person__id span:not(.st){font-size:12px;color:var(--color-text-muted)}
+  .card__foot{margin-top:12px;padding-top:12px;border-top:.5px solid var(--color-border-soft);display:flex;flex-direction:column;align-items:flex-start;gap:9px}
+  .empty{font-size:13px;color:var(--color-text-muted);margin:0}
+
+  /* ---------- boutons ---------- */
+  .cta{width:100%;min-height:48px;display:inline-flex;align-items:center;justify-content:center;gap:8px;
+       border:0;border-radius:10px;background:var(--color-primary);color:#fff;font:600 14px var(--font-ui);padding:12px}
+  .cta[disabled]{background:rgba(34,34,34,.14);color:rgba(34,34,34,.45)}
+  .ghost{width:100%;min-height:48px;display:inline-flex;align-items:center;justify-content:center;gap:8px;
+         border:1px solid var(--color-border);border-radius:10px;background:var(--color-surface);color:var(--color-text);font:500 14px var(--font-ui);padding:12px}
+  .link{border:0;background:none;padding:0;color:var(--color-primary);font:500 12.5px var(--font-ui);text-decoration:underline}
+  .link--mute{color:var(--color-text-muted);text-decoration:none}
+
+  /* ---------- champs ---------- */
+  .field{display:flex;flex-direction:column;gap:6px;margin-bottom:14px}
+  .field>span{font-size:11px;font-weight:500;letter-spacing:.07em;text-transform:uppercase;color:var(--color-text-muted)}
+  .inp{height:50px;border:1px solid rgba(34,34,34,.14);border-radius:12px;background:var(--color-surface);
+       padding:0 14px;font:400 15px var(--font-ui);color:var(--color-text);display:flex;align-items:center}
+  .inp--mute{color:var(--color-text-muted)}
+  .phonerow{display:grid;grid-template-columns:92px minmax(0,1fr);gap:10px}
+  .code{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin:4px 0 14px}
+  .code i{height:56px;border:1px solid rgba(34,34,34,.14);border-radius:12px;background:var(--color-surface);
+          display:grid;place-items:center;font:500 22px/1 var(--font-ui);font-style:normal;color:var(--color-text)}
+  .code i.on{border-color:rgba(34,34,34,.30)}
+  .code i.cur{border-color:var(--color-primary);color:var(--color-primary)}
+
+  /* ---------- tunnel ---------- */
+  .co-head{display:flex;align-items:center;gap:10px;margin-bottom:16px}
+  .co-back{font-size:12.5px;color:var(--color-text-muted)}
+  .steps{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:18px}
+  .step{height:34px;display:grid;place-items:center;border-radius:10px;background:var(--color-bg-secondary);
+        font-size:12px;color:var(--color-text-muted)}
+  .step.on{background:var(--color-primary);color:#fff;font-weight:500}
+  .step.done{background:var(--color-surface);box-shadow:inset 0 0 0 1px var(--color-border);color:var(--color-text)}
+  .pay{display:flex;flex-direction:column;gap:10px;margin-bottom:16px}
+  .pay__opt{border:1px solid var(--color-border);border-radius:14px;padding:14px 16px;background:var(--color-surface);
+            display:grid;grid-template-columns:minmax(0,1fr) 22px;gap:12px;align-items:center}
+  .pay__opt.on{border-color:var(--color-primary);box-shadow:inset 0 0 0 1px var(--color-primary)}
+  .pay__opt.off{background:var(--color-bg-secondary);color:var(--color-text-muted)}
+  .pay__txt{display:flex;flex-direction:column;gap:4px;min-width:0}
+  .pay__txt strong{font-size:14px;font-weight:500}
+  .pay__txt span:not(.st){font-size:12px;color:var(--color-text-muted)}
+  .tick{width:22px;height:22px;border:1px solid var(--color-border);border-radius:7px;display:grid;place-items:center;color:transparent}
+  .pay__opt.on .tick{background:var(--color-primary);border-color:var(--color-primary);color:#fff}
+  .sum{border-top:.5px solid var(--color-border-soft);padding-top:12px;margin-bottom:16px;display:flex;flex-direction:column;gap:7px}
+  .sum div{display:flex;justify-content:space-between;font-size:13px;color:var(--color-text-muted)}
+  .sum div.tot{font-size:16px;font-weight:600;color:var(--color-text)}
+  .note{display:flex;gap:8px;align-items:flex-start;background:var(--color-bg-secondary);border-radius:12px;padding:11px 13px;margin-bottom:16px;font-size:12.5px;color:var(--color-text)}
+  .note svg{flex:none;margin-top:1px;color:var(--color-text-muted)}
+
+  /* ---------- version ordinateur ---------- */
+  .side{flex:0 0 260px;background:var(--color-bg-secondary);padding:30px 20px;display:flex;flex-direction:column;gap:26px}
+  .side .hello{font-size:30px;margin:4px 0 0}
+  .nav{display:flex;flex-direction:column;gap:2px}
+  .nav button{height:42px;padding:0 16px;display:flex;align-items:center;border:0;border-radius:12px;background:transparent;
+              font:400 13.5px var(--font-ui);color:var(--color-text);text-align:left}
+  .nav button.on{background:var(--color-surface);color:var(--color-primary);font-weight:500;box-shadow:0 4px 14px rgba(34,34,34,.08)}
+  .main{flex:1 1 0;min-width:0;padding:36px 34px}
+  .main h2{font-family:var(--font-title);font-weight:400;font-size:22px;margin:0 0 20px}
+  .cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:22px;align-items:start}
+  .cta--auto{width:auto;padding:12px 22px}
+</style>
+
+<div class="sheetwrap">
+
+<!-- ============================ AVANT · liste ============================ -->
+<div class="shot" id="avant-liste">
+  <div class="dim"></div>
+  <div class="sheet">
+    <p class="eyebrow">Mon compte</p>
+    <h1 class="hello">Bonjour Marie</h1>
+    <div class="tabs">
+      <button class="tab">Profil</button>
+      <button class="tab">Mes achats</button>
+      <button class="tab on">Mes bureaux</button>
+      <button class="tab">Fidélité</button>
+    </div>
+    <h3 class="sec-h">Mes bureaux</h3>
+    <p class="hint">Tous les bureaux associés à votre compte, dans toutes les boutiques. Consulter cette liste ne modifie ni le panier ni la boutique sélectionnée.</p>
+    <ul class="list">
+      <li class="row">
+        <span class="logo"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 21V5a1 1 0 0 1 1-1h8a1 1 0 0 1 1 1v16"/><path d="M14 9h5a1 1 0 0 1 1 1v11"/><path d="M2 21h20"/><path d="M8 8h2M8 12h2M8 16h2"/></svg></span>
+        <span class="row__main"><strong>ACME Avocats</strong><span>Boutique : Le Sablon</span></span>
+        <span class="row__state">Rattaché</span>
+      </li>
+      <li class="row">
+        <span class="logo"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 21V5a1 1 0 0 1 1-1h8a1 1 0 0 1 1 1v16"/><path d="M14 9h5a1 1 0 0 1 1 1v11"/><path d="M2 21h20"/><path d="M8 8h2M8 12h2M8 16h2"/></svg></span>
+        <span class="row__main"><strong>Delvaux &amp; Associés</strong><span>Boutique : Châtelain</span></span>
+        <span class="row__state">Rattaché</span>
+      </li>
+      <li class="row">
+        <span class="logo"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 21V5a1 1 0 0 1 1-1h8a1 1 0 0 1 1 1v16"/><path d="M14 9h5a1 1 0 0 1 1 1v11"/><path d="M2 21h20"/><path d="M8 8h2M8 12h2M8 16h2"/></svg></span>
+        <span class="row__main"><strong>Hôtel des Colonies</strong><span>Boutique : Le Sablon</span></span>
+        <span class="row__state">Rattaché</span>
+      </li>
+    </ul>
+    <button class="manage">
+      <span class="logo"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 21V5a1 1 0 0 1 1-1h8a1 1 0 0 1 1 1v16"/><path d="M2 21h14"/><path d="M8 8h2M8 12h2M8 16h2"/><path d="M19 9v6M16 12h6"/></svg></span>
+      <span>Gérer les associations dans la boutique : Le Sablon</span>
+      <svg class="chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>
+    </button>
+  </div>
+</div>
+
+<!-- ============================ APRÈS · liste ============================ -->
+<div class="shot" id="apres-liste">
+  <div class="dim"></div>
+  <div class="sheet">
+    <p class="eyebrow">Mon compte</p>
+    <h1 class="hello">Bonjour Marie</h1>
+    <div class="tabs">
+      <button class="tab">Profil</button>
+      <button class="tab">Mes achats</button>
+      <button class="tab on">Mes bureaux</button>
+      <button class="tab">Fidélité</button>
+    </div>
+    <h3 class="sec-h">Mes bureaux</h3>
+    <ul class="list">
+      <li class="row">
+        <span class="logo"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 21V5a1 1 0 0 1 1-1h8a1 1 0 0 1 1 1v16"/><path d="M14 9h5a1 1 0 0 1 1 1v11"/><path d="M2 21h20"/><path d="M8 8h2M8 12h2M8 16h2"/></svg></span>
+        <span class="row__main"><strong>ACME Avocats</strong><span>Facture société · Vous êtes responsable</span></span>
+        <svg class="chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>
+      </li>
+      <li class="row">
+        <span class="logo"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 21V5a1 1 0 0 1 1-1h8a1 1 0 0 1 1 1v16"/><path d="M14 9h5a1 1 0 0 1 1 1v11"/><path d="M2 21h20"/><path d="M8 8h2M8 12h2M8 16h2"/></svg></span>
+        <span class="row__main"><strong>Delvaux &amp; Associés</strong><span>Chaque personne paie</span></span>
+        <svg class="chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>
+      </li>
+      <li class="row">
+        <span class="logo"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 21V5a1 1 0 0 1 1-1h8a1 1 0 0 1 1 1v16"/><path d="M14 9h5a1 1 0 0 1 1 1v11"/><path d="M2 21h20"/><path d="M8 8h2M8 12h2M8 16h2"/></svg></span>
+        <span class="row__main"><strong>Hôtel des Colonies</strong><span class="st st--warn"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 8v5M12 16.5v.01"/><circle cx="12" cy="12" r="9"/></svg>Numéro à confirmer</span></span>
+        <svg class="chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>
+      </li>
+    </ul>
+    <button class="manage">
+      <span class="logo"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 21V5a1 1 0 0 1 1-1h8a1 1 0 0 1 1 1v16"/><path d="M2 21h14"/><path d="M8 8h2M8 12h2M8 16h2"/><path d="M19 9v6M16 12h6"/></svg></span>
+      <span>Rejoindre un bureau</span>
+      <svg class="chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>
+    </button>
+  </div>
+</div>
+
+<!-- ======================= APRÈS · fiche, sans responsable ======================= -->
+<div class="shot" id="apres-fiche-vide">
+  <div class="dim"></div>
+  <div class="sheet">
+    <div class="sheet-head">
+      <span class="logo"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 21V5a1 1 0 0 1 1-1h8a1 1 0 0 1 1 1v16"/><path d="M14 9h5a1 1 0 0 1 1 1v11"/><path d="M2 21h20"/><path d="M8 8h2M8 12h2M8 16h2"/></svg></span>
+      <h2>Hôtel des Colonies</h2>
+      <span class="x">×</span>
+    </div>
+    <div class="tiles">
+      <div class="tile"><span>Société</span><strong>Colonies Hospitality SRL</strong><em>BE 0471.234.567</em></div>
+      <div class="tile"><span>Payeur</span><strong>La société</strong><em>Paiement différé</em></div>
+    </div>
+    <h3 class="sec-h">Responsable</h3>
+    <div class="card">
+      <p class="empty">Personne n’est encore désigné pour commander au nom de la société.</p>
+    </div>
+    <button class="cta">Je commande pour la société</button>
+  </div>
+</div>
+
+<!-- ======================= APRÈS · étape 1, le numéro ======================= -->
+<div class="shot" id="apres-numero">
+  <div class="dim"></div>
+  <div class="sheet">
+    <div class="sheet-head">
+      <h2>Je commande pour la société</h2>
+      <span class="x">×</span>
+    </div>
+    <div class="tiles">
+      <div class="tile"><span>Société</span><strong>Colonies Hospitality SRL</strong><em>BE 0471.234.567</em></div>
+      <div class="tile"><span>Payeur</span><strong>La société</strong><em>Paiement différé</em></div>
+    </div>
+    <label class="field">
+      <span>Mobile</span>
+      <div class="phonerow">
+        <div class="inp">+32</div>
+        <div class="inp">472 11 22 33</div>
+      </div>
+    </label>
+    <div class="note">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2" width="12" height="20" rx="2"/><path d="M11 18h2"/></svg>
+      Chaque commande sur facture est confirmée par un code envoyé à ce numéro.
+    </div>
+    <button class="cta">Recevoir le code</button>
+  </div>
+</div>
+
+<!-- ======================= APRÈS · étape 2, le code ======================= -->
+<div class="shot" id="apres-code">
+  <div class="dim"></div>
+  <div class="sheet">
+    <div class="sheet-head">
+      <h2>Votre code</h2>
+      <span class="x">×</span>
+    </div>
+    <p class="hint">Envoyé au +32 472 11 22 33.</p>
+    <div class="code">
+      <i class="on">4</i><i class="on">1</i><i class="on">7</i><i class="cur">|</i><i></i><i></i>
+    </div>
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px">
+      <button class="link link--mute">Renvoyer dans 0:42</button>
+      <button class="link">Changer de numéro</button>
+    </div>
+    <button class="cta" disabled>Confirmer</button>
+  </div>
+</div>
+
+<!-- ======================= APRÈS · fiche confirmée ======================= -->
+<div class="shot" id="apres-fiche-ok">
+  <div class="dim"></div>
+  <div class="sheet">
+    <div class="sheet-head">
+      <span class="logo"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 21V5a1 1 0 0 1 1-1h8a1 1 0 0 1 1 1v16"/><path d="M14 9h5a1 1 0 0 1 1 1v11"/><path d="M2 21h20"/><path d="M8 8h2M8 12h2M8 16h2"/></svg></span>
+      <h2>ACME Avocats</h2>
+      <span class="x">×</span>
+    </div>
+    <div class="tiles">
+      <div class="tile"><span>Société</span><strong>ACME Avocats SRL</strong><em>BE 0412.998.771</em></div>
+      <div class="tile"><span>Payeur</span><strong>La société</strong><em>Paiement différé</em></div>
+    </div>
+    <h3 class="sec-h">Responsable</h3>
+    <div class="card">
+      <div class="person">
+        <span class="logo">MD</span>
+        <span class="person__id">
+          <strong>Marie Dubois</strong>
+          <span>+32 472 11 22 33</span>
+          <span class="st st--ok"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg>Numéro vérifié</span>
+        </span>
+      </div>
+      <div class="card__foot">
+        <button class="link">Changer de numéro</button>
+        <button class="link link--mute">Ne plus commander pour la société</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ======================= APRÈS · demande envoyée ======================= -->
+<div class="shot" id="apres-fiche-attente">
+  <div class="dim"></div>
+  <div class="sheet">
+    <div class="sheet-head">
+      <span class="logo"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 21V5a1 1 0 0 1 1-1h8a1 1 0 0 1 1 1v16"/><path d="M14 9h5a1 1 0 0 1 1 1v11"/><path d="M2 21h20"/><path d="M8 8h2M8 12h2M8 16h2"/></svg></span>
+      <h2>Hôtel des Colonies</h2>
+      <span class="x">×</span>
+    </div>
+    <div class="tiles">
+      <div class="tile"><span>Société</span><strong>Colonies Hospitality SRL</strong><em>BE 0471.234.567</em></div>
+      <div class="tile"><span>Payeur</span><strong>La société</strong><em>Paiement différé</em></div>
+    </div>
+    <h3 class="sec-h">Responsable</h3>
+    <div class="card">
+      <div class="person">
+        <span class="logo">MD</span>
+        <span class="person__id">
+          <strong>Marie Dubois</strong>
+          <span>+32 472 11 22 33</span>
+          <span class="st st--warn"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7.5V12l3 1.8"/></svg>La boutique doit encore valider</span>
+        </span>
+      </div>
+      <div class="card__foot">
+        <button class="link link--mute">Annuler ma demande</button>
+      </div>
+    </div>
+    <button class="ghost">Contacter la boutique</button>
+  </div>
+</div>
+
+<!-- ======================= AVANT · tunnel paiement ======================= -->
+<div class="shot" id="avant-paiement">
+  <div class="dim"></div>
+  <div class="sheet">
+    <div class="co-head"><span class="co-back">‹ Retour au panier</span></div>
+    <div class="steps"><span class="step done">Contact</span><span class="step done">Moment</span><span class="step on">Paiement</span></div>
+    <h3 class="sec-h">Paiement</h3>
+    <div class="pay">
+      <div class="pay__opt on">
+        <span class="pay__txt">
+          <strong>Facture groupée de l’entreprise</strong>
+          <span>La commande sera réglée ultérieurement sur une facture groupée de l’entreprise. Aucun paiement ne vous est demandé au retrait.</span>
+        </span>
+        <span class="tick"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg></span>
+      </div>
+    </div>
+    <div class="sum">
+      <div><span>Sous-total</span><span>86,40 €</span></div>
+      <div><span>Livraison</span><span>0,00 €</span></div>
+      <div class="tot"><span>Total</span><span>86,40 €</span></div>
+    </div>
+    <button class="cta">Confirmer la commande</button>
+  </div>
+</div>
+
+<!-- ======================= APRÈS · tunnel paiement ======================= -->
+<div class="shot" id="apres-paiement">
+  <div class="dim"></div>
+  <div class="sheet">
+    <div class="co-head"><span class="co-back">‹ Retour au panier</span></div>
+    <div class="steps"><span class="step done">Contact</span><span class="step done">Moment</span><span class="step on">Paiement</span></div>
+    <h3 class="sec-h">Paiement</h3>
+    <div class="pay">
+      <div class="pay__opt on">
+        <span class="pay__txt">
+          <strong>Facture groupée de l’entreprise</strong>
+          <span>ACME Avocats SRL règle cette commande. Rien à payer au retrait.</span>
+        </span>
+        <span class="tick"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg></span>
+      </div>
+    </div>
+    <div class="note">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2" width="12" height="20" rx="2"/><path d="M11 18h2"/></svg>
+      Confirmation par code au +32 472 11 22 33.
+    </div>
+    <div class="sum">
+      <div><span>Sous-total</span><span>86,40 €</span></div>
+      <div><span>Livraison</span><span>0,00 €</span></div>
+      <div class="tot"><span>Total</span><span>86,40 €</span></div>
+    </div>
+    <button class="cta">Recevoir le code</button>
+  </div>
+</div>
+
+<!-- ======================= APRÈS · tunnel, code ======================= -->
+<div class="shot" id="apres-paiement-code">
+  <div class="dim"></div>
+  <div class="sheet">
+    <div class="co-head"><span class="co-back">‹ Retour au paiement</span></div>
+    <div class="steps"><span class="step done">Contact</span><span class="step done">Moment</span><span class="step on">Paiement</span></div>
+    <h3 class="sec-h">Confirmer la commande</h3>
+    <p class="hint">Code envoyé au +32 472 11 22 33.</p>
+    <div class="code">
+      <i class="on">9</i><i class="on">2</i><i class="on">0</i><i class="on">4</i><i class="cur">|</i><i></i>
+    </div>
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px">
+      <button class="link link--mute">Renvoyer dans 0:38</button>
+      <button class="link">Changer de numéro</button>
+    </div>
+    <div class="sum">
+      <div><span>ACME Avocats SRL</span><span>Facture groupée</span></div>
+      <div class="tot"><span>Total</span><span>86,40 €</span></div>
+    </div>
+    <button class="cta" disabled>Confirmer la commande</button>
+  </div>
+</div>
+
+<!-- ======================= APRÈS · tunnel bloqué ======================= -->
+<div class="shot" id="apres-paiement-bloque">
+  <div class="dim"></div>
+  <div class="sheet">
+    <div class="co-head"><span class="co-back">‹ Retour au panier</span></div>
+    <div class="steps"><span class="step done">Contact</span><span class="step done">Moment</span><span class="step on">Paiement</span></div>
+    <h3 class="sec-h">Paiement</h3>
+    <div class="pay">
+      <div class="pay__opt off">
+        <span class="pay__txt">
+          <strong>Facture groupée de l’entreprise</strong>
+          <span class="st st--warn"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 8v5M12 16.5v.01"/><circle cx="12" cy="12" r="9"/></svg>Numéro de mobile à confirmer</span>
+        </span>
+        <span class="tick"></span>
+      </div>
+    </div>
+    <div class="sum">
+      <div><span>Sous-total</span><span>86,40 €</span></div>
+      <div><span>Livraison</span><span>0,00 €</span></div>
+      <div class="tot"><span>Total</span><span>86,40 €</span></div>
+    </div>
+    <button class="cta">Confirmer mon numéro</button>
+    <div style="height:10px"></div>
+    <button class="ghost">Contacter la boutique</button>
+  </div>
+</div>
+
+<!-- ======================= AVANT · ordinateur ======================= -->
+<div class="shot shot--wide" id="avant-ordi">
+  <div class="sheet">
+    <aside class="side">
+      <div><p class="eyebrow">Mon compte</p><h1 class="hello">Bonjour Marie</h1></div>
+      <nav class="nav">
+        <button>Profil</button><button>Mes achats</button><button>Transactions</button>
+        <button>Bons</button><button class="on">Mes bureaux</button><button>Fidélité</button>
+      </nav>
+    </aside>
+    <div class="main">
+      <h2>Mes bureaux</h2>
+      <p class="hint">Tous les bureaux associés à votre compte, dans toutes les boutiques. Consulter cette liste ne modifie ni le panier ni la boutique sélectionnée.</p>
+      <ul class="list">
+        <li class="row">
+          <span class="logo"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 21V5a1 1 0 0 1 1-1h8a1 1 0 0 1 1 1v16"/><path d="M14 9h5a1 1 0 0 1 1 1v11"/><path d="M2 21h20"/><path d="M8 8h2M8 12h2M8 16h2"/></svg></span>
+          <span class="row__main"><strong>ACME Avocats</strong><span>Boutique : Le Sablon</span></span>
+          <span class="row__state">Rattaché</span>
+        </li>
+        <li class="row">
+          <span class="logo"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 21V5a1 1 0 0 1 1-1h8a1 1 0 0 1 1 1v16"/><path d="M14 9h5a1 1 0 0 1 1 1v11"/><path d="M2 21h20"/><path d="M8 8h2M8 12h2M8 16h2"/></svg></span>
+          <span class="row__main"><strong>Delvaux &amp; Associés</strong><span>Boutique : Châtelain</span></span>
+          <span class="row__state">Rattaché</span>
+        </li>
+        <li class="row">
+          <span class="logo"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 21V5a1 1 0 0 1 1-1h8a1 1 0 0 1 1 1v16"/><path d="M14 9h5a1 1 0 0 1 1 1v11"/><path d="M2 21h20"/><path d="M8 8h2M8 12h2M8 16h2"/></svg></span>
+          <span class="row__main"><strong>Hôtel des Colonies</strong><span>Boutique : Le Sablon</span></span>
+          <span class="row__state">Rattaché</span>
+        </li>
+      </ul>
+    </div>
+  </div>
+</div>
+
+<!-- ======================= APRÈS · ordinateur ======================= -->
+<div class="shot shot--wide" id="apres-ordi">
+  <div class="sheet">
+    <aside class="side">
+      <div><p class="eyebrow">Mon compte</p><h1 class="hello">Bonjour Marie</h1></div>
+      <nav class="nav">
+        <button>Profil</button><button>Mes achats</button><button>Transactions</button>
+        <button>Bons</button><button class="on">Mes bureaux</button><button>Fidélité</button>
+      </nav>
+    </aside>
+    <div class="main">
+      <h2>Mes bureaux</h2>
+      <div class="cols">
+        <div>
+          <ul class="list">
+            <li class="row sel">
+              <span class="logo"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 21V5a1 1 0 0 1 1-1h8a1 1 0 0 1 1 1v16"/><path d="M14 9h5a1 1 0 0 1 1 1v11"/><path d="M2 21h20"/><path d="M8 8h2M8 12h2M8 16h2"/></svg></span>
+              <span class="row__main"><strong>ACME Avocats</strong><span>Facture société · Vous êtes responsable</span></span>
+              <svg class="chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>
+            </li>
+            <li class="row">
+              <span class="logo"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 21V5a1 1 0 0 1 1-1h8a1 1 0 0 1 1 1v16"/><path d="M14 9h5a1 1 0 0 1 1 1v11"/><path d="M2 21h20"/><path d="M8 8h2M8 12h2M8 16h2"/></svg></span>
+              <span class="row__main"><strong>Delvaux &amp; Associés</strong><span>Chaque personne paie</span></span>
+              <svg class="chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>
+            </li>
+            <li class="row">
+              <span class="logo"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 21V5a1 1 0 0 1 1-1h8a1 1 0 0 1 1 1v16"/><path d="M14 9h5a1 1 0 0 1 1 1v11"/><path d="M2 21h20"/><path d="M8 8h2M8 12h2M8 16h2"/></svg></span>
+              <span class="row__main"><strong>Hôtel des Colonies</strong><span class="st st--warn"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 8v5M12 16.5v.01"/><circle cx="12" cy="12" r="9"/></svg>Numéro à confirmer</span></span>
+              <svg class="chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>
+            </li>
+          </ul>
+        </div>
+        <div>
+          <div class="tiles">
+            <div class="tile"><span>Société</span><strong>ACME Avocats SRL</strong><em>BE 0412.998.771</em></div>
+            <div class="tile"><span>Payeur</span><strong>La société</strong><em>Paiement différé</em></div>
+          </div>
+          <h3 class="sec-h">Responsable</h3>
+          <div class="card">
+            <div class="person">
+              <span class="logo">MD</span>
+              <span class="person__id">
+                <strong>Marie Dubois</strong>
+                <span>+32 472 11 22 33</span>
+                <span class="st st--ok"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg>Numéro vérifié</span>
+              </span>
+            </div>
+            <div class="card__foot">
+              <button class="link">Changer de numéro</button>
+              <button class="link link--mute">Ne plus commander pour la société</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+</div>
+</html>
