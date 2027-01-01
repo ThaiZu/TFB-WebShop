@@ -28,7 +28,7 @@
 .ws-vouchers__details{display:grid;gap:8px;margin-top:12px;padding-top:12px;border-top:1px solid var(--color-border,#e4d9cc)}
 .ws-vouchers__details .ws-cta{justify-self:start}
 
-.ws-vouchers__products{grid-column:1/-1;margin:4px 0;padding-left:20px;line-height:1.55;font-size:12px}
+.ws-vouchers__products{grid-column:1/-1;margin:4px 0;padding-left:0;list-style:none;line-height:1.55;font-size:12px}
 .ws-vouchers__products li+li{margin-top:3px}
 
 .ws-vouchers__tabs{display:flex;width:100%;gap:3px;padding:4px;background:#f4efe8;border-radius:12px}
@@ -36,6 +36,7 @@
 .ws-vouchers__tabs button[aria-pressed=true]{background:white;color:var(--color-primary);box-shadow:0 2px 6px #6515291a}
 .ws-vouchers__tabs button span{font-variant-numeric:tabular-nums;font-weight:500;margin-inline-start:2px}
 .ws-vouchers__item summary small{grid-column:1/-1}
+.ws-vouchers__source{color:#655d55}
 .ws-vouchers__badge{display:inline-flex;align-items:center;gap:5px;justify-self:start;grid-column:1/-1;padding:5px 9px;border-radius:10px;font-size:12px;font-weight:600;background:#f4efe8;color:#554b41}
 .ws-vouchers__badge.is-USED{background:#e5f4eb;color:#205d39}
 .ws-vouchers__badge.is-UPCOMING{background:#fff1cf;color:#784700}
