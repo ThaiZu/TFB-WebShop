@@ -116,6 +116,7 @@ export function AccountVouchers({shopId,catalogue=[],onUse,activeCode,onClear,on
               {upcoming(voucher)&&<svg aria-hidden="true" width="15" height="15" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.7"><circle cx="10" cy="10" r="8"/><path d="M10 5v5l3 2"/></svg>}
               {t(statusLabel)}
             </span>}
+          {voucher.source&&<small className="ws-vouchers__source">{t('vouchers.source.'+voucher.source)}</small>}
           {status==='USED' ? voucher.redeemedOn&&<small>{t('vouchers.redeemedOn',{date:new Intl.DateTimeFormat(lang,{dateStyle:'long',timeZone:'UTC'}).format(new Date(voucher.redeemedOn))})}</small>
             : (usable||upcoming(voucher))&&voucher.validFrom&&<small>{t('vouchers.starts',{date:formatDate(voucher.validFrom)})}</small>}
           {products.length>0&&<ul className="ws-vouchers__products">{products.map(product=>
